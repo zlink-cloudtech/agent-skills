@@ -1,6 +1,6 @@
 {
-  "name": "@zlinkcloudtech/skillkit",
-  "version": "0.1.0",
+  "name": "@zlink-cloudtech/skillkit",
+  "version": "0.1.1",
   "description": "CLI tool for managing agent skills",
   "bin": {
     "skillkit": "./bin/skillkit.js"
@@ -14,6 +14,7 @@
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
+    "@zlink-cloudtech/skillkit": "^0.1.1",
     "chalk": "^5.3.0",
     "commander": "^12.0.0",
     "js-yaml": "^4.1.0",
@@ -28,6 +29,10 @@
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zlink-cloudtech/agent-skills.git"
   },
   "engines": {
     "node": ">=20.0.0"
