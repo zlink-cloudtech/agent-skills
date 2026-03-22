@@ -1,0 +1,25 @@
+import { Command } from 'commander';
+import { registerDownload } from './commands/download.js';
+import { registerUpload } from './commands/upload.js';
+import { registerList } from './commands/list.js';
+import { registerShow } from './commands/show.js';
+import { registerInit } from './commands/init.js';
+import { registerConfig } from './commands/config.js';
+import { registerSync } from './commands/sync.js';
+
+const program = new Command();
+
+program
+  .name('skillkit')
+  .description('Agent skills package manager')
+  .version('0.1.0');
+
+registerDownload(program);
+registerUpload(program);
+registerList(program);
+registerShow(program);
+registerInit(program);
+registerConfig(program);
+registerSync(program);
+
+program.parseAsync(process.argv);

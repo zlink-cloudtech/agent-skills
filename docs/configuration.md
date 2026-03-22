@@ -1,0 +1,233 @@
+# Configuration Reference — Agent Skills Platform
+
+**Status**: Stable | **Last Updated**: 2026-03-22
+
+---
+
+## Overview
+
+Configuration is split across three layers:
+1. **Registry server** — environment variables for the `backend/` process
+2. **CLI config file** — `~/.skillkitrc.json` for persisted credentials and registry URL
+3. **Project batch-install config** — `.skillkit.yaml` committed to source control
+
+---
+
+## Registry Server Environment Variables
+
+Set these in the environment running the `@zlinkcloudtech/skills-registry` server. Defaults are safe for local development but `REGISTRY_TOKEN` is required before the server will accept uploads.
+
+| Variable | Default | Required | Description |
+|----------|---------|----------|-------------|
+| `REGISTRY_TOKEN` | — | **Yes** | Bearer token for upload authentication. All `POST /skills` requests must supply this value. |
+| `REGISTRY_PUBLIC_READ` | `"true"` | No | When `"true"`, `GET` endpoints are unauthenticated. Set to `"false"` to require a Bearer token on all endpoints. |
+| `STORAGE_DIR` | `"./storage/skills"` | No | Filesystem path where skill tarballs and manifests are stored. Relative paths are resolved from the `backend/` working directory. |
+| `PORT` | `"3000"` | No | TCP port the HTTP server listens on. |
+
+**Example `.env` (see `.env.example` for canonical version):**
+```dotenv
+REGISTRY_TOKEN=my-secret-token
+REGISTRY_PUBLIC_READ=true
+STORAGE_DIR=./storage/skills
+PORT=3000
+```
+
+---
+
+## CLI Config File — `~/.skillkitrc.json`
+
+Persisted per-user configuration for the `@zlinkcloudtech/skillkit` CLI. Written and read by `cli/src/lib/config-file.ts`.
+
+**File permissions**: Always written at mode `0o600` to protect credentials.
+
+### Schema
+
+```typescript
+interface CliConfig {
+  token?: string;     // Bearer token for upload auth
+  registry?: string;  // Custom registry base URL
+}
+```
+
+**Example file:**
+```json
+{
+  "token": "my-secret-token",
+  "registry": "https://registry.skills.example.com"
+}
+```
+
+### CLI Commands
+
+```bash
+# Persist an upload token
+skillkit config set-token <token>
+
+# Change the registry URL
+skillkit config set-registry <url>
+```
+
+### Resolution Priority
+
+Environment variables always take precedence over the config file:
+
+```
+SKILLKIT_TOKEN    env var  >  ~/.skillkitrc.json  token    >  (error on upload)
+SKILLKIT_REGISTRY env var  >  ~/.skillkitrc.json  registry >  https://registry.skills.zlink.dev
+```
+
+| Variable | Override | Description |
+|----------|----------|-------------|
+| `SKILLKIT_TOKEN` | `token` in config file | Upload token; env var wins |
+| `SKILLKIT_REGISTRY` | `registry` in config file | Registry base URL; env var wins |
+
+If no token is configured when `skillkit upload` is run, the CLI exits with a descriptive error and a hint to run `skillkit config set-token`.
+
+---
+
+## Project Batch-Install Config — `.skillkit.yaml`
+
+Committed to source control. Describes the set of skills required by a project and which AI agent they should be installed for. Used by `skillkit sync`.
+
+### Schema
+
+```typescript
+interface SkillkitYaml {
+  agent?: 'copilot' | 'claude' | 'roo';  // top-level default; default: "copilot"
+  skills: Array<string | SkillkitEntry>;
+}
+
+interface SkillkitEntry {
+  ref: string;                            // "<author>/<name>[@version]"
+  agent?: 'copilot' | 'claude' | 'roo';  // per-entry agent override
+}
+```
+
+### Supported Formats
+
+Each entry in `skills` can be:
+- A plain string: `"<author>/<name>[@version]"`
+- An object: `{ ref: "<author>/<name>[@version]", agent?: "..." }`
+
+### Example File
+
+```yaml
+# Agent to install skills for: copilot (default), claude, or roo
+agent: copilot
+
+skills:
+  # Pin to a specific version
+  - anthropics/mcp-builder@1.0.0
+
+  # Resolve to the latest published version
+  - anthropics/skill-creator
+
+  # Per-skill agent override
+  - ref: zlink-cloudtech/readme-creator
+    agent: claude
+```
+
+### Generating a Template
+
+```bash
+# Creates .skillkit.yaml in the current directory
+skillkit sync init
+
+# Overwrite an existing file
+skillkit sync init --force
+```
+
+### Running Sync
+
+```bash
+# Install all skills from .skillkit.yaml (default path)
+skillkit sync
+
+# Use a custom config file path
+skillkit sync --config ./team-skills.yaml
+
+# Force re-download all skills (even if already installed at same version)
+skillkit sync --force
+```
+
+Sync is **idempotent**: skills already installed at the declared version are silently skipped unless `--force` is passed.
+
+---
+
+## Container Deployment
+
+The `@zlinkcloudtech/skills-registry` backend ships with a multi-stage `backend/Dockerfile` (build context: **repo root**) that produces a lean production image based on `node:20-alpine`.
+
+### Building the Image
+
+```bash
+# Run from repo root — the Dockerfile lives in backend/ but needs workspace context
+docker build -f backend/Dockerfile -t skills-registry:latest .
+```
+
+To pin a specific Node.js version:
+
+```bash
+docker build -f backend/Dockerfile --build-arg NODE_VERSION=22 -t skills-registry:v0.1.0 .
+```
+
+### Running the Container
+
+```bash
+docker run -d \
+  -e REGISTRY_TOKEN=<your-secret-token> \
+  -p 3000:3000 \
+  -v skills-data:/data/skills \
+  --name skills-registry \
+  skills-registry:latest
+```
+
+`REGISTRY_TOKEN` has no built-in default — the container will start but uploads will be unauthenticated unless this variable is supplied.
+
+### Container Environment Variables
+
+All [registry server environment variables](#registry-server-environment-variables) apply. In a container context the defaults change slightly:
+
+| Variable | Container Default | Notes |
+|----------|-----------------|-------|
+| `PORT` | `3000` | The image `EXPOSE`s port 3000; map with `-p <host>:3000` |
+| `STORAGE_DIR` | `/data/skills` | Declared as a Docker `VOLUME`; mount a named volume to persist data |
+| `REGISTRY_TOKEN` | — | **Must be supplied at runtime** — never bake into the image |
+| `REGISTRY_PUBLIC_READ` | `true` | Set to `false` to require auth on all endpoints |
+
+### Volume
+
+Skill tarballs and manifests are written to `/data/skills` inside the container. Declare a named volume to persist data across container restarts:
+
+```bash
+# Create the volume once
+docker volume create skills-data
+
+# Use it every time you run the container (-v skills-data:/data/skills)
+```
+
+### Image Characteristics
+
+| Property | Value |
+|----------|-------|
+| Base image | `node:20-alpine` |
+| Build stages | 2 (builder + production) |
+| Process user | `node` (UID 1000, non-root) |
+| Persisted volume | `/data/skills` |
+| Exposed port | `3000` |
+
+> **Security note**: `REGISTRY_TOKEN` must be injected via a runtime secret or environment variable — never via `docker build --build-arg`. See [ADR-009](adr/ADR-009-docker-container-image.md) for the full rationale.
+
+---
+
+## Agent Install Paths
+
+The `--agent` flag (for `download`) and the top-level `agent` field (for `sync`) control where skill files are extracted:
+
+| Agent | Install prefix | Example |
+|-------|---------------|---------|
+| `copilot` (default) | `.github/skills/<author>/<name>/` | `.github/skills/anthropics/mcp-builder/` |
+| `claude` | `.claude/skills/<author>/<name>/` | `.claude/skills/anthropics/mcp-builder/` |
+| `roo` | `.roo/skills/<author>/<name>/` | `.roo/skills/anthropics/mcp-builder/` |
+
+`--output <path>` always overrides the agent-derived path for the `download` command. Resolved in `cli/src/lib/agent-paths.ts#resolveInstallPath`.

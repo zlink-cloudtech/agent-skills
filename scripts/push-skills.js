@@ -4,7 +4,7 @@
  * to the configured registry.
  *
  * Usage:
- *   node scripts/push-skills.js [--dry-run] [--parallel N]
+ *   node scripts/push-skills.js [--dry-run] [--parallel N] [--registry URL] [--token TOKEN]
  *
  * Environment variables:
  *   SKILLKIT_REGISTRY - Override registry URL
@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync, spawn } from 'node:child_process';
+import os from 'node:os';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -25,6 +26,27 @@ const args = process.argv.slice(2);
 const isDryRun = args.includes('--dry-run');
 const parallelMatch = args.find((arg) => arg.startsWith('--parallel='));
 const maxParallel = parallelMatch ? parseInt(parallelMatch.split('=')[1], 10) : 1;
+const registryMatch = args.find((arg) => arg.startsWith('--registry='));
+const tokenMatch = args.find((arg) => arg.startsWith('--token='));
+
+// Read ~/.skillkitrc.json for defaults
+let fileConfig = {};
+try {
+  const configPath = path.join(os.homedir(), '.skillkitrc.json');
+  const content = fs.readFileSync(configPath, 'utf-8');
+  fileConfig = JSON.parse(content);
+} catch {
+  // Config file doesn't exist or is invalid
+}
+
+// Determine final registry and token (with priority: CLI args > env vars > config file > defaults)
+const registry = registryMatch
+  ? registryMatch.split('=')[1]
+  : process.env.SKILLKIT_REGISTRY || fileConfig.registry || 'https://registry.skills.zlink.dev';
+
+const token = tokenMatch
+  ? tokenMatch.split('=')[1]
+  : process.env.SKILLKIT_TOKEN || fileConfig.token || '';
 
 const colors = {
   reset: '\x1b[0m',
@@ -99,10 +121,15 @@ function findSkills() {
 async function uploadSkill(skillPath) {
   return new Promise((resolve) => {
     const cliPath = path.resolve(rootDir, 'cli/dist/index.js');
+    const env = {
+      ...process.env,
+      SKILLKIT_REGISTRY: registry,
+      SKILLKIT_TOKEN: token,
+    };
     const cli = spawn('node', [cliPath, 'upload', skillPath], {
       cwd: rootDir,
       stdio: 'pipe',
-      env: process.env,
+      env,
     });
 
     let stdout = '';
@@ -232,6 +259,12 @@ async function pushSkillsParallel(skills, concurrency) {
 
 async function main() {
   log('🚀 Skill Registry Push Tool', colors.blue);
+  console.log('');
+
+  // Show configuration
+  log('Configuration:', colors.blue);
+  log(`  Registry: ${registry}`, colors.dim);
+  log(`  Token: ${token ? token.slice(0, 3) + '*'.repeat(Math.max(0, token.length - 3)) : '(not set)'}`, colors.dim);
   console.log('');
 
   // Check if CLI is built

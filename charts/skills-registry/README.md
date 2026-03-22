@@ -1,0 +1,189 @@
+# skills-registry
+
+[![Helm](https://img.shields.io/badge/helm-v3-blue)](https://helm.sh)
+[![License](https://img.shields.io/badge/license-MIT-green)](../../LICENSE)
+
+A Helm chart for deploying the **Agent Skills Registry** — a REST API for storing, versioning, and serving agent skill packages on Kubernetes.
+
+## Prerequisites
+
+- Kubernetes ≥ 1.25
+- Helm ≥ 3.10
+- A writable `StorageClass` (for persistent skill storage)
+
+## Installation
+
+```bash
+# Minimal install — skills storage persisted on a 5 Gi PVC
+helm install my-registry ./charts/skills-registry \
+  --set auth.token=<your-secret-token>
+```
+
+> [!IMPORTANT]
+> `auth.token` is required unless you supply `auth.existingSecret`. The token protects `POST /skills` (upload) and, when `config.publicRead=false`, all endpoints.
+
+## Uninstall
+
+```bash
+helm uninstall my-registry
+```
+
+> [!NOTE]
+> The PVC created by this chart is **not** deleted automatically on uninstall. Remove it manually if you no longer need the data:
+> ```bash
+> kubectl delete pvc my-registry-skills-registry-storage
+> ```
+
+---
+
+## Configuration
+
+All values can be overridden with `--set key=value` or a custom `values.yaml`.
+
+### Image
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `image.repository` | Container image repository | `ghcr.io/zlink-cloudtech/skills-registry` |
+| `image.tag` | Image tag (defaults to `appVersion`) | `""` |
+| `image.pullPolicy` | Image pull policy | `IfNotPresent` |
+| `imagePullSecrets` | Pull secrets for private registries | `[]` |
+
+### Application
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `config.port` | HTTP port the server listens on | `3000` |
+| `config.publicRead` | Allow unauthenticated `GET` requests | `"true"` |
+| `config.storageDir` | Skill storage path inside the container | `/data/skills` |
+
+### Authentication
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `auth.token` | Registry token — stored in a chart-managed Secret | `""` |
+| `auth.existingSecret` | Name of an existing Secret to use instead | `""` |
+| `auth.existingSecretKey` | Key name inside the existing Secret | `REGISTRY_TOKEN` |
+
+To use an existing Secret:
+
+```bash
+kubectl create secret generic my-token \
+  --from-literal=REGISTRY_TOKEN=<your-token>
+
+helm install my-registry ./charts/skills-registry \
+  --set auth.existingSecret=my-token
+```
+
+### Persistence
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `persistence.enabled` | Create a PVC for skill storage | `true` |
+| `persistence.size` | PVC size | `5Gi` |
+| `persistence.storageClass` | StorageClass name (empty = cluster default) | `""` |
+| `persistence.accessMode` | PVC access mode | `ReadWriteOnce` |
+| `persistence.existingClaim` | Reuse an existing PVC | `""` |
+
+Disable persistence (ephemeral, data lost on pod restart):
+
+```bash
+--set persistence.enabled=false
+```
+
+### Service
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `service.type` | Service type (`ClusterIP`, `NodePort`, `LoadBalancer`) | `ClusterIP` |
+| `service.port` | Service port | `80` |
+| `service.nodePort` | NodePort number (only when `type=NodePort`) | `""` |
+
+### Ingress
+
+```bash
+helm install my-registry ./charts/skills-registry \
+  --set auth.token=<token> \
+  --set ingress.enabled=true \
+  --set ingress.className=nginx \
+  --set "ingress.hosts[0].host=skills.example.com" \
+  --set "ingress.hosts[0].paths[0].path=/" \
+  --set "ingress.hosts[0].paths[0].pathType=Prefix" \
+  --set "ingress.tls[0].secretName=skills-tls" \
+  --set "ingress.tls[0].hosts[0]=skills.example.com"
+```
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `ingress.enabled` | Enable Ingress | `false` |
+| `ingress.className` | IngressClass name | `""` |
+| `ingress.annotations` | Ingress annotations map | `{}` |
+| `ingress.hosts` | List of host/path rules | see `values.yaml` |
+| `ingress.tls` | TLS configuration | `[]` |
+
+### Resources & Scaling
+
+```yaml
+# values.yaml
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+```
+
+### Other Parameters
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `replicaCount` | Number of pod replicas (ignored when HPA is enabled) | `1` |
+| `serviceAccount.create` | Create a dedicated ServiceAccount | `true` |
+| `nodeSelector` | Node selector constraints | `{}` |
+| `tolerations` | Pod tolerations | `[]` |
+| `affinity` | Pod affinity rules | `{}` |
+| `extraEnv` | Additional environment variables | `[]` |
+
+---
+
+## Verify the Deployment
+
+```bash
+# Port-forward (ClusterIP default)
+kubectl port-forward svc/my-registry-skills-registry 3000:80
+
+# List skills
+curl http://localhost:3000/skills
+
+# Upload a skill (requires token)
+curl -X POST http://localhost:3000/skills \
+  -H "Authorization: Bearer <your-token>" \
+  -F "skill=@skill.tgz"
+```
+
+---
+
+## Configure skillkit CLI
+
+After the registry is running, point the CLI at it:
+
+```bash
+skillkit config set-registry http://skills.example.com
+skillkit config set-token <your-secret-token>
+skillkit list
+```
+
+---
+
+## Security Notes
+
+- Pods run as non-root (UID 1000) with `allowPrivilegeEscalation: false` and all Linux capabilities dropped.
+- `auth.token` is stored in a Kubernetes `Secret`, never in a ConfigMap.
+- Set `config.publicRead=false` to require authentication on all endpoints.

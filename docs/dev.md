@@ -1,0 +1,147 @@
+# Development Guide
+
+This document covers the development workflow, project structure, and technical stack for the Agent Skills Platform monorepo.
+
+---
+
+## Prerequisites
+
+- Node.js ≥20.0.0
+- pnpm ≥9.0.0
+
+---
+
+## Common Commands
+
+```bash
+# Install all workspace dependencies
+pnpm install
+
+# Type checking (no emit)
+pnpm lint
+
+# Build all packages
+pnpm build
+
+# Run integration tests
+pnpm test
+
+# Clean build artifacts
+pnpm -r clean
+
+# Start backend in watch mode
+cd backend && pnpm dev
+
+# Run CLI from source
+cd cli && npx tsx src/index.ts <command>
+```
+
+---
+
+## Project Structure
+
+```
+agent-skills/
+├── pnpm-workspace.yaml        # workspace: [cli, backend, tests]
+├── package.json               # root scripts: build / test / lint / clean
+├── tsconfig.base.json         # shared: target ES2022, NodeNext modules, strict
+├── .env.example               # env var reference for backend
+│
+├── backend/                   # @zlinkcloudtech/skills-registry
+│   └── src/
+│       ├── index.ts           # HTTP server bootstrap (port, SIGTERM)
+│       ├── app.ts             # Express app factory (routes, middleware)
+│       ├── config.ts          # Runtime config from env vars
+│       ├── routes/            # API endpoints
+│       ├── middleware/        # Auth and request middleware
+│       ├── services/          # Business logic (storage)
+│       └── types/
+│
+├── cli/                       # @zlinkcloudtech/skillkit
+│   ├── bin/skillkit.js        # Shebang entry point
+│   └── src/
+│       ├── index.ts           # Commander root, version, command registration
+│       ├── commands/          # One file per subcommand
+│       └── lib/               # Shared utilities (no Commander dependencies)
+│
+├── tests/                     # @zlinkcloudtech/skillkit-tests
+│   ├── vitest.config.ts
+│   ├── fixtures/mock-skill/   # skill.json + SKILL.md test fixture
+│   ├── helpers/               # Test utilities and mock server
+│   └── integration/           # Integration test suites
+│
+├── skills/                    # Skills for external publishing (uploaded to registry)
+│   └── <author>/<name>/       # skill.json + SKILL.md + assets
+├── skills.local/              # Internal project skills (not published to registry)
+│   └── <author>/<name>/       # Local-only skill definitions
+├── charts/skills-registry/    # Helm chart for Kubernetes deployment
+└── docs/                      # Project documentation
+```
+
+---
+
+## Technical Stack
+
+| Component | Technology | Version |
+|-----------|-----------|---------|
+| Language | TypeScript | 5.4+ |
+| Runtime | Node.js | 20+ |
+| Package Manager | pnpm | 9.0+ |
+| HTTP Server | Express | ^4.19 |
+| File Upload | multer | ^1.4.5-lts |
+| CLI Framework | Commander.js | ^12 |
+| Terminal Color | chalk | ^5 (ESM) |
+| File Packaging | tar | ^7 |
+| Testing | Vitest | ^1.6 |
+
+---
+
+## Architecture Overview
+
+The monorepo is organized into three publishable packages:
+
+| Package | Name | Description |
+|---------|------|-------------|
+| `backend/` | `@zlinkcloudtech/skills-registry` | REST API registry server |
+| `cli/` | `@zlinkcloudtech/skillkit` | CLI for managing skills |
+| `tests/` | `@zlinkcloudtech/skillkit-tests` | Integration tests (Vitest) |
+
+See [architecture.md](./architecture.md) for system design and C4 diagrams.
+
+---
+
+## Integration Tests
+
+| File | Coverage |
+|------|----------|
+| `tests/integration/download.test.ts` | US1: download + install, agent paths, version resolution |
+| `tests/integration/list.test.ts` | US2: list skills, search filter |
+| `tests/integration/show.test.ts` | US2: show versions and version metadata |
+| `tests/integration/upload.test.ts` | US3: upload, auth, duplicate version rejection |
+| `tests/integration/init.test.ts` | US4: scaffold new skill project |
+| `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
+| `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
+
+---
+
+## Backend Storage Layout
+
+```
+backend/storage/skills/
+└── <author>/
+    └── <name>/
+        └── <version>/
+            ├── skill.json    # manifest
+            └── skill.tgz     # tarball
+```
+
+---
+
+## Resources
+
+- 📖 **Technical Reference** — [AGENTS.md](../AGENTS.md) — API specs, conventions, auth model
+- 🏗️ **Architecture** — [architecture.md](./architecture.md) — System design and C4 diagrams
+- 📚 **API Reference** — [api-reference.md](./api-reference.md) — Complete endpoint documentation
+- ⚙️ **Configuration** — [configuration.md](./configuration.md) — Environment variables and setup
+- 📋 **Feature Specs** — [../specs/001-skills-platform/spec.md](../specs/001-skills-platform/spec.md) — Feature specifications
+- 📋 **Implementation Plan** — [../specs/001-skills-platform/plan.md](../specs/001-skills-platform/plan.md) — Development roadmap

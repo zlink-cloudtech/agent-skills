@@ -1,0 +1,51 @@
+# Files excluded from the Docker build context (backend/Dockerfile)
+# Keep the context small to speed up image builds and avoid leaking secrets.
+
+# VCS & local tooling
+.git/
+.gitignore
+
+# AI / spec-kit artefacts (not needed in the image)
+.specify/
+specs/
+.github/
+
+# Local skill packages (runtime data, not source code)
+skills/
+skills.local/
+
+# Documentation
+docs/
+README.md
+AGENTS.md
+TODO.md
+
+# CLI package — the image only contains the backend
+cli/
+
+# Test suite
+tests/
+
+# Node modules (manager-installed at build time — never copy from host)
+node_modules/
+**/node_modules/
+
+# TypeScript build outputs (re-built inside Docker — host artifacts are stale)
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Secrets and local config — NEVER bake into the image
+.env
+.env.local
+.env.*.local
+*.rclocal
+
+# Storage data — supplied via Docker volume at runtime
+storage/
+
+# Logs & editor noise
+*.log
+.DS_Store
+.vscode/
+.idea/

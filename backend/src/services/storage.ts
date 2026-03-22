@@ -1,0 +1,187 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import semver from 'semver';
+import type { SkillManifest, SkillSummary, SkillVersion } from '../types/skill.js';
+
+/** On-disk manifest includes sha256 + publishedAt written at upload time. */
+export type StoredManifest = SkillManifest & { sha256: string; publishedAt: string };
+
+/**
+ * Local filesystem storage service.
+ *
+ * Layout:
+ *   <storageDir>/<author>/<name>/<version>/skill.json
+ *   <storageDir>/<author>/<name>/<version>/skill.tgz
+ */
+export class StorageService {
+  private readonly storageDir: string;
+
+  constructor(storageDir: string) {
+    this.storageDir = storageDir;
+  }
+
+  private skillDir(author: string, name: string): string {
+    return path.join(this.storageDir, author, name);
+  }
+
+  private versionDir(author: string, name: string, version: string): string {
+    return path.join(this.storageDir, author, name, version);
+  }
+
+  /** List all skills, optionally filtered by search term. FR-011 */
+  async listSkills(search?: string): Promise<SkillSummary[]> {
+    const results: SkillSummary[] = [];
+
+    let authors: string[];
+    try {
+      authors = await fs.promises.readdir(this.storageDir);
+    } catch (err: unknown) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw err;
+    }
+
+    for (const author of authors) {
+      const authorDir = path.join(this.storageDir, author);
+      const authorStat = await fs.promises.stat(authorDir).catch(() => null);
+      if (!authorStat?.isDirectory()) continue;
+
+      let names: string[];
+      try {
+        names = await fs.promises.readdir(authorDir);
+      } catch {
+        continue;
+      }
+
+      for (const name of names) {
+        const nameDir = path.join(authorDir, name);
+        const nameStat = await fs.promises.stat(nameDir).catch(() => null);
+        if (!nameStat?.isDirectory()) continue;
+
+        const versions = await this.sortedVersions(author, name);
+        if (versions.length === 0) continue;
+
+        const latest = versions[0];
+        const skillName = `${author}/${name}`;
+
+        if (search) {
+          const term = search.toLowerCase();
+          const matchesName = skillName.toLowerCase().includes(term);
+          const matchesTags = latest.tags.some((t) => t.toLowerCase().includes(term));
+          if (!matchesName && !matchesTags) continue;
+        }
+
+        results.push({
+          name: skillName,
+          latestVersion: latest.version,
+          description: latest.description,
+          author: latest.author,
+          tags: latest.tags,
+        });
+      }
+    }
+
+    return results;
+  }
+
+  /** List all versions for a skill, semver descending. FR-012 */
+  async listVersions(author: string, name: string): Promise<SkillVersion[]> {
+    const dir = this.skillDir(author, name);
+    try {
+      await fs.promises.access(dir);
+    } catch {
+      return [];
+    }
+    return this.sortedVersions(author, name);
+  }
+
+  /** Get metadata for a specific version. FR-013 */
+  async getVersion(
+    author: string,
+    name: string,
+    version: string,
+  ): Promise<StoredManifest> {
+    const manifestPath = path.join(this.versionDir(author, name, version), 'skill.json');
+    const content = await fs.promises.readFile(manifestPath, 'utf8');
+    return JSON.parse(content) as StoredManifest;
+  }
+
+  /** Return the filesystem path to the tarball for a specific version. FR-014 */
+  async getTarballPath(author: string, name: string, version: string): Promise<string> {
+    return path.join(this.versionDir(author, name, version), 'skill.tgz');
+  }
+
+  /** Persist an uploaded skill tarball + manifest. FR-015/FR-016 */
+  async saveSkill(manifest: SkillManifest, tarballPath: string): Promise<void> {
+    const [author, name] = manifest.name.split('/');
+    const dir = this.versionDir(author, name, manifest.version);
+    await fs.promises.mkdir(dir, { recursive: true });
+
+    const sha256 = await computeFileSha256(tarballPath);
+    const storedManifest: StoredManifest = {
+      ...manifest,
+      sha256,
+      publishedAt: new Date().toISOString(),
+    };
+
+    await fs.promises.writeFile(
+      path.join(dir, 'skill.json'),
+      JSON.stringify(storedManifest, null, 2),
+    );
+    await fs.promises.copyFile(tarballPath, path.join(dir, 'skill.tgz'));
+  }
+
+  /** Check if a version already exists. FR-016 */
+  async exists(author: string, name: string, version: string): Promise<boolean> {
+    const manifestPath = path.join(this.versionDir(author, name, version), 'skill.json');
+    try {
+      await fs.promises.access(manifestPath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Read and sort versions for author/name semver-descending. */
+  private async sortedVersions(author: string, name: string): Promise<SkillVersion[]> {
+    const dir = this.skillDir(author, name);
+    let versionDirs: string[];
+    try {
+      versionDirs = await fs.promises.readdir(dir);
+    } catch {
+      return [];
+    }
+
+    const versions: SkillVersion[] = [];
+    for (const v of versionDirs) {
+      const manifestPath = path.join(dir, v, 'skill.json');
+      try {
+        const content = await fs.promises.readFile(manifestPath, 'utf8');
+        const m = JSON.parse(content) as StoredManifest;
+        versions.push({
+          version: m.version,
+          description: m.description,
+          author: m.author,
+          tags: m.tags ?? [],
+          license: m.license,
+          publishedAt: m.publishedAt ?? new Date().toISOString(),
+        });
+      } catch {
+        // skip corrupt or incomplete version directories
+      }
+    }
+
+    versions.sort((a, b) => semver.compare(b.version, a.version));
+    return versions;
+  }
+}
+
+async function computeFileSha256(filePath: string): Promise<string> {
+  const hash = crypto.createHash('sha256');
+  const stream = fs.createReadStream(filePath);
+  return new Promise<string>((resolve, reject) => {
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('error', reject);
+  });
+}

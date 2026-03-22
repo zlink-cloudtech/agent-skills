@@ -195,74 +195,10 @@ npm run push-skills -- --parallel=4
 
 ---
 
-## Development
-
-```bash
-# Type checking
-pnpm lint
-
-# Build all packages
-pnpm build
-
-# Run integration tests
-pnpm test
-
-# Clean build artifacts
-pnpm -r clean
-
-# Start backend in watch mode
-cd backend && pnpm dev
-
-# Run CLI from source
-cd cli && npx tsx src/index.ts <command>
-```
-
----
-
-## Project Structure
-
-```
-agent-skills/
-├── backend/                    # REST API registry server
-│   ├── src/
-│   │   ├── app.ts             # Express factory
-│   │   ├── routes/            # API endpoints
-│   │   └── services/          # Business logic
-│   └── storage/skills/        # Packaged skill storage
-│
-├── cli/                        # Command-line tool
-│   ├── bin/skillkit.js         # Entry point
-│   ├── src/commands/           # Subcommands
-│   └── src/lib/                # Utilities (no CLI framework deps)
-│
-├── tests/                      # Integration tests
-│   ├── helpers/                # Test utilities
-│   └── fixtures/               # Test fixtures
-│
-├── charts/skills-registry/     # Helm chart for Kubernetes deployment
-└── pnpm-workspace.yaml         # Monorepo config
-```
-
----
-
-## Technical Stack
-
-| Component | Technology | Version |
-|-----------|-----------|---------|
-| Language | TypeScript | 5.4+ |
-| Runtime | Node.js | 20+ |
-| Package Manager | pnpm | 9.0+ |
-| HTTP Server | Express | ^4.19 |
-| CLI Framework | Commander.js | ^12 |
-| File Packaging | tar | ^7 |
-| Testing | Vitest | ^1.6 |
-
----
-
 ## Contributing
 
 > [!TIP]
-> For detailed development guidelines, see [AGENTS.md](./AGENTS.md) for technical reference and [specs/001-skills-platform/spec.md](./specs/001-skills-platform/spec.md) for feature specifications.
+> For development commands, project structure, and technical stack details, see [docs/dev.md](./docs/dev.md). For technical conventions and API specs, see [AGENTS.md](./AGENTS.md).
 
 We welcome contributions! Please ensure:
 - All tests pass: `pnpm test`
@@ -285,5 +221,6 @@ MIT License. See individual package directories for license details.
 - ⚙️ **Configuration** — [docs/configuration.md](./docs/configuration.md) — Environment variables and setup
 - 🛠️ **Scripts Tools** — [docs/scripts/](./docs/scripts/) — Automation and utility scripts
   - [Push Skills](./docs/scripts/push-skills.md) — Auto-discover and publish skills to registry
+- 🧑‍💻 **Development Guide** — [docs/dev.md](./docs/dev.md) — Commands, project structure, tech stack
 - 🎯 **Feature Specs** — [specs/001-skills-platform/spec.md](./specs/001-skills-platform/spec.md) — Feature specifications
 - 📋 **Implementation Plan** — [specs/001-skills-platform/plan.md](./specs/001-skills-platform/plan.md) — Development roadmap

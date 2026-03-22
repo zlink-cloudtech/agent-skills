@@ -1,0 +1,20 @@
+{
+  "name": "agent-skills",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter=@zlinkcloudtech/skills-registry build && pnpm --filter=@zlinkcloudtech/skillkit build && pnpm --filter=@zlinkcloudtech/skillkit-tests lint",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm -r clean",
+    "push-skills": "node scripts/push-skills.js",
+    "push-skills:dry-run": "node scripts/push-skills.js --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

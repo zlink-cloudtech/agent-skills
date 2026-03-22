@@ -1,0 +1,218 @@
+# AGENTS.md — Agent Skills Platform
+
+Technical reference for AI agents working on this monorepo.
+
+---
+
+## Project Overview
+
+**Agent Skills Platform** consists of two publishable packages:
+
+| Package | Name | Description |
+|---------|------|-------------|
+| `cli/` | `@zlinkcloudtech/skillkit` | CLI for downloading, uploading, and managing skills |
+| `backend/` | `@zlinkcloudtech/skills-registry` | REST API registry server for storing and serving skill packages |
+| `tests/` | `@zlinkcloudtech/skillkit-tests` | Integration tests (Vitest) for all user stories |
+
+---
+
+## Technology Stack
+
+| Category | Choice | Version |
+|----------|--------|---------|
+| Language | TypeScript | 5.x |
+| Runtime | Node.js | ≥20.0.0 |
+| Package manager | pnpm | ≥9.0.0 (workspace mode) |
+| HTTP server | Express | ^4.19 |
+| File upload | multer | ^1.4.5-lts |
+| CLI framework | Commander.js | ^12 |
+| Terminal color | chalk | ^5 (ESM) |
+| Tar packaging | tar | ^7 |
+| Test framework | Vitest | ^1.6 |
+
+---
+
+## Repository Structure
+
+```
+agent-skills/
+├── pnpm-workspace.yaml        # workspace: [cli, backend, tests]
+├── package.json               # root scripts: build / test / lint / clean
+├── tsconfig.base.json         # shared: target ES2022, NodeNext modules, strict
+├── .env.example               # env var reference for backend
+│
+├── backend/                   # @zlinkcloudtech/skills-registry
+│   └── src/
+│       ├── index.ts           # HTTP server bootstrap (port, SIGTERM)
+│       ├── app.ts             # Express app factory (routes, middleware)
+│       ├── config.ts          # Runtime config from env vars
+│       ├── routes/
+│       ├── middleware/
+│       ├── services/
+│       └── types/
+│
+├── cli/                       # @zlinkcloudtech/skillkit
+│   ├── bin/skillkit.js        # shebang entry point
+│   └── src/
+│       ├── index.ts           # Commander root, version, command registration
+│       ├── commands/          # One file per subcommand
+│       ├── lib/               # Shared utilities (no Commander dependencies)
+│       └── types/
+│
+├── skills/                    # Skills for external publishing (uploaded to registry)
+│   └── <author>/<name>/       # skill.json + SKILL.md + assets
+│
+├── skills.local/              # Internal project skills (not published to registry)
+│   └── <author>/<name>/       # Local-only skill definitions
+│
+├── charts/                    # Kubernetes deployment
+│   └── skills-registry/       # Helm chart (see charts/skills-registry/README.md)
+│
+└── tests/                     # Integration tests
+    ├── vitest.config.ts
+    ├── fixtures/mock-skill/   # skill.json + SKILL.md test fixture
+    ├── helpers/
+    └── integration/
+```
+
+---
+
+## Key Conventions
+
+### skill.json Manifest
+
+```jsonc
+{
+  "name": "<author>/<skill-name>",  // required, slash-delimited
+  "version": "1.0.0",               // semver
+  "description": "...",
+  "author": "<author>",
+  "tags": [],
+  "license": "MIT",
+  "files": []                       // optional: explicit file inclusion list
+}
+```
+
+### Skill Ref Format
+
+CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parseRef()`.
+
+### Agent Install Paths (FR-003)
+
+| `--agent` | Install prefix |
+|-----------|---------------|
+| `copilot` (default) | `.github/skills/<author>/<name>/` |
+| `claude` | `.claude/skills/<author>/<name>/` |
+| `roo` | `.roo/skills/<author>/<name>/` |
+
+`--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveInstallPath`).
+
+### Backend Storage Layout
+
+```
+backend/storage/skills/
+└── <author>/
+    └── <name>/
+        └── <version>/
+            ├── skill.json    # manifest
+            └── skill.tgz     # tarball
+```
+
+### Configuration Priority
+
+```
+SKILLKIT_TOKEN env var  >  ~/.skillkitrc.json token  >  (error)
+SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
+```
+
+`~/.skillkitrc.json` is written with mode `600`.
+
+### Authentication Model
+
+- `POST /skills` — always requires `Authorization: Bearer <token>` (validated against `REGISTRY_TOKEN` env var)
+- `GET` endpoints — auth skipped when `REGISTRY_PUBLIC_READ=true` (default); require token when `false`
+
+### CLI Commands (skillkit)
+
+| Command | Description |
+|---------|-------------|
+| `skillkit download <ref> [--agent] [--output] [--force]` | Download and install a skill |
+| `skillkit list [--search]` | List skills in the registry |
+| `skillkit show <ref>` | Show skill versions and metadata |
+| `skillkit upload <dir>` | Package and publish a skill |
+| `skillkit init <dir>` | Scaffold a new skill project |
+| `skillkit config set-token <token>` | Persist upload token to `~/.skillkitrc.json` |
+| `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
+| `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
+| `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
+
+### Registry Routes
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/skills` | Optional* | List all skills; `?search=` for name/tag filter |
+| `POST` | `/skills` | **Required** | Upload a new skill version (multipart, 10 MB max) |
+| `GET` | `/skills/:author/:name` | Optional* | List all versions (semver-descending) |
+| `GET` | `/skills/:author/:name/:version` | Optional* | Get version metadata + sha256 |
+| `GET` | `/skills/:author/:name/:version/download` | Optional* | Stream skill tarball |
+
+*Auth required when `REGISTRY_PUBLIC_READ=false`.
+
+### Integration Tests
+
+| File | Coverage |
+|------|----------|
+| `tests/integration/download.test.ts` | US1: download + install, agent paths, version resolution |
+| `tests/integration/list.test.ts` | US2: list skills, search filter |
+| `tests/integration/show.test.ts` | US2: show versions and version metadata |
+| `tests/integration/upload.test.ts` | US3: upload, auth, duplicate version rejection |
+| `tests/integration/init.test.ts` | US4: scaffold new skill project |
+| `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
+| `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
+
+---
+
+## CI/CD & Deployment
+
+| Artifact | Description |
+|----------|-------------|
+| `.github/workflows/docker-build.yml` | Builds and pushes `ghcr.io/zlink-cloudtech/skills-registry` on push to `main` and semver tags (`v*.*.*`) |
+| `charts/skills-registry/` | Helm chart for Kubernetes; install with `helm install <name> ./charts/skills-registry --set auth.token=<token>` |
+| `backend/Dockerfile` | Multi-stage build; production image runs as non-root (UID 1000) on port 3000 |
+
+---
+
+## Common Commands
+
+```bash
+# Install all workspace dependencies
+pnpm install
+
+# Build all packages
+pnpm build
+
+# Run all integration tests
+pnpm test
+
+# Type-check without emitting
+pnpm lint
+
+# Start registry server (dev mode)
+cd backend && pnpm dev
+
+# Run CLI from source
+cd cli && npx tsx src/index.ts <command>
+```
+
+---
+
+## Environment Variables
+
+| Variable | Package | Default | Description |
+|----------|---------|---------|-------------|
+| `REGISTRY_TOKEN` | backend | — | Required for upload auth |
+| `REGISTRY_PUBLIC_READ` | backend | `true` | `false` = all endpoints require auth |
+| `STORAGE_DIR` | backend | `./storage/skills` | Skill file storage directory |
+| `PORT` | backend | `3000` | HTTP server port |
+| `SKILLKIT_TOKEN` | cli | — | Overrides `~/.skillkitrc.json` token |
+| `SKILLKIT_REGISTRY` | cli | — | Overrides `~/.skillkitrc.json` registry URL |
