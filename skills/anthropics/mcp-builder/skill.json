@@ -1,0 +1,8 @@
+{
+  "name": "anthropics/mcp-builder",
+  "version": "1.0.0",
+  "description": "Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools.",
+  "author": "anthropics",
+  "tags": ["mcp", "protocol", "llm", "tools", "integration"],
+  "license": "MIT"
+}

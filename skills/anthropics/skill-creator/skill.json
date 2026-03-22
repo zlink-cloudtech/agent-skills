@@ -1,0 +1,8 @@
+{
+  "name": "anthropics/skill-creator",
+  "version": "1.0.0",
+  "description": "Guide for creating effective skills that extend Agents capabilities with specialized knowledge, workflows, or tool integrations.",
+  "author": "anthropics",
+  "tags": ["skill", "development", "guide", "integration", "agents"],
+  "license": "MIT"
+}
