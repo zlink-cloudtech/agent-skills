@@ -1,6 +1,14 @@
 1. Get the registry URL:
 
-{{- if .Values.ingress.enabled }}
+{{- if .Values.httproute.enabled }}
+{{- if .Values.httproute.hostnames }}
+{{- range $hostname := .Values.httproute.hostnames }}
+  http://{{ $hostname }}
+{{- end }}
+{{- else }}
+  HTTPRoute/{{ include "skills-registry.fullname" . }} is enabled. Check your Gateway listener and hostname settings.
+{{- end }}
+{{- else if .Values.ingress.enabled }}
 {{- range $host := .Values.ingress.hosts }}
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}
 {{- end }}

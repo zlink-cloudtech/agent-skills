@@ -10,6 +10,7 @@ A Helm chart for deploying the **Agent Skills Registry** — a REST API for stor
 - Kubernetes ≥ 1.25
 - Helm ≥ 3.10
 - A writable `StorageClass` (for persistent skill storage)
+- Gateway API CRDs installed when using the default `HTTPRoute` exposure
 
 ## Installation
 
@@ -99,11 +100,53 @@ Disable persistence (ephemeral, data lost on pod restart):
 | `service.port` | Service port | `80` |
 | `service.nodePort` | NodePort number (only when `type=NodePort`) | `""` |
 
+### HTTPRoute (default)
+
+```bash
+helm install my-registry ./charts/skills-registry \
+  --set auth.token=<token> \
+  --set "httproute.parentRefs[0].name=inference-gateway" \
+  --set "httproute.parentRefs[0].namespace=gateway-system" \
+  --set "httproute.hostnames[0]=skills.example.com"
+```
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `httproute.enabled` | Enable Gateway API `HTTPRoute` | `true` |
+| `httproute.annotations` | HTTPRoute annotations map | `{}` |
+| `httproute.parentRefs` | Gateway parent references | `[]` |
+| `httproute.hostnames` | Route hostnames | `["skills-registry.local"]` |
+| `httproute.rules` | Route rules, matches, filters, and optional backend overrides | see `values.yaml` |
+
+The chart defaults each rule's backend to the release Service, so most installs only need `parentRefs` and `hostnames`.
+
+For method/path matching like your Gateway example, use a values file:
+
+```yaml
+httproute:
+  parentRefs:
+    - name: inference-gateway
+      namespace: gateway-system
+  hostnames:
+    - skills.example.com
+  rules:
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /skills
+        - method: POST
+          path:
+            type: Exact
+            value: /skills
+```
+
 ### Ingress
 
 ```bash
 helm install my-registry ./charts/skills-registry \
   --set auth.token=<token> \
+  --set httproute.enabled=false \
   --set ingress.enabled=true \
   --set ingress.className=nginx \
   --set "ingress.hosts[0].host=skills.example.com" \

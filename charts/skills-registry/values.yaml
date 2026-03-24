@@ -57,7 +57,30 @@ service:
   # nodePort: 30080
 
 # ------------------------------------------------------------
-# Ingress
+# Gateway API HTTPRoute (default)
+# ------------------------------------------------------------
+httproute:
+  enabled: true
+  annotations: {}
+  # Attach the route to one or more Gateways.
+  # Example:
+  # parentRefs:
+  #   - name: inference-gateway
+  #     namespace: gateway-system
+  parentRefs: []
+  hostnames:
+    - skills-registry.local
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters: []
+      # backendRefs defaults to this chart's Service when left empty.
+      backendRefs: []
+
+# ------------------------------------------------------------
+# Ingress (optional fallback)
 # ------------------------------------------------------------
 ingress:
   enabled: false
