@@ -104,6 +104,15 @@ Deploy the registry server:
 <details>
 <summary><h3>Docker</h3></summary>
 
+> [!NOTE]
+> 镜像托管在 GitHub Container Registry（GHCR），可见性为 **internal**，仅限组织成员访问。拉取前需先使用具备 `read:packages` 权限的 GitHub Token 登录：
+>
+> ```bash
+> echo "<your-ghp-token>" | docker login ghcr.io -u <your-github-username> --password-stdin
+> ```
+>
+> Token 在 [github.com/settings/tokens](https://github.com/settings/tokens) 生成（classic token，勾选 `read:packages`）。
+
 ```bash
 docker run -p 3000:3000 \
   -e REGISTRY_TOKEN=<your-token> \
