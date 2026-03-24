@@ -1,3 +1,21 @@
+{{- /* Derive a static registry URL when the hostname is known at deploy time. */}}
+{{- $registryUrl := "" -}}
+{{- if .Values.httproute.enabled -}}
+  {{- if .Values.httproute.hostnames -}}
+    {{- $registryUrl = printf "http://%s" (index .Values.httproute.hostnames 0) -}}
+  {{- end -}}
+{{- else if .Values.ingress.enabled -}}
+  {{- range $host := .Values.ingress.hosts -}}
+    {{- if not $registryUrl -}}
+      {{- $registryUrl = printf "http%s://%s" (ternary "s" "" (gt (len $.Values.ingress.tls) 0)) $host.host -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Derive the token retrieval command. */}}
+{{- $secretName := ternary .Values.auth.existingSecret (printf "%s-auth" (include "skills-registry.fullname" .)) (ne .Values.auth.existingSecret "") -}}
+{{- $secretKey  := .Values.auth.existingSecretKey | default "REGISTRY_TOKEN" -}}
+
 1. Get the registry URL:
 
 {{- if .Values.httproute.enabled }}
@@ -26,10 +44,21 @@
 {{- end }}
 
 2. Configure skillkit to use this registry:
-
+{{ if $registryUrl }}
+  skillkit config set-registry {{ $registryUrl }}
+{{- else }}
+  # Replace <REGISTRY_URL> with the URL from step 1
   skillkit config set-registry <REGISTRY_URL>
-  skillkit config set-token <YOUR_REGISTRY_TOKEN>
+{{- end }}
+
+  # Retrieve your token from the Kubernetes Secret, then configure skillkit:
+  export REGISTRY_TOKEN=$(kubectl get secret --namespace {{ .Release.Namespace }} {{ $secretName }} -o jsonpath="{.data.{{ $secretKey }}}" | base64 -d)
+  skillkit config set-token $REGISTRY_TOKEN
 
 3. Verify the registry is running:
-
+{{ if $registryUrl }}
+  curl {{ $registryUrl }}/skills
+{{- else }}
+  # Replace <REGISTRY_URL> with the URL from step 1
   curl <REGISTRY_URL>/skills
+{{- end }}

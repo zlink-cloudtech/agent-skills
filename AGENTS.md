@@ -62,9 +62,6 @@ agent-skills/
 ├── skills/                    # Skills for external publishing (uploaded to registry)
 │   └── <author>/<name>/       # skill.json + SKILL.md + assets
 │
-├── skills.local/              # Internal project skills (not published to registry)
-│   └── <author>/<name>/       # Local-only skill definitions
-│
 ├── charts/                    # Kubernetes deployment
 │   └── skills-registry/       # Helm chart (see charts/skills-registry/README.md)
 │
@@ -89,7 +86,8 @@ agent-skills/
   "author": "<author>",
   "tags": [],
   "license": "MIT",
-  "files": []                       // optional: explicit file inclusion list
+  "files": [],                      // optional: explicit file inclusion list
+  "draft": true                     // optional: CLI prompts for confirmation before publishing
 }
 ```
 
@@ -235,3 +233,24 @@ cd cli && npx tsx src/index.ts <command>
 | `PORT` | backend | `3000` | HTTP server port |
 | `SKILLKIT_TOKEN` | cli | — | Overrides `~/.skillkitrc.json` token |
 | `SKILLKIT_REGISTRY` | cli | — | Overrides `~/.skillkitrc.json` registry URL |
+
+---
+
+## Document Sync
+
+<!-- AGENTS_MD_COMMIT: 7c32a75 -->
+
+This document was last reviewed and synchronized with commit `7c32a75`.
+
+To update this document after code changes, run:
+
+```bash
+# Review what changed since the last sync point
+git --no-pager log --oneline <AGENTS_MD_COMMIT>..HEAD
+
+# After updating AGENTS.md, record the new HEAD commit:
+# Edit the AGENTS_MD_COMMIT marker above with the new commit SHA.
+```
+
+When contributing significant changes (new commands, routes, env vars, structural changes),
+update the relevant sections in this file and bump the `AGENTS_MD_COMMIT` marker to the new HEAD commit.
