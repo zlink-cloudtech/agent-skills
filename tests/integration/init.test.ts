@@ -52,6 +52,18 @@ describe('skillkit init', () => {
     expect(manifest.license).toBe('MIT');
   });
 
+  it('AC4: skill.json scaffolded by init has draft: true', async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, 'draft-skill');
+
+    await runInit(['init', skillDir]);
+
+    const raw = await fs.promises.readFile(path.join(skillDir, 'skill.json'), 'utf8');
+    const manifest = JSON.parse(raw) as Record<string, unknown>;
+
+    expect(manifest.draft).toBe(true);
+  });
+
   it('AC3: prompts for confirmation when target directory already exists and is non-empty', async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, 'existing-skill');

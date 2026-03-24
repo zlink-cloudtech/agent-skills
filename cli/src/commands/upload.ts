@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 import type { Command } from 'commander';
 import { packSkill } from '../lib/packager.js';
 import { readConfig } from '../lib/config-file.js';
@@ -45,6 +46,32 @@ export function registerUpload(program: Command): void {
           );
           process.exitCode = 1;
           return;
+        }
+
+        // Draft guard: prompt user to promote before publishing
+        if (manifest.draft === true) {
+          const proceed = await new Promise<boolean>((resolve) => {
+            const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+            rl.question(
+              '⚠  This skill is marked as draft. Publish as a formal release? (y/N) ',
+              (answer) => {
+                rl.close();
+                resolve(answer.toLowerCase() === 'y');
+              },
+            );
+          });
+          if (!proceed) {
+            process.stdout.write(
+              'Aborted — set draft: false in skill.json before publishing.\n',
+            );
+            return;
+          }
+          manifest.draft = false;
+          await fs.promises.writeFile(
+            manifestPath,
+            JSON.stringify(manifest, null, 2) + '\n',
+            'utf8',
+          );
         }
 
         tarballPath = await packSkill(dir);

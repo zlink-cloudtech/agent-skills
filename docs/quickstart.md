@@ -123,11 +123,11 @@ skillkit init ./my-skill/
 Generates:
 ```
 my-skill/
-├── skill.json   ← manifest with placeholder fields (version: "0.1.0")
+├── skill.json   ← manifest with placeholder fields (version: "0.1.0", draft: true)
 └── SKILL.md     ← skill documentation template
 ```
 
-Edit `skill.json` — all fields are required:
+Edit `skill.json` — fill in all fields and set `draft: false` when ready to publish:
 ```json
 {
   "name": "your-org/your-skill",
@@ -135,11 +135,15 @@ Edit `skill.json` — all fields are required:
   "description": "What this skill does",
   "author": "your-org",
   "tags": ["your", "tags"],
-  "license": "MIT"
+  "license": "MIT",
+  "draft": false
 }
 ```
 
 `name` must match `^[a-z0-9_-]+/[a-z0-9_-]+$`.
+
+> [!NOTE]
+> The `draft` field defaults to `true` in newly scaffolded skills. Draft skills **cannot be published** without confirmation — see the Publish section below.
 
 ### Publish
 
@@ -149,9 +153,14 @@ skillkit upload ./my-skill/
 
 The CLI will:
 1. Validate `skill.json` format and required fields
-2. Package the directory into a `.tgz` tarball (respecting `files` list if present)
-3. Upload to the registry with SHA256 integrity hash
-4. Print the published `name`, `version`, and `sha256`
+2. **Check for draft status** — if `"draft": true`, prompt you to promote to a formal release:
+   ```
+   ⚠  This skill is marked as draft. Publish as a formal release? (y/N)
+   ```
+   Answering `y` sets `"draft": false` in your local `skill.json` and proceeds. Answering `n` aborts with no changes.
+3. Package the directory into a `.tgz` tarball (respecting `files` list if present)
+4. Upload to the registry with SHA256 integrity hash
+5. Print the published `name`, `version`, and `sha256`
 
 ### Verify
 
@@ -198,6 +207,7 @@ skillkit config set-registry http://localhost:3000
 | `Error: Authentication required` | No token configured | Run `skillkit config set-token <token>` |
 | `Error: Version already exists` | Duplicate upload attempt | Bump `version` in `skill.json` |
 | `Error: Checksum mismatch` | Corrupt download | Re-run the download command |
+| `Aborted — set draft: false in skill.json before publishing.` | Skill has `"draft": true` and user declined the prompt | Set `"draft": false` in `skill.json`, or answer `y` when prompted |
 | `Error: .skillkit.yaml not found` | Missing project config | Run `skillkit sync init` |
 | `Error: name must match ^[a-z0-9_-]+/[a-z0-9_-]+$` | Invalid `skill.json` name format | Fix the `name` field |
 | `Error: Registry unavailable at <url>` | Backend not reachable | Check server is running and URL is correct |

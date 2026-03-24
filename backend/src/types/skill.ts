@@ -9,6 +9,8 @@ export interface SkillManifest {
   license: string;
   /** Optional explicit file list for packaging */
   files?: string[];
+  /** When true, the skill is a draft and will not be published without confirmation */
+  draft?: boolean;
 }
 
 /** A single published version entry returned by list/show endpoints */

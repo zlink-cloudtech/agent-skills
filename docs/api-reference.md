@@ -99,6 +99,9 @@ The server extracts `skill.json` from the uploaded tarball to read the manifest.
 | `413 Payload Too Large` | Tarball exceeds 10 MB | `{ "error": "File too large" }` |
 | `500 Internal Server Error` | Unhandled server-side error | `{ "error": "Internal server error" }` |
 
+> [!NOTE]
+> The CLI (`skillkit upload`) enforces the `draft` flag client-side before sending the request. If `skill.json` contains `"draft": true`, the CLI prompts for confirmation and writes `"draft": false` locally before packaging and uploading. The registry itself does not inspect the `draft` field.
+
 ---
 
 ### GET /skills/:author/:name

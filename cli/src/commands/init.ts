@@ -11,35 +11,11 @@ const SKILL_JSON_TEMPLATE = JSON.stringify(
     author: '<author>',
     tags: [],
     license: 'MIT',
+    draft: true,
   },
   null,
   2,
 );
-
-const SKILL_MD_TEMPLATE = `---
-name: <author>/<skill-name>
-description: TODO: complete description of what this skill does and when to use it.
----
-
-# Skill Name
-
-## Overview
-
-TODO: 1-2 sentences explaining what this skill enables.
-
-## Usage
-
-TODO: describe how to use this skill.
-`;
-
-async function dirIsNonEmpty(dir: string): Promise<boolean> {
-  try {
-    const entries = await fs.promises.readdir(dir);
-    return entries.length > 0;
-  } catch {
-    return false;
-  }
-}
 
 async function confirm(prompt: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -55,29 +31,32 @@ async function confirm(prompt: string): Promise<boolean> {
 export function registerInit(program: Command): void {
   program
     .command('init <dir>')
-    .description('Scaffold a new skill directory with skill.json and SKILL.md')
+    .description('Scaffold a new skill directory with skill.json')
     .action(async (dir: string) => {
       const targetDir = path.resolve(dir);
+      await fs.promises.mkdir(targetDir, { recursive: true });
 
-      if (await dirIsNonEmpty(targetDir)) {
+      const skillJsonPath = path.join(targetDir, 'skill.json');
+
+      let exists = false;
+      try {
+        await fs.promises.access(skillJsonPath);
+        exists = true;
+      } catch {
+        // file does not exist
+      }
+
+      if (exists) {
         const ok = await confirm(
-          `Directory "${targetDir}" is not empty. Overwrite existing files? (y/N) `,
+          `"${skillJsonPath}" already exists. Overwrite? (y/N) `,
         );
         if (!ok) {
-          console.log('Aborted — no files were written.');
+          console.log('Aborted — skill.json was not changed.');
           return;
         }
       }
 
-      await fs.promises.mkdir(targetDir, { recursive: true });
-
-      const skillJsonPath = path.join(targetDir, 'skill.json');
-      const skillMdPath = path.join(targetDir, 'SKILL.md');
-
       await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + '\n', 'utf8');
-      await fs.promises.writeFile(skillMdPath, SKILL_MD_TEMPLATE, 'utf8');
-
-      console.log(`Created ${skillJsonPath}`);
-      console.log(`Created ${skillMdPath}`);
+      console.log(exists ? `Updated ${skillJsonPath}` : `Created ${skillJsonPath}`);
     });
 }

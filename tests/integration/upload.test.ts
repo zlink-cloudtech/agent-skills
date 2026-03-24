@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import readline from 'node:readline';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Command } from 'commander';
 import { registerUpload } from '../../cli/src/commands/upload.js';
@@ -38,6 +39,7 @@ describe('skillkit upload', () => {
     }
     Object.assign(process.env, envBackup);
     process.exitCode = undefined;
+    vi.restoreAllMocks();
   });
 
   async function runUpload(args: string[]): Promise<void> {
@@ -162,5 +164,82 @@ describe('skillkit upload', () => {
       'skill.json',
     );
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
+  });
+
+  it('draft: prompts when skill.json has draft:true and proceeds on confirm', async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, 'draft-skill-confirm');
+
+    // Copy mock-skill to a tmp dir and mark as draft
+    await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
+    const manifestPath = path.join(skillDir, 'skill.json');
+    const raw = await fs.promises.readFile(manifestPath, 'utf8');
+    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    manifest.draft = true;
+    await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+    // Simulate user answering 'y' (promote to formal)
+    const mockRl = {
+      question: vi.fn((_prompt: string, cb: (answer: string) => void) => cb('y')),
+      close: vi.fn(),
+    };
+    vi.spyOn(readline, 'createInterface').mockReturnValue(mockRl as unknown as readline.Interface);
+
+    await runUpload(['upload', skillDir]);
+
+    expect(process.exitCode).toBeUndefined();
+
+    // skill.json on disk should be rewritten with draft: false
+    const updatedRaw = await fs.promises.readFile(manifestPath, 'utf8');
+    const updatedManifest = JSON.parse(updatedRaw) as Record<string, unknown>;
+    expect(updatedManifest.draft).toBe(false);
+
+    // Skill should be published in registry storage
+    const skillJsonPath = path.join(storageDir, 'anthropics', 'mock-skill', '0.1.0', 'skill.json');
+    await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
+  });
+
+  it('draft: aborts with exit code 0 and prints message when user declines', async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, 'draft-skill-decline');
+
+    // Copy mock-skill to a tmp dir and mark as draft
+    await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
+    const manifestPath = path.join(skillDir, 'skill.json');
+    const raw = await fs.promises.readFile(manifestPath, 'utf8');
+    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    manifest.draft = true;
+    await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+    // Simulate user answering 'n' (abort)
+    const mockRl = {
+      question: vi.fn((_prompt: string, cb: (answer: string) => void) => cb('n')),
+      close: vi.fn(),
+    };
+    vi.spyOn(readline, 'createInterface').mockReturnValue(mockRl as unknown as readline.Interface);
+
+    let stdoutOutput = '';
+    const stdoutSpy = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation((chunk: unknown) => {
+        stdoutOutput += String(chunk);
+        return true;
+      });
+    try {
+      await runUpload(['upload', skillDir]);
+    } finally {
+      stdoutSpy.mockRestore();
+    }
+
+    // Exit code 0 — user intent, not an error
+    expect(process.exitCode).toBeUndefined();
+
+    // Abort message should be printed
+    expect(stdoutOutput).toMatch(/aborted/i);
+
+    // Nothing should be published
+    const listRes = await fetch(`${server.baseUrl}/skills`);
+    const skills = (await listRes.json()) as Array<{ name: string }>;
+    expect(skills.some((s) => s.name === 'anthropics/mock-skill')).toBe(false);
   });
 });
