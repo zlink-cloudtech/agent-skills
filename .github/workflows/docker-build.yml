@@ -1,5 +1,13 @@
 name: Build & Push Docker Image
 
+# Version strategy:
+#   - push to main   → auto-bump patch in backend/package.json, tag image as <version> + latest
+#   - push v*.*.*tag → sync backend/package.json to the tag version,  tag image as <version> + latest
+#   - pull_request   → build only (no push, no version bump)
+#
+# Note: branch protection rules must allow github-actions[bot] to push to main,
+# or use a PAT stored in secrets.GH_PAT instead of secrets.GITHUB_TOKEN.
+
 on:
   push:
     branches:
@@ -19,7 +27,7 @@ jobs:
     name: Build Docker image
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
 
     steps:
@@ -29,6 +37,58 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # ── Version management ──────────────────────────────────────────────────
+
+      - name: Bump patch version (main branch)
+        if: github.ref == 'refs/heads/main'
+        id: bump
+        run: |
+          current=$(node -p "require('./backend/package.json').version")
+          IFS='.' read -r major minor patch <<< "$current"
+          new_version="$major.$minor.$((patch + 1))"
+          node -e "
+            const fs = require('fs');
+            const p = JSON.parse(fs.readFileSync('backend/package.json', 'utf8'));
+            p.version = '$new_version';
+            fs.writeFileSync('backend/package.json', JSON.stringify(p, null, 2) + '\n');
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package.json
+          git commit -m "chore: bump version to $new_version [skip ci]"
+          git push
+          echo "version=$new_version" >> $GITHUB_OUTPUT
+
+      - name: Sync version from git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: tag
+        run: |
+          version="${GITHUB_REF#refs/tags/v}"
+          current=$(node -p "require('./backend/package.json').version")
+          if [ "$current" != "$version" ]; then
+            node -e "
+              const fs = require('fs');
+              const p = JSON.parse(fs.readFileSync('backend/package.json', 'utf8'));
+              p.version = '$version';
+              fs.writeFileSync('backend/package.json', JSON.stringify(p, null, 2) + '\n');
+            "
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add backend/package.json
+            git commit -m "chore: sync version to $version [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "version=$version" >> $GITHUB_OUTPUT
+
+      - name: Resolve final version
+        id: version
+        run: |
+          v="${{ steps.bump.outputs.version }}${{ steps.tag.outputs.version }}"
+          [ -z "$v" ] && v=$(node -p "require('./backend/package.json').version")
+          echo "value=$v" >> $GITHUB_OUTPUT
+
+      # ── Build & Push ────────────────────────────────────────────────────────
+
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
@@ -37,31 +97,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            # tag semver releases: v1.2.3 → 1.2.3, 1.2, 1, latest
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            # tag branch pushes: main → main
-            type=ref,event=branch
-            # tag PRs for traceability (not pushed)
-            type=ref,event=pr
-            # always include short SHA
-            type=sha,prefix=sha-
-
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
           file: backend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.value }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha
           cache-to: type=gha,mode=max
