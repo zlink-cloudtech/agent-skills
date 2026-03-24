@@ -25,46 +25,48 @@ The Agent Skills Platform enables seamless skill distribution and discovery thro
 
 ## Quick Start
 
-<details open>
-<summary><h3>Local Development</h3></summary>
-
 **Prerequisites:**
 - Node.js ≥20.0.0
-- pnpm ≥9.0.0
+- npm or yarn
 
-**Install & Build:**
+### Installation
+
 ```bash
-# Clone and install dependencies
-git clone https://github.com/zlinkcloudtech/agent-skills.git
-cd agent-skills
-pnpm install
-
-# Build all packages
-pnpm build
-
-# Run tests
-pnpm test
+npm install @zlink-cloudtech/skillkit@latest
 ```
 
-**Start Registry Server:**
+### Basic Usage
+
+**List available skills:**
 ```bash
-cd backend
-pnpm dev
-# Server runs on http://localhost:3000
+npx skillkit list
 ```
 
-**Use CLI Tool:**
+**Search for skills:**
 ```bash
-cd cli
-npx tsx src/index.ts --help
+npx skillkit list --search keyword
 ```
 
-</details>
+**Download a skill:**
+```bash
+npx skillkit download <author>/<skill-name>
+```
+
+**Configure authentication token:**
+```bash
+npx skillkit config set-token <your-token>
+```
+
+> [!TIP]
+> Token is saved to `~/.skillkitrc.json` (mode 600, secure). You can also set `SKILLKIT_TOKEN` environment variable to override.
+
+### For Registry Administrators
+
+Deploy the registry server:
 
 <details>
-<summary><h3>Docker & Kubernetes (Helm)</h3></summary>
+<summary><h3>Docker</h3></summary>
 
-**Run with Docker:**
 ```bash
 docker run -p 3000:3000 \
   -e REGISTRY_TOKEN=<your-token> \
@@ -72,64 +74,64 @@ docker run -p 3000:3000 \
   ghcr.io/zlink-cloudtech/skills-registry:latest
 ```
 
-**Deploy with Helm:**
+</details>
+
+<details>
+<summary><h3>Kubernetes (Helm)</h3></summary>
+
 ```bash
 helm install my-registry ./charts/skills-registry \
   --set auth.token=<your-token>
 ```
 
-See [charts/skills-registry/README.md](./charts/skills-registry/README.md) for full Helm configuration reference.
+See [charts/skills-registry/README.md](./charts/skills-registry/README.md) for full configuration.
 
 </details>
 
 ---
 
-## Packages
+## How It Works
 
-### `@zlinkcloudtech/skills-registry` — Backend
+### `@zlink-cloudtech/skillkit` — CLI Tool
 
-Express-based REST API for storing and serving skill packages.
+The primary tool for users to interact with the skill registry.
 
-**API Endpoints:**
-- `GET /skills` — List all skills (supports `?search=` filter)
-- `POST /skills` — Upload a skill package (requires `Authorization: Bearer <token>`)
-- `GET /skills/:author/:name` — List versions for a skill
-- `GET /skills/:author/:name/:version` — Get version metadata
-- `GET /skills/:author/:name/:version/download` — Download skill tarball
-
-**Storage:** Skills stored as `backend/storage/skills/<author>/<name>/<version>/` with manifest (`skill.json`) and tarball (`skill.tgz`).
-
-**Environment Variables:**
-```
-REGISTRY_TOKEN          # Required for upload authentication
-REGISTRY_PUBLIC_READ    # Default: true (set false to require auth on all endpoints)
-STORAGE_DIR             # Default: ./storage/skills
-PORT                    # Default: 3000
-```
-
-### `@zlinkcloudtech/skillkit` — CLI
-
-Command-line tool for interacting with the registry.
-
-**Commands:**
+**Key Commands:**
 ```bash
-skillkit list [--search pattern]      # List available skills
-skillkit download <skill>              # Download and extract a skill
-skillkit upload <path> [--public]      # Upload a skill package
-skillkit config set-token <token>      # Save token to ~/.skillkitrc.json
+skillkit list [--search pattern]           # Discover available skills
+skillkit download <author>/<skill>         # Download a skill
+skillkit upload <path-to-skill>            # Share a skill (requires auth)
+skillkit config set-token <token>          # Save authentication token
 ```
 
-**Installation Paths:**
-| Agent | Path |
+**Installation Paths (configurable with `--agent` or `--output`):**
+| Agent | Default Path |
 |-------|------|
-| `copilot` (default) | `.github/skills/<author>/<name>/` |
-| `claude` | `.claude/skills/<author>/<name>/` |
-| `roo` | `.roo/skills/<author>/<name>/` |
-| Custom `--output` | Override all above |
+| GitHub Copilot (default) | `.github/skills/<author>/<name>/` |
+| Claude | `.claude/skills/<author>/<name>/` |
+| Roo | `.roo/skills/<author>/<name>/` |
+| Custom | Use `--output <path>` to override |
 
-### `@zlinkcloudtech/skillkit-tests` — Integration Tests
+### `@zlink-cloudtech/skills-registry` — Backend
 
-Comprehensive Vitest suite covering all user stories and API endpoints.
+REST API server for storing and serving skills (deployed by administrators).
+
+**Key Endpoints:**
+- `GET /skills` — Discover skills
+- `POST /skills` — Upload a skill
+- `GET /skills/:author/:name/:version/download` — Download tarball
+
+**Environment Configuration:**
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `REGISTRY_TOKEN` | Enable uploads | Required |
+| `REGISTRY_PUBLIC_READ` | Allow public read | `true` |
+| `STORAGE_DIR` | Skill storage path | `./storage/skills` |
+| `PORT` | Server port | `3000` |
+
+### Integration Tests
+
+Comprehensive Vitest suite covering all user workflows. Run with `npm test` (see [docs/dev.md](./docs/dev.md)).
 
 ---
 
@@ -195,15 +197,16 @@ npm run push-skills -- --parallel=4
 
 ---
 
-## Contributing
+## Contributing & Development
 
-> [!TIP]
-> For development commands, project structure, and technical stack details, see [docs/dev.md](./docs/dev.md). For technical conventions and API specs, see [AGENTS.md](./AGENTS.md).
+We welcome contributions! For development setup, test commands, project structure, and technical conventions:
 
-We welcome contributions! Please ensure:
-- All tests pass: `pnpm test`
+📖 **See [docs/dev.md](./docs/dev.md)** for complete development guide.
+
+**Quick checklist:**
 - Code is type-checked: `pnpm lint`
-- Changes are focused and well-documented
+- All tests pass: `pnpm test`
+- Changes are focused and documented
 
 ---
 
@@ -215,12 +218,18 @@ MIT License. See individual package directories for license details.
 
 ## Resources
 
-- 📖 **Technical Reference** — [AGENTS.md](./AGENTS.md) — API specs, file formats, architecture
-- 🏗️ **Architecture** — [docs/architecture.md](./docs/architecture.md) — System design and C4 diagrams
-- 📚 **API Reference** — [docs/api-reference.md](./docs/api-reference.md) — Complete API endpoint documentation
-- ⚙️ **Configuration** — [docs/configuration.md](./docs/configuration.md) — Environment variables and setup
-- 🛠️ **Scripts Tools** — [docs/scripts/](./docs/scripts/) — Automation and utility scripts
-  - [Push Skills](./docs/scripts/push-skills.md) — Auto-discover and publish skills to registry
-- 🧑‍💻 **Development Guide** — [docs/dev.md](./docs/dev.md) — Commands, project structure, tech stack
-- 🎯 **Feature Specs** — [specs/001-skills-platform/spec.md](./specs/001-skills-platform/spec.md) — Feature specifications
-- 📋 **Implementation Plan** — [specs/001-skills-platform/plan.md](./specs/001-skills-platform/plan.md) — Development roadmap
+### For Users
+- 📖 **[Configuration Guide](./docs/configuration.md)** — Token setup, registry URLs, environment variables
+- 📚 **[API Reference](./docs/api-reference.md)** — Complete API endpoint documentation
+
+### For Developers
+- 🧑‍💻 **[Development Guide](./docs/dev.md)** — Setup, build commands, project structure, tech stack
+- 🚀 **[CI/CD Workflows](./docs/ci-cd.md)** — GitHub Actions, automated testing, and npm publishing
+- 🏗️ **[Architecture](./docs/architecture.md)** — System design, C4 diagrams
+- 🎯 **[Technical Reference](./AGENTS.md)** — Conventions, skill manifest format, API details
+- 🛠️ **[Scripts Documentation](./docs/scripts/)** — Automation utilities
+  - [Push Skills](./docs/scripts/push-skills.md) — Auto-discover and publish skills
+
+### Specifications
+- 📋 **[Feature Specs](./specs/001-skills-platform/spec.md)** — Feature requirements
+- 📋 **[Implementation Plan](./specs/001-skills-platform/plan.md)** — Development roadmap
