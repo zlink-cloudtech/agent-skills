@@ -56,3 +56,6 @@ coverage/
 
 # Storage
 backend/storage/
+
+# secrets
+.secret
