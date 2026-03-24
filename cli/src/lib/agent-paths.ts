@@ -8,6 +8,15 @@ export const AGENT_PATHS: Record<string, string> = {
 export type AgentName = keyof typeof AGENT_PATHS;
 
 /**
+ * Resolve the skills base directory (without skill name).
+ * Used by the meta store to locate .skillkit-meta.json.
+ * --output takes precedence over --agent.
+ */
+export function resolveSkillsBase(opts: { agent?: AgentName; output?: string }): string {
+  return opts.output ?? AGENT_PATHS[opts.agent ?? 'copilot'];
+}
+
+/**
  * Resolve the destination directory for a skill.
  * --output takes precedence over --agent (Edge Cases spec).
  */
@@ -16,9 +25,6 @@ export function resolveInstallPath(
   name: string,
   opts: { agent?: AgentName; output?: string },
 ): string {
-  if (opts.output) {
-    return `${opts.output}/${name}`;
-  }
-  const base = AGENT_PATHS[opts.agent ?? 'copilot'];
-  return `${base}/${author}/${name}`;
+  const base = resolveSkillsBase(opts);
+  return `${base}/${name}`;
 }

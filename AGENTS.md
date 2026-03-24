@@ -101,11 +101,28 @@ CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parse
 
 | `--agent` | Install prefix |
 |-----------|---------------|
-| `copilot` (default) | `.github/skills/<author>/<name>/` |
-| `claude` | `.claude/skills/<author>/<name>/` |
-| `roo` | `.roo/skills/<author>/<name>/` |
+| `copilot` (default) | `.github/skills/<name>/` |
+| `claude` | `.claude/skills/<name>/` |
+| `roo` | `.roo/skills/<name>/` |
 
-`--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveInstallPath`).
+`--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveSkillsBase`).
+
+Each skills base directory contains a `.skillkit-meta.json` that tracks installed skills:
+
+```json
+{
+  "version": 1,
+  "skills": {
+    "mcp-builder": {
+      "ref": "anthropics/mcp-builder",
+      "version": "1.2.0",
+      "installedAt": "2026-03-24T13:52:00Z"
+    }
+  }
+}
+```
+
+`skill.json` is **not** extracted into skill install directories — it remains only in the registry storage. Agent tools (Copilot, Claude, Roo) only see the content files (e.g. `SKILL.md`).
 
 ### Backend Storage Layout
 
@@ -145,6 +162,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
 | `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
+| `skillkit installed [--agent] [--output]` | List locally installed skills from `.skillkit-meta.json` |
 
 ### Registry Routes
 
@@ -169,6 +187,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `tests/integration/init.test.ts` | US4: scaffold new skill project |
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
+| `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
 
 ---
 

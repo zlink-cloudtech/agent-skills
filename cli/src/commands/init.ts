@@ -17,6 +17,16 @@ const SKILL_JSON_TEMPLATE = JSON.stringify(
   2,
 );
 
+const SKILL_MD_TEMPLATE = `---
+name: <skill-name>
+description: TODO: describe what this skill does
+---
+
+# Skill Name
+
+TODO: describe this skill in detail.
+`;
+
 async function confirm(prompt: string): Promise<boolean> {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -31,32 +41,36 @@ async function confirm(prompt: string): Promise<boolean> {
 export function registerInit(program: Command): void {
   program
     .command('init <dir>')
-    .description('Scaffold a new skill directory with skill.json')
+    .description('Scaffold a new skill directory with skill.json and SKILL.md')
     .action(async (dir: string) => {
       const targetDir = path.resolve(dir);
-      await fs.promises.mkdir(targetDir, { recursive: true });
 
-      const skillJsonPath = path.join(targetDir, 'skill.json');
-
-      let exists = false;
+      // Check if directory exists and is non-empty before creating it
+      let dirNonEmpty = false;
       try {
-        await fs.promises.access(skillJsonPath);
-        exists = true;
+        const entries = await fs.promises.readdir(targetDir);
+        dirNonEmpty = entries.length > 0;
       } catch {
-        // file does not exist
+        // directory does not exist yet
       }
 
-      if (exists) {
+      if (dirNonEmpty) {
         const ok = await confirm(
-          `"${skillJsonPath}" already exists. Overwrite? (y/N) `,
+          `"${targetDir}" already exists and is non-empty. Initialize anyway? (y/N) `,
         );
         if (!ok) {
-          console.log('Aborted — skill.json was not changed.');
+          console.log('Aborted.');
           return;
         }
       }
 
+      await fs.promises.mkdir(targetDir, { recursive: true });
+
+      const skillJsonPath = path.join(targetDir, 'skill.json');
+      const skillMdPath = path.join(targetDir, 'SKILL.md');
+
       await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + '\n', 'utf8');
-      console.log(exists ? `Updated ${skillJsonPath}` : `Created ${skillJsonPath}`);
+      await fs.promises.writeFile(skillMdPath, SKILL_MD_TEMPLATE, 'utf8');
+      console.log(`Initialized skill in ${targetDir}`);
     });
 }

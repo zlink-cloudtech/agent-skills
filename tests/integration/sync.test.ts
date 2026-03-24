@@ -75,12 +75,16 @@ describe('skillkit sync', () => {
       process.chdir(originalCwd);
     }
     expect(process.exitCode).toBeUndefined();
+    const skillsBase = path.join(tmpDir, '.github', 'skills');
     await expect(
-      fs.promises.access(path.join(tmpDir, '.github', 'skills', 'anthropics', 'skill-a')),
+      fs.promises.access(path.join(skillsBase, 'skill-a')),
     ).resolves.toBeUndefined();
     await expect(
-      fs.promises.access(path.join(tmpDir, '.github', 'skills', 'anthropics', 'skill-b')),
+      fs.promises.access(path.join(skillsBase, 'skill-b')),
     ).resolves.toBeUndefined();
+    // meta store must be written and skill.json must NOT be in install dirs
+    await expect(fs.promises.access(path.join(skillsBase, '.skillkit-meta.json'))).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(skillsBase, 'skill-a', 'skill.json'))).rejects.toThrow();
   });
 
   it('AC2: respects top-level agent field when no per-skill agent is set', async () => {
@@ -98,7 +102,10 @@ describe('skillkit sync', () => {
     }
     expect(process.exitCode).toBeUndefined();
     await expect(
-      fs.promises.access(path.join(tmpDir, '.claude', 'skills', 'anthropics', 'skill-a')),
+      fs.promises.access(path.join(tmpDir, '.claude', 'skills', 'skill-a')),
+    ).resolves.toBeUndefined();
+    await expect(
+      fs.promises.access(path.join(tmpDir, '.claude', 'skills', '.skillkit-meta.json')),
     ).resolves.toBeUndefined();
   });
 
@@ -169,7 +176,7 @@ describe('skillkit sync', () => {
     }
     expect(process.exitCode).toBeUndefined();
     await expect(
-      fs.promises.access(path.join(tmpDir, '.github', 'skills', 'anthropics', 'skill-a')),
+      fs.promises.access(path.join(tmpDir, '.github', 'skills', 'skill-a')),
     ).resolves.toBeUndefined();
   });
 
@@ -197,7 +204,7 @@ describe('skillkit sync', () => {
     expect(process.exitCode).toBe(1);
     // skill-a should be installed despite the partial failure
     await expect(
-      fs.promises.access(path.join(tmpDir, '.github', 'skills', 'anthropics', 'skill-a')),
+      fs.promises.access(path.join(tmpDir, '.github', 'skills', 'skill-a')),
     ).resolves.toBeUndefined();
     // Summary shows counts
     expect(stdoutOutput).toMatch(/1 installed.*1 failed|1 failed/i);

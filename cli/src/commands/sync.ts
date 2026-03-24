@@ -8,8 +8,9 @@ import yaml from 'js-yaml';
 import { parseRef } from '../types/index.js';
 import { readConfig } from '../lib/config-file.js';
 import { RegistryClient } from '../lib/registry-client.js';
-import { resolveInstallPath, type AgentName } from '../lib/agent-paths.js';
+import { resolveSkillsBase, type AgentName } from '../lib/agent-paths.js';
 import { extractSkill } from '../lib/packager.js';
+import { getInstalledVersion, setInstalledEntry } from '../lib/meta-store.js';
 import type { CliConfig } from '../types/index.js';
 
 interface SkillkitYaml {
@@ -61,8 +62,8 @@ async function downloadSkill(
 ): Promise<string> {
   const skillRef = parseRef(ref);
   const client = new RegistryClient(cliConfig.registry, cliConfig.token || undefined);
-  const relPath = resolveInstallPath(skillRef.author, skillRef.name, { agent });
-  const installDir = path.resolve(relPath);
+  const skillsBase = path.resolve(resolveSkillsBase({ agent }));
+  const installDir = path.join(skillsBase, skillRef.name);
 
   // Resolve version: use specified or fetch latest
   let resolvedVersion = skillRef.version;
@@ -76,14 +77,8 @@ async function downloadSkill(
 
   // Skip if already installed at same version (unless --force)
   if (!force) {
-    try {
-      const existing = JSON.parse(
-        await fs.promises.readFile(path.join(installDir, 'skill.json'), 'utf8'),
-      ) as { version?: string };
-      if (existing.version === resolvedVersion) return resolvedVersion;
-    } catch {
-      // Not yet installed — proceed
-    }
+    const installedVersion = await getInstalledVersion(skillsBase, skillRef.name);
+    if (installedVersion === resolvedVersion) return resolvedVersion;
   }
 
   // Fetch version metadata (sha256 for integrity check)
@@ -111,7 +106,12 @@ async function downloadSkill(
   try {
     const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
     await pipeline(nodeStream, fs.createWriteStream(tempPath));
-    await extractSkill(tempPath, installDir, meta.sha256);
+    await extractSkill(tempPath, installDir, meta.sha256, ['skill.json']);
+    await setInstalledEntry(skillsBase, skillRef.name, {
+      ref: `${skillRef.author}/${skillRef.name}`,
+      version: resolvedVersion,
+      installedAt: new Date().toISOString(),
+    });
   } finally {
     await fs.promises.rm(tempPath, { force: true });
   }

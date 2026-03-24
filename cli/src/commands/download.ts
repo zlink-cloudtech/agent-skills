@@ -7,9 +7,10 @@ import type { Command } from 'commander';
 import { parseRef } from '../types/index.js';
 import { readConfig } from '../lib/config-file.js';
 import { RegistryClient } from '../lib/registry-client.js';
-import { resolveInstallPath } from '../lib/agent-paths.js';
+import { resolveSkillsBase } from '../lib/agent-paths.js';
 import type { AgentName } from '../lib/agent-paths.js';
 import { extractSkill } from '../lib/packager.js';
+import { getInstalledVersion, setInstalledEntry } from '../lib/meta-store.js';
 
 /** skillkit download <author/name[@version]> [--agent copilot|claude|roo] [--output <path>] [--force] */
 export function registerDownload(program: Command): void {
@@ -25,11 +26,9 @@ export function registerDownload(program: Command): void {
         const config = await readConfig();
         const client = new RegistryClient(config.registry, config.token || undefined);
 
-        const relPath = resolveInstallPath(skillRef.author, skillRef.name, {
-          agent: opts.agent as AgentName,
-          output: opts.output,
-        });
-        const installDir = path.resolve(relPath);
+        const agentOpts = { agent: opts.agent as AgentName, output: opts.output };
+        const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
+        const installDir = path.join(skillsBase, skillRef.name);
 
         // Resolve version: use specified or fetch latest
         let resolvedVersion = skillRef.version;
@@ -43,14 +42,8 @@ export function registerDownload(program: Command): void {
 
         // Skip if the same version is already installed (unless --force)
         if (!opts.force) {
-          try {
-            const existing = JSON.parse(
-              await fs.promises.readFile(path.join(installDir, 'skill.json'), 'utf8'),
-            ) as { version?: string };
-            if (existing.version === resolvedVersion) return;
-          } catch {
-            // Not yet installed — proceed
-          }
+          const installedVersion = await getInstalledVersion(skillsBase, skillRef.name);
+          if (installedVersion === resolvedVersion) return;
         }
 
         // Fetch version metadata (includes sha256 for integrity check)
@@ -81,7 +74,12 @@ export function registerDownload(program: Command): void {
             stream as Parameters<typeof Readable.fromWeb>[0],
           );
           await pipeline(nodeStream, fs.createWriteStream(tempPath));
-          await extractSkill(tempPath, installDir, meta.sha256);
+          await extractSkill(tempPath, installDir, meta.sha256, ['skill.json']);
+          await setInstalledEntry(skillsBase, skillRef.name, {
+            ref: `${skillRef.author}/${skillRef.name}`,
+            version: resolvedVersion,
+            installedAt: new Date().toISOString(),
+          });
           process.stdout.write(
             `✓ Installed ${skillRef.author}/${skillRef.name}@${resolvedVersion} → ${installDir}\n`,
           );

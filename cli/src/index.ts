@@ -6,6 +6,7 @@ import { registerShow } from './commands/show.js';
 import { registerInit } from './commands/init.js';
 import { registerConfig } from './commands/config.js';
 import { registerSync } from './commands/sync.js';
+import { registerInstalled } from './commands/installed.js';
 
 const program = new Command();
 
@@ -21,5 +22,6 @@ registerShow(program);
 registerInit(program);
 registerConfig(program);
 registerSync(program);
+registerInstalled(program);
 
 program.parseAsync(process.argv);

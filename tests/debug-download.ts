@@ -59,7 +59,7 @@ async function main() {
   console.log('exitCode:', process.exitCode);
   console.log('stderr:', stderrOutput.join(''));
 
-  const installPath = path.join(tmpDir, '.github', 'skills', 'anthropics', 'mock-skill');
+  const installPath = path.join(tmpDir, '.github', 'skills', 'mock-skill');
   console.log('Install path:', installPath);
   try {
     await fs.promises.access(installPath);

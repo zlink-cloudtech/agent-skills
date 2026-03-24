@@ -58,7 +58,7 @@ describe('skillkit download', () => {
     await program.parseAsync(['node', 'skillkit', ...args]);
   }
 
-  it('AC1: installs to .github/skills/<author>/<name>/ for --agent copilot', async () => {
+  it('AC1: installs to .github/skills/<name>/ for --agent copilot', async () => {
     const tmpDir = getPath();
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
@@ -67,12 +67,16 @@ describe('skillkit download', () => {
     } finally {
       process.chdir(originalCwd);
     }
-    const installPath = path.join(tmpDir, '.github', 'skills', 'anthropics', 'mock-skill');
+    const skillsBase = path.join(tmpDir, '.github', 'skills');
+    const installPath = path.join(skillsBase, 'mock-skill');
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    await expect(fs.promises.access(path.join(installPath, 'skill.json'))).resolves.toBeUndefined();
+    // skill.json must NOT be extracted into the install dir
+    await expect(fs.promises.access(path.join(installPath, 'skill.json'))).rejects.toThrow();
+    // meta store must be written at the skills base
+    await expect(fs.promises.access(path.join(skillsBase, '.skillkit-meta.json'))).resolves.toBeUndefined();
   });
 
-  it('AC2: installs to .claude/skills/<author>/<name>/ for --agent claude', async () => {
+  it('AC2: installs to .claude/skills/<name>/ for --agent claude', async () => {
     const tmpDir = getPath();
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
@@ -81,11 +85,11 @@ describe('skillkit download', () => {
     } finally {
       process.chdir(originalCwd);
     }
-    const installPath = path.join(tmpDir, '.claude', 'skills', 'anthropics', 'mock-skill');
+    const installPath = path.join(tmpDir, '.claude', 'skills', 'mock-skill');
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
   });
 
-  it('AC3: installs to .roo/skills/<author>/<name>/ for --agent roo', async () => {
+  it('AC3: installs to .roo/skills/<name>/ for --agent roo', async () => {
     const tmpDir = getPath();
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
@@ -94,7 +98,7 @@ describe('skillkit download', () => {
     } finally {
       process.chdir(originalCwd);
     }
-    const installPath = path.join(tmpDir, '.roo', 'skills', 'anthropics', 'mock-skill');
+    const installPath = path.join(tmpDir, '.roo', 'skills', 'mock-skill');
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
   });
 
@@ -102,10 +106,12 @@ describe('skillkit download', () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, 'custom-skills');
     await runDownload(['download', 'anthropics/mock-skill', '--output', outputPath]);
-    // resolveInstallPath: ${output}/${name}
     const installPath = path.join(outputPath, 'mock-skill');
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    await expect(fs.promises.access(path.join(installPath, 'skill.json'))).resolves.toBeUndefined();
+    // skill.json must NOT be extracted into the install dir
+    await expect(fs.promises.access(path.join(installPath, 'skill.json'))).rejects.toThrow();
+    // meta store must be written at the output base
+    await expect(fs.promises.access(path.join(outputPath, '.skillkit-meta.json'))).resolves.toBeUndefined();
   });
 
   it('AC5: downloads specified version when @version is provided', async () => {
@@ -114,7 +120,13 @@ describe('skillkit download', () => {
     await runDownload(['download', 'anthropics/mock-skill@1.0.0', '--output', outputPath]);
     const installPath = path.join(outputPath, 'mock-skill');
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    await expect(fs.promises.access(path.join(installPath, 'skill.json'))).resolves.toBeUndefined();
+    // skill.json must NOT be extracted
+    await expect(fs.promises.access(path.join(installPath, 'skill.json'))).rejects.toThrow();
+    // meta store records the pinned version
+    const meta = JSON.parse(
+      await fs.promises.readFile(path.join(outputPath, '.skillkit-meta.json'), 'utf8'),
+    ) as { skills: Record<string, { version: string }> };
+    expect(meta.skills['mock-skill']?.version).toBe('1.0.0');
   });
 
   it('AC6: errors with available versions when specified version does not exist', async () => {

@@ -48,11 +48,13 @@ export async function packSkill(dir: string): Promise<string> {
   return tempFile;
 }
 
-/** Extract a tarball to destDir, optionally verifying SHA256 checksum. */
+/** Extract a tarball to destDir, optionally verifying SHA256 checksum.
+ *  Files listed in excludeFiles are not written to destDir. */
 export async function extractSkill(
   tarballPath: string,
   destDir: string,
   expectedSha256?: string,
+  excludeFiles: string[] = [],
 ): Promise<void> {
   if (expectedSha256) {
     const actual = await sha256File(tarballPath);
@@ -65,7 +67,13 @@ export async function extractSkill(
   }
 
   await fs.promises.mkdir(destDir, { recursive: true });
-  await tar.x({ cwd: destDir, file: tarballPath });
+  await tar.x({
+    cwd: destDir,
+    file: tarballPath,
+    filter: excludeFiles.length
+      ? (entryPath) => !excludeFiles.includes(path.basename(entryPath))
+      : undefined,
+  });
 }
 
 /** Compute SHA256 hex digest of a file. */
