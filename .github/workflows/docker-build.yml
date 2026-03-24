@@ -14,9 +14,15 @@ on:
       - main
     tags:
       - 'v*.*.*'
+    paths:
+      - 'backend/**'
+      - '.github/workflows/docker-build.yml'
   pull_request:
     branches:
       - main
+    paths:
+      - 'backend/**'
+      - '.github/workflows/docker-build.yml'
 
 env:
   REGISTRY: ghcr.io
