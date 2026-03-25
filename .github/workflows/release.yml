@@ -10,9 +10,17 @@ name: Release
 
 on:
   workflow_run:
-    workflows: ["CI"]
+    workflows: ['CI']
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: 'Version bump type'
+        required: false
+        default: 'patch'
+        type: choice
+        options: [patch, minor, major]
 
 concurrency:
   group: release
@@ -22,8 +30,10 @@ jobs:
   release:
     name: Bump VERSION & Create Release Tag
     runs-on: ubuntu-latest
-    # Only release when CI passed on a real push (not a PR or bot commit).
+    # Only release when CI passed on a real push (not a PR or bot commit),
+    # or when triggered manually via workflow_dispatch.
     if: >
+      github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
@@ -44,7 +54,7 @@ jobs:
           git rebase origin/main
 
       - name: Bump patch version and push tag
-        run: bash scripts/version-bump.sh patch --push-ref main
+        run: bash scripts/version-bump.sh ${{ inputs.bump_type || 'patch' }} --push-ref main
 
       - name: Release summary
         run: echo "Released $(cat VERSION)"
