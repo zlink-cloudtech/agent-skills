@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# check-versions.sh — Verify all package manifests match the root VERSION file.
+#
+# VERSION is the single source of truth.  This script checks that every
+# manifest field is identical to the value in VERSION:
+#   backend/package.json    version
+#   cli/package.json        version
+#   Chart.yaml              version
+#   Chart.yaml              appVersion
+#
+# Usage:
+#   scripts/check-versions.sh
+#
+# Exit codes:
+#   0 — all versions consistent with VERSION
+#   1 — one or more mismatches found
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+VERSION_FILE="$REPO_ROOT/VERSION"
+BACKEND_PKG="$REPO_ROOT/backend/package.json"
+CLI_PKG="$REPO_ROOT/cli/package.json"
+CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
+
+SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
+
+# ── Read source of truth ───────────────────────────────────────────────────────
+
+[[ -f "$VERSION_FILE" ]] || { echo "✗ VERSION file not found at $VERSION_FILE" >&2; exit 1; }
+
+source_version=$(tr -d '[:space:]' < "$VERSION_FILE")
+
+if [[ ! "$source_version" =~ $SEMVER_RE ]]; then
+  echo "✗ VERSION: '$source_version' is not valid semver (expected x.y.z)" >&2
+  exit 1
+fi
+
+echo "── Source ─────────────────────────────────────────"
+echo "✓ VERSION: $source_version"
+echo ""
+
+# ── Helpers ────────────────────────────────────────────────────────────────────
+
+errors=0
+
+check() {
+  local label="$1" value="$2"
+  if [[ "$value" == "$source_version" ]]; then
+    echo "✓ $label: $value"
+  else
+    echo "✗ $label: $value  (expected $source_version)" >&2
+    ((errors++))
+  fi
+}
+
+read_json_version() { node -p "JSON.parse(require('fs').readFileSync('$1','utf8')).version"; }
+read_yaml_field()   { grep "^${2}:" "$1" | awk '{print $2}' | tr -d '"'; }
+
+# ── Consistency checks ─────────────────────────────────────────────────────────
+
+echo "── Consistency checks ────────────────────────────"
+check "backend/package.json"  "$(read_json_version "$BACKEND_PKG")"
+check "cli/package.json"      "$(read_json_version "$CLI_PKG")"
+check "Chart.yaml version"    "$(read_yaml_field   "$CHART_YAML" version)"
+check "Chart.yaml appVersion" "$(read_yaml_field   "$CHART_YAML" appVersion)"
+echo ""
+
+# ── Summary ───────────────────────────────────────────────────────────────────
+
+if [[ "$errors" -eq 0 ]]; then
+  echo "All version checks passed."
+  exit 0
+else
+  echo "$errors version check(s) failed." >&2
+  exit 1
+fi

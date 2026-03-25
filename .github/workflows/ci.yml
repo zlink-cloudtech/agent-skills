@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'cli/**'
+      - 'charts/**'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'cli/**'
+      - 'charts/**'
+      - '.github/workflows/ci.yml'
+
+jobs:
+  validate:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Type-check
+        run: pnpm lint
+
+      - name: Run integration tests
+        run: pnpm test
+        env:
+          REGISTRY_TOKEN: test-token

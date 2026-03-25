@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# version-bump.sh — Bump the root VERSION file, sync all manifests, then
+#                   commit, tag, and push as a single atomic operation.
+#
+# VERSION is the single source of truth.  All package manifests
+# (backend/package.json, cli/package.json, Chart.yaml version + appVersion)
+# are kept in sync via version-sync.sh.
+#
+# Usage:
+#   scripts/version-bump.sh [patch|minor|major] [--push-ref <branch>] [--no-commit]
+#
+#   patch|minor|major   Semver bump type (default: patch)
+#   --push-ref <branch> Branch ref to push to (default: main).
+#                       Required in CI when HEAD is detached.
+#   --no-commit         Update VERSION + manifests only; print new version to
+#                       stdout.  No git operations are performed.
+#
+# GitHub Actions outputs:
+#   version=<new-version>
+#
+# The commit message contains [skip ci] to prevent the version-bump commit
+# from re-triggering the same workflow.
+#
+# The tag (v<version>) is pushed with --follow-tags.  When the checkout uses
+# a PAT (secrets.GH_PAT), the tag push will trigger the publish workflows
+# (Docker, NPM, Helm) automatically.  With only GITHUB_TOKEN the tag is still
+# created and pushed, but GitHub will not re-trigger other workflows —
+# publish can then be triggered by manually re-pushing the tag.
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+VERSION_FILE="$REPO_ROOT/VERSION"
+
+BUMP_TYPE="patch"
+PUSH_REF="main"
+NO_COMMIT=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    patch|minor|major) BUMP_TYPE="$1"; shift ;;
+    --push-ref)  PUSH_REF="${2:?--push-ref requires a value}"; shift 2 ;;
+    --no-commit) NO_COMMIT=true; shift ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -f "$VERSION_FILE" ]] || { echo "ERROR: $VERSION_FILE not found" >&2; exit 1; }
+
+current=$(tr -d '[:space:]' < "$VERSION_FILE")
+IFS='.' read -r major minor patch <<< "$current"
+
+case "$BUMP_TYPE" in
+  patch) new_version="$major.$minor.$((patch + 1))" ;;
+  minor) new_version="$major.$((minor + 1)).0" ;;
+  major) new_version="$((major + 1)).0.0" ;;
+esac
+
+# ── Update VERSION + sync all manifests ──────────────────────────────────────
+
+echo "$new_version" > "$VERSION_FILE"
+bash "$REPO_ROOT/scripts/version-sync.sh"
+
+if [[ "$NO_COMMIT" == "true" ]]; then
+  echo "$new_version"
+  exit 0
+fi
+
+# ── Commit + tag + push ───────────────────────────────────────────────────────
+
+git config user.name  "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+git add \
+  "$VERSION_FILE" \
+  "$REPO_ROOT/backend/package.json" \
+  "$REPO_ROOT/cli/package.json" \
+  "$REPO_ROOT/charts/skills-registry/Chart.yaml"
+
+git commit -m "chore: release $new_version [skip ci]"
+git tag "v${new_version}"
+git push origin "HEAD:${PUSH_REF}" --follow-tags
+
+echo "Released: $current → $new_version"
+
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "version=$new_version" >> "$GITHUB_OUTPUT"
+fi

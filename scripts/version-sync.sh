@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# version-sync.sh — Propagate the root VERSION file to all package manifests.
+#
+# Reads the root VERSION file and writes the version string to:
+#   backend/package.json                    (version)
+#   cli/package.json                        (version)
+#   charts/skills-registry/Chart.yaml       (version + appVersion)
+#
+# Does NOT commit. Called automatically by version-bump.sh, or run manually
+# after editing VERSION directly.
+#
+# Usage:
+#   scripts/version-sync.sh
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+VERSION_FILE="$REPO_ROOT/VERSION"
+BACKEND_PKG="$REPO_ROOT/backend/package.json"
+CLI_PKG="$REPO_ROOT/cli/package.json"
+CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
+
+[[ -f "$VERSION_FILE" ]] || { echo "ERROR: $VERSION_FILE not found" >&2; exit 1; }
+
+version=$(tr -d '[:space:]' < "$VERSION_FILE")
+
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+  echo "ERROR: VERSION '$version' is not valid semver (expected x.y.z)" >&2
+  exit 1
+}
+
+# ── JSON package files ────────────────────────────────────────────────────────
+
+node -e "
+  const fs = require('fs');
+  for (const f of ['$BACKEND_PKG', '$CLI_PKG']) {
+    const p = JSON.parse(fs.readFileSync(f, 'utf8'));
+    p.version = '$version';
+    fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n');
+  }
+"
+
+# ── Chart.yaml: both version and appVersion track VERSION ────────────────────
+# chart.version  = app version (changes on every release)
+# chart.appVersion = app version (semantic meaning: which app version this chart deploys)
+
+sed -i "s/^version: .*/version: $version/" "$CHART_YAML"
+sed -i "s/^appVersion: .*/appVersion: \"$version\"/" "$CHART_YAML"
+
+echo "Synced all manifests → $version" >&2

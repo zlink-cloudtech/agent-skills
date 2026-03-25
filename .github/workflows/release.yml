@@ -1,0 +1,50 @@
+name: Release
+
+# Triggered automatically after CI passes on a push to main.
+# Bumps the VERSION file, syncs all manifests, commits [skip ci], creates
+# and pushes a semver tag — which in turn triggers the Publish workflow.
+#
+# secrets.GH_PAT (PAT with `repo` scope) is required for the pushed tag to
+# automatically re-trigger other workflows. Without it, GITHUB_TOKEN is used
+# and the tag is created but Publish must be triggered manually.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Bump VERSION & Create Release Tag
+    runs-on: ubuntu-latest
+    # Only release when CI passed on a real push (not a PR or bot commit).
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Rebase on latest main
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git rebase origin/main
+
+      - name: Bump patch version and push tag
+        run: bash scripts/version-bump.sh patch --push-ref main
+
+      - name: Release summary
+        run: echo "Released $(cat VERSION)"

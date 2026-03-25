@@ -110,6 +110,43 @@ See [architecture.md](./architecture.md) for system design and C4 diagrams.
 
 ---
 
+## Git Hooks
+
+The repo includes git hooks for local quality checks. Hooks are layered by speed:
+
+| Hook | What runs | When | Approx time |
+|------|-----------|------|-------------|
+| `pre-commit` | `pnpm lint` + `check-versions.sh` | every `git commit` | ~6s |
+| `pre-push` | `pnpm build` + `pnpm test` | every `git push` | ~40–80s |
+
+CI (GitHub Actions) always enforces the full suite regardless of local hooks.
+
+### Install hooks
+
+```bash
+# Install both pre-commit and pre-push hooks
+pnpm setup-hooks
+
+# Overwrite existing hooks without prompting
+pnpm setup-hooks -- --force
+```
+
+### Skip a hook for one commit/push
+
+```bash
+git commit --no-verify   # skip pre-commit
+git push   --no-verify   # skip pre-push
+```
+
+### Uninstall
+
+```bash
+rm .git/hooks/pre-commit
+rm .git/hooks/pre-push
+```
+
+---
+
 ## Integration Tests
 
 | File | Coverage |

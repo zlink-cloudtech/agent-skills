@@ -1,0 +1,32 @@
+name: Setup pnpm
+description: >
+  Composite action: sets up Node.js, installs pnpm, and runs `pnpm install --frozen-lockfile`.
+  Use this in any job that needs the workspace dependencies ready.
+
+inputs:
+  node-version:
+    description: Node.js version to use
+    required: false
+    default: '20'
+  pnpm-version:
+    description: pnpm version to use
+    required: false
+    default: '9'
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: pnpm
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v2
+      with:
+        version: ${{ inputs.pnpm-version }}
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
