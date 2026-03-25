@@ -17,6 +17,7 @@ on:
       - 'cli/**'
       - 'charts/**'
       - '.github/workflows/ci.yml'
+  workflow_dispatch:
 
 jobs:
   validate:
