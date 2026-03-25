@@ -78,7 +78,7 @@ git add \
   "$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 git commit -m "chore: release $new_version [skip ci]"
-git tag "v${new_version}"
+git tag -a "v${new_version}" -m "Release v${new_version}"
 git push origin "HEAD:${PUSH_REF}" --follow-tags
 
 echo "Released: $current → $new_version"
