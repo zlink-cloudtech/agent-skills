@@ -1,9 +1,13 @@
 name: Publish
 
-# Triggered by a semver tag pushed by the Release workflow.
-# Runs three independent jobs in parallel: Docker image, NPM package, Helm chart.
+# Trigger chain: CI → Release → Publish (no GH_PAT required).
+# Also supports manual tag push (push: tags) and workflow_dispatch as fallback.
 
 on:
+  workflow_run:
+    workflows: ['Release']
+    types: [completed]
+    branches: [main]
   push:
     tags:
       - 'v*.*.*'
@@ -17,12 +21,47 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/skills-registry
-  # Resolve tag: manual dispatch supplies inputs.tag; tag-push uses github.ref_name
-  PUBLISH_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  # Resolve the tag regardless of which trigger fired:
+  #   workflow_run  → checkout main (Release just pushed bumped VERSION) and read VERSION file
+  #   push: tags    → github.ref_name already contains the tag
+  #   workflow_dispatch → inputs.tag provided by the user
+  setup:
+    name: Resolve Publish Tag
+    runs-on: ubuntu-latest
+    # Skip if triggered by a failed Release run
+    if: >
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # For workflow_run, checkout latest main so VERSION is already bumped.
+          # For other triggers the default ref is correct but main works too.
+          ref: main
+
+      - name: Resolve tag
+        id: resolve
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            # workflow_run: Release just bumped VERSION and pushed a tag
+            TAG="v$(cat VERSION)"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
   docker:
     name: Build & Push Docker Image
+    needs: [setup]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,10 +72,6 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-
-      - name: Extract version from tag
-        id: version
-        run: echo "value=${PUBLISH_TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -52,7 +87,7 @@ jobs:
           file: backend/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.value }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.setup.outputs.version }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha
@@ -60,6 +95,7 @@ jobs:
 
   npm:
     name: Build & Publish NPM Package
+    needs: [setup]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,15 +123,8 @@ jobs:
       - name: Check version consistency
         run: bash scripts/check-versions.sh
 
-      - name: Type-check
-        run: pnpm lint
-
       - name: Build CLI
         run: pnpm --filter=@zlinkcloudtech/skillkit build
-
-      - name: Extract version from tag
-        id: version
-        run: echo "value=${PUBLISH_TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Publish to GitHub Package Registry
         working-directory: cli
@@ -105,29 +134,30 @@ jobs:
 
       - name: Create GitHub Release
         run: |
-          gh release create "${{ env.PUBLISH_TAG }}" \
-            --title "v${{ steps.version.outputs.value }}" \
+          gh release create "${{ needs.setup.outputs.tag }}" \
+            --title "v${{ needs.setup.outputs.version }}" \
             --notes "## Installation
 
           **NPM (GitHub Package Registry):**
           \`\`\`bash
-          npm install -g @zlink-cloudtech/skillkit@${{ steps.version.outputs.value }}
+          npm install -g @zlink-cloudtech/skillkit@${{ needs.setup.outputs.version }}
           \`\`\`
 
           **Docker:**
           \`\`\`bash
-          docker pull ghcr.io/zlink-cloudtech/skills-registry:${{ steps.version.outputs.value }}
+          docker pull ghcr.io/zlink-cloudtech/skills-registry:${{ needs.setup.outputs.version }}
           \`\`\`
 
           **Helm:**
           \`\`\`bash
-          helm install skills-registry oci://ghcr.io/zlink-cloudtech/charts/skills-registry --version ${{ steps.version.outputs.value }}
+          helm install skills-registry oci://ghcr.io/zlink-cloudtech/charts/skills-registry --version ${{ needs.setup.outputs.version }}
           \`\`\`"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   helm:
     name: Lint & Publish Helm Chart
+    needs: [setup]
     runs-on: ubuntu-latest
     permissions:
       contents: read

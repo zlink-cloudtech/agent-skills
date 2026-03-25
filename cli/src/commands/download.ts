@@ -31,8 +31,10 @@ export function registerDownload(program: Command): void {
         const installDir = path.join(skillsBase, skillRef.name);
 
         // Resolve version: use specified or fetch latest
-        let resolvedVersion = skillRef.version;
-        if (!resolvedVersion) {
+        let resolvedVersion: string;
+        if (skillRef.version) {
+          resolvedVersion = skillRef.version;
+        } else {
           const versions = await client.listVersions(skillRef.author, skillRef.name);
           if (!versions.length) {
             throw new Error(`Skill "${skillRef.author}/${skillRef.name}" not found in registry.`);
@@ -67,7 +69,11 @@ export function registerDownload(program: Command): void {
         }
 
         // Download tarball to a temp file
-        const stream = await client.downloadTarball(skillRef.author, skillRef.name, resolvedVersion);
+        const stream = await client.downloadTarball(
+          skillRef.author,
+          skillRef.name,
+          resolvedVersion,
+        );
         const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}.tgz`);
         try {
           const nodeStream = Readable.fromWeb(
