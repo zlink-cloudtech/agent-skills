@@ -23,52 +23,34 @@ env:
   IMAGE_NAME: ${{ github.repository_owner }}/skills-registry
 
 jobs:
-  # Resolve the tag regardless of which trigger fired:
-  #   workflow_run  → checkout main (Release just pushed bumped VERSION) and read VERSION file
-  #   push: tags    → github.ref_name already contains the tag
-  #   workflow_dispatch → inputs.tag provided by the user
-  setup:
-    name: Resolve Publish Tag
+  docker:
+    name: Build & Push Docker Image
     runs-on: ubuntu-latest
     # Skip if triggered by a failed Release run
     if: >
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion == 'success'
-    outputs:
-      tag: ${{ steps.resolve.outputs.tag }}
-      version: ${{ steps.resolve.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          # For workflow_run, checkout latest main so VERSION is already bumped.
-          # For other triggers the default ref is correct but main works too.
-          ref: main
-
-      - name: Resolve tag
-        id: resolve
-        run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TAG="${{ inputs.tag }}"
-          elif [[ "${{ github.event_name }}" == "push" ]]; then
-            TAG="${{ github.ref_name }}"
-          else
-            # workflow_run: Release just bumped VERSION and pushed a tag
-            TAG="v$(cat VERSION)"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-  docker:
-    name: Build & Push Docker Image
-    needs: [setup]
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            PUBLISH_TAG="${{ inputs.tag }}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            PUBLISH_TAG="${{ github.ref_name }}"
+          else
+            PUBLISH_TAG="v$(cat VERSION)"
+          fi
+          echo "PUBLISH_TAG=$PUBLISH_TAG" >> "$GITHUB_ENV"
+          echo "PUBLISH_VERSION=${PUBLISH_TAG#v}" >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -87,7 +69,7 @@ jobs:
           file: backend/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.setup.outputs.version }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.PUBLISH_VERSION }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha
@@ -95,14 +77,32 @@ jobs:
 
   npm:
     name: Build & Publish NPM Package
-    needs: [setup]
     runs-on: ubuntu-latest
+    # Skip if triggered by a failed Release run
+    if: >
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
     permissions:
       contents: write
       packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            PUBLISH_TAG="${{ inputs.tag }}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            PUBLISH_TAG="${{ github.ref_name }}"
+          else
+            PUBLISH_TAG="v$(cat VERSION)"
+          fi
+          echo "PUBLISH_TAG=$PUBLISH_TAG" >> "$GITHUB_ENV"
+          echo "PUBLISH_VERSION=${PUBLISH_TAG#v}" >> "$GITHUB_ENV"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v2
@@ -134,31 +134,34 @@ jobs:
 
       - name: Create GitHub Release
         run: |
-          gh release create "${{ needs.setup.outputs.tag }}" \
-            --title "v${{ needs.setup.outputs.version }}" \
+          gh release create "${{ env.PUBLISH_TAG }}" \
+            --title "v${{ env.PUBLISH_VERSION }}" \
             --notes "## Installation
 
           **NPM (GitHub Package Registry):**
           \`\`\`bash
-          npm install -g @zlink-cloudtech/skillkit@${{ needs.setup.outputs.version }}
+          npm install -g @zlink-cloudtech/skillkit@${{ env.PUBLISH_VERSION }}
           \`\`\`
 
           **Docker:**
           \`\`\`bash
-          docker pull ghcr.io/zlink-cloudtech/skills-registry:${{ needs.setup.outputs.version }}
+          docker pull ghcr.io/zlink-cloudtech/skills-registry:${{ env.PUBLISH_VERSION }}
           \`\`\`
 
           **Helm:**
           \`\`\`bash
-          helm install skills-registry oci://ghcr.io/zlink-cloudtech/charts/skills-registry --version ${{ needs.setup.outputs.version }}
+          helm install skills-registry oci://ghcr.io/zlink-cloudtech/charts/skills-registry --version ${{ env.PUBLISH_VERSION }}
           \`\`\`"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   helm:
     name: Lint & Publish Helm Chart
-    needs: [setup]
     runs-on: ubuntu-latest
+    # Skip if triggered by a failed Release run
+    if: >
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
     permissions:
       contents: read
       packages: write
