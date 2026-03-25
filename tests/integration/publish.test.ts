@@ -114,15 +114,15 @@ describe('publish.yml', () => {
       expect(perms.packages).toBe('write');
     });
 
-    it('extracts version from git tag (GITHUB_REF)', () => {
+    it('extracts version from git tag (PUBLISH_TAG)', () => {
       const versionStep = steps.find((s) => /version/i.test(String(s.name ?? '')));
       expect(versionStep).toBeDefined();
-      expect(String(versionStep!.run ?? '')).toContain('GITHUB_REF');
+      expect(String(versionStep!.run ?? '')).toContain('PUBLISH_TAG');
     });
 
     it('builds multi-platform image (linux/amd64 + linux/arm64)', () => {
       const buildStep = steps.find((s) =>
-        /build.*(push|image)|push.*image/i.test(String(s.name ?? ''))
+        /build.*(push|image)|push.*image/i.test(String(s.name ?? '')),
       );
       expect(buildStep).toBeDefined();
       const withParams = JSON.stringify(buildStep!.with ?? '');
@@ -136,7 +136,7 @@ describe('publish.yml', () => {
       expect(workflowEnv['REGISTRY']).toBe('ghcr.io');
 
       const buildStep = steps.find((s) =>
-        /build.*(push|image)|push.*image/i.test(String(s.name ?? ''))
+        /build.*(push|image)|push.*image/i.test(String(s.name ?? '')),
       );
       const withParams = JSON.stringify(buildStep!.with ?? '');
       expect(withParams).toContain('REGISTRY');
@@ -162,7 +162,7 @@ describe('publish.yml', () => {
 
     it('verifies version consistency via check-versions.sh', () => {
       const checkStep = steps.find((s) =>
-        /version.*(check|consist)|check.*(version|consist)/i.test(String(s.name ?? ''))
+        /version.*(check|consist)|check.*(version|consist)/i.test(String(s.name ?? '')),
       );
       expect(checkStep).toBeDefined();
       expect(String(checkStep!.run ?? '')).toContain('check-versions.sh');
@@ -204,7 +204,7 @@ describe('publish.yml', () => {
 
     it('installs Helm', () => {
       const helmInstall = steps.find((s) =>
-        /install.*helm|helm.*install|setup.*helm/i.test(String(s.name ?? ''))
+        /install.*helm|helm.*install|setup.*helm/i.test(String(s.name ?? '')),
       );
       expect(helmInstall).toBeDefined();
       expect(String(helmInstall!.uses ?? '')).toContain('helm');
@@ -285,7 +285,9 @@ describe('helm local packaging', () => {
     try {
       execFileSync('helm', ['package', CHART_DIR, '--destination', tmpDir], { stdio: 'pipe' });
       const files = fs.readdirSync(tmpDir);
-      expect(files.find((f) => f.startsWith('skills-registry-') && f.endsWith('.tgz'))).toBeDefined();
+      expect(
+        files.find((f) => f.startsWith('skills-registry-') && f.endsWith('.tgz')),
+      ).toBeDefined();
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
