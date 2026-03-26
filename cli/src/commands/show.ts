@@ -46,9 +46,7 @@ export function registerShow(program: Command): void {
             meta = await client.getVersion(skillRef.author, skillRef.name, skillRef.version);
           } catch (err) {
             if ((err as Error).message.includes('404')) {
-              process.stderr.write(
-                `Error: Version "${skillRef.version}" not found.\n`,
-              );
+              process.stderr.write(`Error: Version "${skillRef.version}" not found.\n`);
               process.exitCode = 1;
               return;
             }
@@ -63,9 +61,7 @@ export function registerShow(program: Command): void {
           console.log(`Published: ${meta.publishedAt}`);
 
           // Download tarball and extract SKILL.md preview
-          const tmpDir = await fs.promises.mkdtemp(
-            path.join(os.tmpdir(), 'skillkit-show-'),
-          );
+          const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'skillkit-show-'));
           try {
             const tarballStream = await client.downloadTarball(
               skillRef.author,
@@ -75,9 +71,7 @@ export function registerShow(program: Command): void {
             const tarballPath = path.join(tmpDir, 'skill.tgz');
             const writeStream = fs.createWriteStream(tarballPath);
             await pipeline(
-              Readable.fromWeb(
-                tarballStream as Parameters<typeof Readable.fromWeb>[0],
-              ),
+              Readable.fromWeb(tarballStream as Parameters<typeof Readable.fromWeb>[0]),
               writeStream,
             );
 
@@ -91,9 +85,7 @@ export function registerShow(program: Command): void {
             console.log('--- SKILL.md preview ---');
             console.log(preview);
           } finally {
-            await fs.promises
-              .rm(tmpDir, { recursive: true, force: true })
-              .catch(() => undefined);
+            await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
           }
         }
       } catch (err) {

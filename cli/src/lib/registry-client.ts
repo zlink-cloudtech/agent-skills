@@ -1,5 +1,9 @@
 import fs from 'node:fs';
-import type { SkillSummary, SkillVersion, SkillManifest } from '../../../backend/src/types/skill.js';
+import type {
+  SkillSummary,
+  SkillVersion,
+  SkillManifest,
+} from '../../../backend/src/types/skill.js';
 
 // Re-export backend types for use in CLI (avoids duplication)
 export type { SkillSummary, SkillVersion, SkillManifest };
@@ -73,11 +77,7 @@ export class RegistryClient {
   }
 
   /** FR-014 — returns a ReadableStream for piping to disk */
-  async downloadTarball(
-    author: string,
-    name: string,
-    version: string,
-  ): Promise<ReadableStream> {
+  async downloadTarball(author: string, name: string, version: string): Promise<ReadableStream> {
     const url = `${this.baseUrl}/skills/${encodeURIComponent(author)}/${encodeURIComponent(name)}/${encodeURIComponent(version)}/download`;
     const res = await this.fetch(url, { headers: this.authHeaders });
     await this.assertOk(res);
@@ -86,7 +86,9 @@ export class RegistryClient {
   }
 
   /** FR-015 — multipart upload */
-  async uploadSkill(tarballPath: string): Promise<{ name: string; version: string; sha256: string }> {
+  async uploadSkill(
+    tarballPath: string,
+  ): Promise<{ name: string; version: string; sha256: string }> {
     const url = `${this.baseUrl}/skills`;
     const buffer = await fs.promises.readFile(tarballPath);
     const blob = new Blob([buffer], { type: 'application/gzip' });

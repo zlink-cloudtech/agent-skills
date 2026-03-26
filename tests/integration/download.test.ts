@@ -73,7 +73,9 @@ describe('skillkit download', () => {
     // skill.json must NOT be extracted into the install dir
     await expect(fs.promises.access(path.join(installPath, 'skill.json'))).rejects.toThrow();
     // meta store must be written at the skills base
-    await expect(fs.promises.access(path.join(skillsBase, '.skillkit-meta.json'))).resolves.toBeUndefined();
+    await expect(
+      fs.promises.access(path.join(skillsBase, '.skillkit-meta.json')),
+    ).resolves.toBeUndefined();
   });
 
   it('AC2: installs to .claude/skills/<name>/ for --agent claude', async () => {
@@ -111,7 +113,9 @@ describe('skillkit download', () => {
     // skill.json must NOT be extracted into the install dir
     await expect(fs.promises.access(path.join(installPath, 'skill.json'))).rejects.toThrow();
     // meta store must be written at the output base
-    await expect(fs.promises.access(path.join(outputPath, '.skillkit-meta.json'))).resolves.toBeUndefined();
+    await expect(
+      fs.promises.access(path.join(outputPath, '.skillkit-meta.json')),
+    ).resolves.toBeUndefined();
   });
 
   it('AC5: downloads specified version when @version is provided', async () => {

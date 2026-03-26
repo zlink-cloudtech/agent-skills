@@ -66,8 +66,10 @@ async function downloadSkill(
   const installDir = path.join(skillsBase, skillRef.name);
 
   // Resolve version: use specified or fetch latest
-  let resolvedVersion = skillRef.version;
-  if (!resolvedVersion) {
+  let resolvedVersion: string;
+  if (skillRef.version) {
+    resolvedVersion = skillRef.version;
+  } else {
     const versions = await client.listVersions(skillRef.author, skillRef.name);
     if (!versions.length) {
       throw new Error(`Skill "${skillRef.author}/${skillRef.name}" not found in registry.`);
@@ -88,9 +90,7 @@ async function downloadSkill(
   } catch (err) {
     const msg = (err as Error).message;
     if (/HTTP\s*404/.test(msg) && skillRef.version) {
-      const available = await client
-        .listVersions(skillRef.author, skillRef.name)
-        .catch(() => []);
+      const available = await client.listVersions(skillRef.author, skillRef.name).catch(() => []);
       const vList = available.map((v) => v.version).join(', ');
       throw new Error(
         `Version "${resolvedVersion}" not found for ${skillRef.author}/${skillRef.name}.` +
@@ -167,7 +167,12 @@ export function registerSync(program: Command): void {
 
       for (const entry of entries) {
         try {
-          const resolvedVersion = await downloadSkill(entry.ref, entry.agent, cliConfig, opts.force);
+          const resolvedVersion = await downloadSkill(
+            entry.ref,
+            entry.agent,
+            cliConfig,
+            opts.force,
+          );
           process.stdout.write(`✓ ${entry.ref}@${resolvedVersion}\n`);
           successes.push(entry.ref);
         } catch (err) {
@@ -199,9 +204,7 @@ export function registerSync(program: Command): void {
       if (!force) {
         try {
           await fs.promises.access(filePath);
-          process.stderr.write(
-            'Error: .skillkit.yaml already exists — use --force to overwrite\n',
-          );
+          process.stderr.write('Error: .skillkit.yaml already exists — use --force to overwrite\n');
           process.exitCode = 1;
           return;
         } catch {
@@ -213,4 +216,3 @@ export function registerSync(program: Command): void {
       process.stdout.write('✓ Created .skillkit.yaml\n');
     });
 }
-

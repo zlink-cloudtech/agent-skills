@@ -96,11 +96,7 @@ export class StorageService {
   }
 
   /** Get metadata for a specific version. FR-013 */
-  async getVersion(
-    author: string,
-    name: string,
-    version: string,
-  ): Promise<StoredManifest> {
+  async getVersion(author: string, name: string, version: string): Promise<StoredManifest> {
     const manifestPath = path.join(this.versionDir(author, name, version), 'skill.json');
     const content = await fs.promises.readFile(manifestPath, 'utf8');
     return JSON.parse(content) as StoredManifest;

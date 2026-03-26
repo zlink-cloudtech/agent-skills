@@ -51,13 +51,7 @@ describe('skillkit upload', () => {
   it('AC1: packages and uploads skill when valid token is configured', async () => {
     await runUpload(['upload', MOCK_SKILL_DIR]);
     expect(process.exitCode).toBeUndefined();
-    const skillJsonPath = path.join(
-      storageDir,
-      'anthropics',
-      'mock-skill',
-      '0.1.0',
-      'skill.json',
-    );
+    const skillJsonPath = path.join(storageDir, 'anthropics', 'mock-skill', '0.1.0', 'skill.json');
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
@@ -86,12 +80,10 @@ describe('skillkit upload', () => {
 
     // Second upload of same version should fail with 409
     let stderrOutput = '';
-    const stderrSpy = vi
-      .spyOn(process.stderr, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stderrOutput += String(chunk);
-        return true;
-      });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
     try {
       await runUpload(['upload', MOCK_SKILL_DIR]);
     } finally {
@@ -109,12 +101,10 @@ describe('skillkit upload', () => {
     });
 
     let stderrOutput = '';
-    const stderrSpy = vi
-      .spyOn(process.stderr, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stderrOutput += String(chunk);
-        return true;
-      });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
     try {
       await runUpload(['upload', MOCK_SKILL_DIR]);
     } finally {
@@ -129,12 +119,10 @@ describe('skillkit upload', () => {
     process.env.SKILLKIT_TOKEN = 'wrong-token';
 
     let stderrOutput = '';
-    const stderrSpy = vi
-      .spyOn(process.stderr, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stderrOutput += String(chunk);
-        return true;
-      });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
     try {
       await runUpload(['upload', MOCK_SKILL_DIR]);
     } finally {
@@ -156,13 +144,7 @@ describe('skillkit upload', () => {
 
     await runUpload(['upload', '--no-auth', MOCK_SKILL_DIR]);
     expect(process.exitCode).toBeUndefined();
-    const skillJsonPath = path.join(
-      storageDir,
-      'anthropics',
-      'mock-skill',
-      '0.1.0',
-      'skill.json',
-    );
+    const skillJsonPath = path.join(storageDir, 'anthropics', 'mock-skill', '0.1.0', 'skill.json');
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
@@ -219,12 +201,10 @@ describe('skillkit upload', () => {
     vi.spyOn(readline, 'createInterface').mockReturnValue(mockRl as unknown as readline.Interface);
 
     let stdoutOutput = '';
-    const stdoutSpy = vi
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stdoutOutput += String(chunk);
-        return true;
-      });
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      stdoutOutput += String(chunk);
+      return true;
+    });
     try {
       await runUpload(['upload', skillDir]);
     } finally {

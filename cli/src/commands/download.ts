@@ -76,9 +76,7 @@ export function registerDownload(program: Command): void {
         );
         const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}.tgz`);
         try {
-          const nodeStream = Readable.fromWeb(
-            stream as Parameters<typeof Readable.fromWeb>[0],
-          );
+          const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
           await pipeline(nodeStream, fs.createWriteStream(tempPath));
           await extractSkill(tempPath, installDir, meta.sha256, ['skill.json']);
           await setInstalledEntry(skillsBase, skillRef.name, {

@@ -264,7 +264,10 @@ async function main() {
   // Show configuration
   log('Configuration:', colors.blue);
   log(`  Registry: ${registry}`, colors.dim);
-  log(`  Token: ${token ? token.slice(0, 3) + '*'.repeat(Math.max(0, token.length - 3)) : '(not set)'}`, colors.dim);
+  log(
+    `  Token: ${token ? token.slice(0, 3) + '*'.repeat(Math.max(0, token.length - 3)) : '(not set)'}`,
+    colors.dim,
+  );
   console.log('');
 
   // Check if CLI is built

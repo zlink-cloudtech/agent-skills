@@ -27,7 +27,9 @@ describe('skillkit config', () => {
 
   it('AC1: set-token saves token to ~/.skillkitrc.json with mode 600', async () => {
     const writeSpy = vi.spyOn(fs.promises, 'writeFile').mockResolvedValue(undefined);
-    vi.spyOn(fs.promises, 'readFile').mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    vi.spyOn(fs.promises, 'readFile').mockRejectedValue(
+      Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+    );
 
     await runConfig(['set-token', 'abc123']);
 
@@ -42,7 +44,9 @@ describe('skillkit config', () => {
 
   it('AC2: set-registry saves custom registry URL to ~/.skillkitrc.json', async () => {
     const writeSpy = vi.spyOn(fs.promises, 'writeFile').mockResolvedValue(undefined);
-    vi.spyOn(fs.promises, 'readFile').mockRejectedValue(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+    vi.spyOn(fs.promises, 'readFile').mockRejectedValue(
+      Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+    );
 
     await runConfig(['set-registry', 'https://my-registry.example.com']);
 
@@ -57,7 +61,10 @@ describe('skillkit config', () => {
 
   it('AC3: SKILLKIT_TOKEN env var takes precedence over config file token', async () => {
     vi.spyOn(fs.promises, 'readFile').mockResolvedValue(
-      JSON.stringify({ token: 'file-token', registry: 'https://registry.example.com' }) as unknown as string,
+      JSON.stringify({
+        token: 'file-token',
+        registry: 'https://registry.example.com',
+      }) as unknown as string,
     );
     process.env.SKILLKIT_TOKEN = 'env-token';
 
@@ -68,7 +75,10 @@ describe('skillkit config', () => {
 
   it('AC4: SKILLKIT_REGISTRY env var overrides config file registry', async () => {
     vi.spyOn(fs.promises, 'readFile').mockResolvedValue(
-      JSON.stringify({ token: 'file-token', registry: 'https://registry.example.com' }) as unknown as string,
+      JSON.stringify({
+        token: 'file-token',
+        registry: 'https://registry.example.com',
+      }) as unknown as string,
     );
     process.env.SKILLKIT_REGISTRY = 'https://env-registry.example.com';
 

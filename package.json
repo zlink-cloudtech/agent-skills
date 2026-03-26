@@ -3,17 +3,26 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter=@zlinkcloudtech/skills-registry build && pnpm --filter=@zlinkcloudtech/skillkit build && pnpm --filter=@zlinkcloudtech/skillkit-tests lint",
+    "build": "pnpm --filter=@zlinkcloudtech/skills-registry build && pnpm --filter=@zlink-cloudtech/skillkit build && pnpm --filter=@zlinkcloudtech/skillkit-tests lint",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "clean": "pnpm -r clean",
     "check-versions": "bash scripts/check-versions.sh",
     "setup-hooks": "bash scripts/setup-hooks.sh",
     "push-skills": "node scripts/push-skills.js",
-    "push-skills:dry-run": "node scripts/push-skills.js --dry-run"
+    "push-skills:dry-run": "node scripts/push-skills.js --dry-run",
+    "lint:eslint": "eslint .",
+    "lint:prettier": "prettier --check .",
+    "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**'"
   },
   "devDependencies": {
-    "typescript": "^5.4.0"
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^9.1.0",
+    "markdownlint-cli2": "^0.22.0",
+    "prettier": "^3.3.0",
+    "typescript": "^5.4.0",
+    "typescript-eslint": "^8.0.0"
   },
   "engines": {
     "node": ">=20.0.0",

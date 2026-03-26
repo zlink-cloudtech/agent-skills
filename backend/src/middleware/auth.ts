@@ -8,11 +8,7 @@ import type { Request, Response, NextFunction } from 'express';
  *
  * If REGISTRY_TOKEN is empty/not set, authentication is skipped (dev mode).
  */
-export function requireAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   const registryToken = process.env.REGISTRY_TOKEN ?? '';
 

@@ -3,9 +3,7 @@ import { writeConfig, CONFIG_PATH } from '../lib/config-file.js';
 
 /** skillkit config set-token <token> | set-registry <url> */
 export function registerConfig(program: Command): void {
-  const config = program
-    .command('config')
-    .description('Manage CLI configuration');
+  const config = program.command('config').description('Manage CLI configuration');
 
   config
     .command('set-token <token>')

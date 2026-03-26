@@ -29,9 +29,12 @@ export function registerInstalled(program: Command): void {
         const refW = Math.max(3, ...entries.map(([, e]) => e.ref.length));
 
         const header =
-          'NAME'.padEnd(nameW) + '  ' +
-          'VERSION'.padEnd(verW) + '  ' +
-          'REF'.padEnd(refW) + '  ' +
+          'NAME'.padEnd(nameW) +
+          '  ' +
+          'VERSION'.padEnd(verW) +
+          '  ' +
+          'REF'.padEnd(refW) +
+          '  ' +
           'INSTALLED AT';
         const divider = '-'.repeat(header.length);
 
@@ -40,9 +43,12 @@ export function registerInstalled(program: Command): void {
 
         for (const [name, entry] of entries.sort(([a], [b]) => a.localeCompare(b))) {
           const row =
-            name.padEnd(nameW) + '  ' +
-            entry.version.padEnd(verW) + '  ' +
-            entry.ref.padEnd(refW) + '  ' +
+            name.padEnd(nameW) +
+            '  ' +
+            entry.version.padEnd(verW) +
+            '  ' +
+            entry.ref.padEnd(refW) +
+            '  ' +
             entry.installedAt;
           process.stdout.write(row + '\n');
         }

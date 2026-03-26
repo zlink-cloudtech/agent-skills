@@ -47,7 +47,7 @@ describe('version consistency across manifests', () => {
   it('backend/package.json matches VERSION', () => {
     const version = readVersion();
     const { version: pkgVersion } = JSON.parse(
-      fs.readFileSync(path.join(REPO_ROOT, 'backend', 'package.json'), 'utf8')
+      fs.readFileSync(path.join(REPO_ROOT, 'backend', 'package.json'), 'utf8'),
     ) as { version: string };
     expect(pkgVersion).toBe(version);
   });
@@ -55,7 +55,7 @@ describe('version consistency across manifests', () => {
   it('cli/package.json matches VERSION', () => {
     const version = readVersion();
     const { version: pkgVersion } = JSON.parse(
-      fs.readFileSync(path.join(REPO_ROOT, 'cli', 'package.json'), 'utf8')
+      fs.readFileSync(path.join(REPO_ROOT, 'cli', 'package.json'), 'utf8'),
     ) as { version: string };
     expect(pkgVersion).toBe(version);
   });

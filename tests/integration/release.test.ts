@@ -44,14 +44,14 @@ describe('release.yml', () => {
       const on = workflow.on as Record<string, unknown>;
       const wr = on.workflow_run as Record<string, unknown>;
       expect(wr).toBeDefined();
-      expect((wr.workflows as string[])).toContain('CI');
-      expect((wr.types as string[])).toContain('completed');
+      expect(wr.workflows as string[]).toContain('CI');
+      expect(wr.types as string[]).toContain('completed');
     });
 
     it('workflow_run is scoped to main branch', () => {
       const on = workflow.on as Record<string, unknown>;
       const wr = on.workflow_run as Record<string, unknown>;
-      expect((wr.branches as string[])).toContain('main');
+      expect(wr.branches as string[]).toContain('main');
     });
 
     it('does NOT trigger directly on push (only via workflow_run)', () => {

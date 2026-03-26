@@ -33,10 +33,19 @@ describe('skillkit sync', () => {
     ) as SkillManifest;
 
     // anthropics/skill-a at 1.0.0 and 2.0.0 (for version pinning / latest tests)
-    await storage.saveSkill({ ...rawManifest, name: 'anthropics/skill-a', version: '1.0.0' }, tarball);
-    await storage.saveSkill({ ...rawManifest, name: 'anthropics/skill-a', version: '2.0.0' }, tarball);
+    await storage.saveSkill(
+      { ...rawManifest, name: 'anthropics/skill-a', version: '1.0.0' },
+      tarball,
+    );
+    await storage.saveSkill(
+      { ...rawManifest, name: 'anthropics/skill-a', version: '2.0.0' },
+      tarball,
+    );
     // anthropics/skill-b at 1.0.0 (for multi-skill install test)
-    await storage.saveSkill({ ...rawManifest, name: 'anthropics/skill-b', version: '1.0.0' }, tarball);
+    await storage.saveSkill(
+      { ...rawManifest, name: 'anthropics/skill-b', version: '1.0.0' },
+      tarball,
+    );
     await fs.promises.unlink(tarball);
 
     process.env.STORAGE_DIR = storageDir;
@@ -76,15 +85,15 @@ describe('skillkit sync', () => {
     }
     expect(process.exitCode).toBeUndefined();
     const skillsBase = path.join(tmpDir, '.github', 'skills');
-    await expect(
-      fs.promises.access(path.join(skillsBase, 'skill-a')),
-    ).resolves.toBeUndefined();
-    await expect(
-      fs.promises.access(path.join(skillsBase, 'skill-b')),
-    ).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(skillsBase, 'skill-a'))).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(skillsBase, 'skill-b'))).resolves.toBeUndefined();
     // meta store must be written and skill.json must NOT be in install dirs
-    await expect(fs.promises.access(path.join(skillsBase, '.skillkit-meta.json'))).resolves.toBeUndefined();
-    await expect(fs.promises.access(path.join(skillsBase, 'skill-a', 'skill.json'))).rejects.toThrow();
+    await expect(
+      fs.promises.access(path.join(skillsBase, '.skillkit-meta.json')),
+    ).resolves.toBeUndefined();
+    await expect(
+      fs.promises.access(path.join(skillsBase, 'skill-a', 'skill.json')),
+    ).rejects.toThrow();
   });
 
   it('AC2: respects top-level agent field when no per-skill agent is set', async () => {
@@ -116,12 +125,10 @@ describe('skillkit sync', () => {
       'agent: copilot\nskills:\n  - anthropics/skill-a@1.0.0\n',
     );
     let stdoutOutput = '';
-    const stdoutSpy = vi
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stdoutOutput += String(chunk);
-        return true;
-      });
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      stdoutOutput += String(chunk);
+      return true;
+    });
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
     try {
@@ -141,12 +148,10 @@ describe('skillkit sync', () => {
       'agent: copilot\nskills:\n  - anthropics/skill-a\n',
     );
     let stdoutOutput = '';
-    const stdoutSpy = vi
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stdoutOutput += String(chunk);
-        return true;
-      });
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      stdoutOutput += String(chunk);
+      return true;
+    });
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
     try {
@@ -187,12 +192,10 @@ describe('skillkit sync', () => {
       'agent: copilot\nskills:\n  - anthropics/skill-a@1.0.0\n  - anthropics/nonexistent@1.0.0\n',
     );
     let stdoutOutput = '';
-    const stdoutSpy = vi
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: unknown) => {
-        stdoutOutput += String(chunk);
-        return true;
-      });
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+      stdoutOutput += String(chunk);
+      return true;
+    });
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
     try {
@@ -234,12 +237,10 @@ describe('skillkit sync', () => {
     try {
       // Should abort without --force
       let stderrOutput = '';
-      const stderrSpy = vi
-        .spyOn(process.stderr, 'write')
-        .mockImplementation((chunk: unknown) => {
-          stderrOutput += String(chunk);
-          return true;
-        });
+      const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+        stderrOutput += String(chunk);
+        return true;
+      });
       await runSync(['sync', 'init']);
       stderrSpy.mockRestore();
       expect(process.exitCode).toBe(1);

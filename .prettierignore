@@ -1,0 +1,7 @@
+dist/
+node_modules/
+backend/storage/
+pnpm-lock.yaml
+*.tgz
+**/*.md
+charts/

@@ -1,6 +1,5 @@
 import path from 'node:path';
-import fs from 'node:fs';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Command } from 'commander';
 import { registerInstalled } from '../../cli/src/commands/installed.js';
 import { writeMeta } from '../../cli/src/lib/meta-store.js';

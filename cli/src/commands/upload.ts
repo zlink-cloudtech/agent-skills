@@ -21,7 +21,7 @@ export function registerUpload(program: Command): void {
         if (options.auth !== false && !config.token) {
           process.stderr.write(
             "Error: no token configured. Run 'skillkit config set-token <token>' first.\n" +
-            'Or use --no-auth flag for development (not recommended for production).\n',
+              'Or use --no-auth flag for development (not recommended for production).\n',
           );
           process.exitCode = 1;
           return;
@@ -61,9 +61,7 @@ export function registerUpload(program: Command): void {
             );
           });
           if (!proceed) {
-            process.stdout.write(
-              'Aborted — set draft: false in skill.json before publishing.\n',
-            );
+            process.stdout.write('Aborted — set draft: false in skill.json before publishing.\n');
             return;
           }
           manifest.draft = false;

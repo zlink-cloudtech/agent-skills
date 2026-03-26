@@ -38,17 +38,28 @@ async function main() {
 
   const program = new Command().exitOverride();
   registerDownload(program);
-  
+
   // Patch stderr to capture
   const origWrite = process.stderr.write.bind(process.stderr);
   const stderrOutput: string[] = [];
-  process.stderr.write = (chunk: any, ...args: any[]) => {
+  process.stderr.write = (
+    chunk: string | Uint8Array,
+    encoding?: BufferEncoding | ((err?: Error | null) => void),
+    cb?: (err?: Error | null) => void,
+  ): boolean => {
     stderrOutput.push(String(chunk));
-    return origWrite(chunk, ...args);
+    return origWrite(chunk, encoding as BufferEncoding, cb);
   };
 
   try {
-    await program.parseAsync(['node', 'skillkit', 'download', 'anthropics/mock-skill', '--agent', 'copilot']);
+    await program.parseAsync([
+      'node',
+      'skillkit',
+      'download',
+      'anthropics/mock-skill',
+      '--agent',
+      'copilot',
+    ]);
   } catch (e) {
     console.log('Command threw:', e);
   }

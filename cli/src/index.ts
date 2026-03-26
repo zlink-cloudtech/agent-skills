@@ -10,10 +10,7 @@ import { registerInstalled } from './commands/installed.js';
 
 const program = new Command();
 
-program
-  .name('skillkit')
-  .description('Agent skills package manager')
-  .version('0.1.0');
+program.name('skillkit').description('Agent skills package manager').version('0.1.0');
 
 registerDownload(program);
 registerUpload(program);

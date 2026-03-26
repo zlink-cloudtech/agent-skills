@@ -32,7 +32,10 @@ describe('skillkit list', () => {
       await fs.promises.readFile(path.join(MOCK_SKILL_DIR, 'skill.json'), 'utf8'),
     ) as SkillManifest;
     await storage.saveSkill({ ...rawManifest, version: '1.0.0' }, tarball);
-    await storage.saveSkill({ ...rawManifest, version: '2.0.0', tags: ['testing', 'mcp'] }, tarball);
+    await storage.saveSkill(
+      { ...rawManifest, version: '2.0.0', tags: ['testing', 'mcp'] },
+      tarball,
+    );
     // Note: tarball is in OS tmpdir — no explicit cleanup needed; useTempDir handles storageDir
 
     process.env.STORAGE_DIR = storageDir;

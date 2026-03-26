@@ -15,9 +15,7 @@ export function parseRef(raw: string): SkillRef {
 
   const parts = refPart.split('/');
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
-    throw new Error(
-      `Invalid skill ref: "${raw}". Expected format: <author>/<name>[@version]`,
-    );
+    throw new Error(`Invalid skill ref: "${raw}". Expected format: <author>/<name>[@version]`);
   }
 
   return { author: parts[0], name: parts[1], version };

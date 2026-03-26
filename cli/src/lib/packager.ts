@@ -26,15 +26,11 @@ export async function packSkill(dir: string): Promise<string> {
     }
   }
   if (!NAME_REGEX.test(manifest.name)) {
-    throw new Error(
-      `skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`,
-    );
+    throw new Error(`skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`);
   }
 
   const tempFile = path.join(os.tmpdir(), `skill-${crypto.randomBytes(8).toString('hex')}.tgz`);
-  const fileList = manifest.files?.length
-    ? manifest.files
-    : await defaultFileList(dir);
+  const fileList = manifest.files?.length ? manifest.files : await defaultFileList(dir);
 
   await tar.c(
     {
@@ -60,9 +56,7 @@ export async function extractSkill(
     const actual = await sha256File(tarballPath);
     if (actual !== expectedSha256) {
       await fs.promises.rm(destDir, { recursive: true, force: true }).catch(() => undefined);
-      throw new Error(
-        `Checksum mismatch: expected ${expectedSha256}, got ${actual}`,
-      );
+      throw new Error(`Checksum mismatch: expected ${expectedSha256}, got ${actual}`);
     }
   }
 

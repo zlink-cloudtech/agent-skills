@@ -43,7 +43,7 @@ describe('ci.yml', () => {
     it('fires on push to main', () => {
       const on = workflow.on as Record<string, unknown>;
       const push = on.push as Record<string, unknown>;
-      expect((push.branches as string[])).toContain('main');
+      expect(push.branches as string[]).toContain('main');
     });
 
     it('push is scoped to backend/**, cli/**, charts/**', () => {
@@ -59,7 +59,7 @@ describe('ci.yml', () => {
       const on = workflow.on as Record<string, unknown>;
       const pr = on.pull_request as Record<string, unknown>;
       expect(pr).toBeDefined();
-      expect((pr.branches as string[])).toContain('main');
+      expect(pr.branches as string[]).toContain('main');
     });
 
     it('pull_request has same path filters as push', () => {
@@ -96,9 +96,7 @@ describe('ci.yml', () => {
     });
 
     it('has setup-pnpm step', () => {
-      const usesSetupPnpm = steps.some((s) =>
-        /setup.?pnpm/i.test(String(s.name ?? s.uses ?? ''))
-      );
+      const usesSetupPnpm = steps.some((s) => /setup.?pnpm/i.test(String(s.name ?? s.uses ?? '')));
       expect(usesSetupPnpm).toBe(true);
     });
 

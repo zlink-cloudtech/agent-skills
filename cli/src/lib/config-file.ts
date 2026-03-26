@@ -21,8 +21,7 @@ export async function readConfig(): Promise<Required<CliConfig>> {
   }
 
   const token = process.env.SKILLKIT_TOKEN ?? fileConfig.token ?? '';
-  const registry =
-    process.env.SKILLKIT_REGISTRY ?? fileConfig.registry ?? DEFAULT_REGISTRY;
+  const registry = process.env.SKILLKIT_REGISTRY ?? fileConfig.registry ?? DEFAULT_REGISTRY;
 
   return { token, registry };
 }
