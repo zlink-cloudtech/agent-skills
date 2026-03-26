@@ -1,0 +1,78 @@
+# Skillkit Configuration Guide
+
+## Authentication for GitHub Package Registry
+
+The CLI is published to **GitHub Package Registry** under `@zlink-cloudtech`. You must authenticate to install it.
+
+### Step 1 — Generate a GitHub Token
+
+1. Go to [github.com/settings/tokens](https://github.com/settings/tokens) → **Generate new token (classic)**
+2. Enable the **`read:packages`** scope
+3. Copy the token (starts with `ghp_`)
+
+### Step 2 — Configure npm/pnpm
+
+```bash
+# Route @zlink-cloudtech packages through GitHub Package Registry
+npm config set @zlink-cloudtech:registry https://npm.pkg.github.com
+npm config set //npm.pkg.github.com/:_authToken <your-ghp-token>
+```
+
+For pnpm, add to `~/.npmrc`:
+```ini
+@zlink-cloudtech:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=<your-ghp-token>
+```
+
+> [!IMPORTANT]
+> Do **not** use `--registry=https://npm.pkg.github.com` on the install command — that routes all packages through GitHub's registry, causing 404 errors for public npm packages.
+
+### Step 3 — Install CLI
+
+```bash
+npm install -g @zlink-cloudtech/skillkit@latest
+# or
+pnpm install -g @zlink-cloudtech/skillkit@latest
+```
+
+---
+
+## CLI Configuration (`~/.skillkitrc.json`)
+
+The CLI stores persistent config at `~/.skillkitrc.json` with `600` permissions (owner-only).
+
+```json
+{
+  "token": "ghp_...",
+  "registry": "https://registry.skills.zlink.dev"
+}
+```
+
+### Set via CLI
+
+```bash
+skillkit config set-registry https://registry.skills.zlink.dev
+skillkit config set-token ghp_xxxxxxxxxxxxx
+```
+
+### Environment Variable Overrides
+
+| Variable | Purpose | Overrides |
+|----------|---------|-----------|
+| `SKILLKIT_REGISTRY` | Registry URL | `~/.skillkitrc.json` registry |
+| `SKILLKIT_TOKEN` | Auth token | `~/.skillkitrc.json` token |
+
+**Priority order:** env vars > `~/.skillkitrc.json` > built-in defaults
+
+---
+
+## Backend Registry Environment Variables
+
+For self-hosted registry deployments:
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `REGISTRY_TOKEN` | — | Auth token for uploads (required) |
+| `REGISTRY_PUBLIC_READ` | `true` | `false` = auth required for all endpoints |
+| `STORAGE_DIR` | `./storage/skills` | Skill storage directory |
+| `PORT` | `3000` | HTTP listen port |
