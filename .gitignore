@@ -1,6 +1,6 @@
 # AI & Spec-Kit
-/.specify
-!/.specify/memory
+/.specify/**
+!/.specify/memory/
 !/.specify/memory/**
 /specs
 /.github/agents/**

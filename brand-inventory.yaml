@@ -1,0 +1,108 @@
+# Brand Identifier Inventory
+# ===========================
+# Maps each brand profile field to the repository files where that value appears.
+# The rewrite engine uses this inventory to perform safe, targeted substitutions.
+#
+# Format:
+#   field:   Brand Profile field name (must match a key in brand.config.yaml profiles)
+#   files:   List of glob patterns (relative to repo root) of files to scan/rewrite
+#   pattern: Optional regex to locate the value (if not a simple literal match)
+#   literal: If true (default), match the exact string value from the profile
+
+version: 1
+
+fields:
+  - field: org_name
+    files:
+      - "package.json"
+      - "cli/package.json"
+      - "backend/package.json"
+      - "tests/package.json"
+      - "backend/Dockerfile"
+      - "scripts/push-skills.js"
+      - "scripts/test-cli-publish.sh"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/publish.yml"
+      - "charts/skills-registry/Chart.yaml"
+      - "charts/skills-registry/values.yaml"
+      - ".specify/memory/system-map.md"
+      - ".specify/memory/constitution.md"
+
+  - field: project_name
+    files:
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/dev.md"
+      - "docs/quickstart.md"
+      - "docs/configuration.md"
+      - ".specify/memory/system-map.md"
+      - ".specify/memory/constitution.md"
+
+  - field: npm_scope
+    files:
+      - "package.json"
+      - "cli/package.json"
+      - "backend/package.json"
+      - "tests/package.json"
+      - ".github/workflows/publish.yml"
+      - "docs/ci-cd.md"
+      - "docs/scripts/push-skills.md"
+      - ".specify/memory/constitution.md"
+
+  - field: npm_cli_package
+    files:
+      - "package.json"
+      - "cli/package.json"
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/dev.md"
+      - "docs/quickstart.md"
+      - "docs/ci-cd.md"
+      - "docs/scripts/push-skills.md"
+      - "scripts/push-skills.js"
+      - ".specify/memory/constitution.md"
+
+  - field: npm_registry_package
+    files:
+      - "package.json"
+      - "backend/package.json"
+      - "backend/Dockerfile"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/publish.yml"
+      - "docs/ci-cd.md"
+      - ".specify/memory/system-map.md"
+
+  - field: npm_tests_package
+    files:
+      - "package.json"
+      - "tests/package.json"
+      - ".specify/memory/system-map.md"
+
+  - field: repo_url
+    files:
+      - "cli/package.json"
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/quickstart.md"
+      - "charts/skills-registry/Chart.yaml"
+      - "scripts/test-cli-publish.sh"
+
+  - field: docker_image
+    files:
+      - "README.md"
+      - "docs/ci-cd.md"
+      - "charts/skills-registry/values.yaml"
+      - ".github/workflows/publish.yml"
+
+  - field: helm_oci_registry
+    files:
+      - "docs/ci-cd.md"
+      - ".github/workflows/publish.yml"
+
+  - field: maintainer_name
+    files:
+      - "charts/skills-registry/Chart.yaml"
+
+  - field: maintainer_url
+    files:
+      - "charts/skills-registry/Chart.yaml"

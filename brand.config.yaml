@@ -1,0 +1,39 @@
+# Brand / Product Configuration
+# ================================
+# 1. Add one or more named profiles under `profiles:`.
+# 2. Set `active:` to the profile name you want to apply.
+# 3. Run `pnpm brand:apply` to update all mapped files.
+#
+# Required fields: org_name, project_name, npm_scope, npm_cli_package,
+#                  npm_registry_package, npm_tests_package, repo_url, docker_image
+# Optional fields: helm_oci_registry, wiki_url, logo_url, logo_path,
+#                  maintainer_name, maintainer_url
+
+active: zlink-cloudtech
+
+profiles:
+  zlink-cloudtech:
+    org_name: zlink-cloudtech
+    project_name: Agent Skills Platform
+    npm_scope: "@zlink-cloudtech"
+    npm_cli_package: "@zlink-cloudtech/skillkit"
+    npm_registry_package: "@zlinkcloudtech/skills-registry"
+    npm_tests_package: "@zlinkcloudtech/skillkit-tests"
+    repo_url: https://github.com/zlink-cloudtech/agent-skills
+    docker_image: ghcr.io/zlink-cloudtech/skills-registry
+    helm_oci_registry: oci://ghcr.io/zlink-cloudtech/charts
+    wiki_url: ""
+    logo_url: ""
+    logo_path: ""
+    maintainer_name: zlink-cloudtech
+    maintainer_url: https://github.com/zlink-cloudtech
+
+  test:
+    org_name: example-org
+    project_name: My Skills Platform
+    npm_scope: "@example-org"
+    npm_cli_package: "@example-org/skillkit"
+    npm_registry_package: "@example-org/skills-registry"
+    npm_tests_package: "@example-org/skillkit-tests"
+    repo_url: https://github.com/example-org/my-skills
+    docker_image: ghcr.io/example-org/skills-registry

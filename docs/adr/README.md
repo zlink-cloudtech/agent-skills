@@ -15,3 +15,4 @@ This directory contains Architecture Decision Records (ADRs) for the Agent Skill
 | [ADR-007](./ADR-007-multer-upload-10mb-limit.md) | Multer for File Upload with 10 MB Limit | Accepted |
 | [ADR-008](./ADR-008-node-crypto-sha256.md) | `node:crypto` and `node:fs` for Core I/O | Accepted |
 | [ADR-009](./ADR-009-docker-container-image.md) | Docker Container Image for the Skills Registry Server | Accepted |
+| [ADR-010](./ADR-010-brand-configurability-tooling.md) | YAML Profile + Inventory-Driven Brand Configurability Tooling | Accepted |

@@ -11,18 +11,30 @@ importers:
       '@eslint/js':
         specifier: ^9.0.0
         version: 9.39.4
+      '@types/js-yaml':
+        specifier: ^4.0.9
+        version: 4.0.9
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.37
       eslint:
         specifier: ^9.0.0
         version: 9.39.4
       eslint-config-prettier:
         specifier: ^9.1.0
         version: 9.1.2(eslint@9.39.4)
+      js-yaml:
+        specifier: ^4.1.1
+        version: 4.1.1
       markdownlint-cli2:
         specifier: ^0.22.0
         version: 0.22.0
       prettier:
         specifier: ^3.3.0
         version: 3.8.1
+      tsx:
+        specifier: ^4.0.0
+        version: 4.21.0
       typescript:
         specifier: ^5.4.0
         version: 5.9.3

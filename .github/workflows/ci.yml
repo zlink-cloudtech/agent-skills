@@ -9,6 +9,10 @@ on:
       - 'cli/**'
       - 'charts/**'
       - '.github/workflows/ci.yml'
+      - 'brand.config.yaml'
+      - 'brand-inventory.yaml'
+      - 'scripts/brand-*.ts'
+      - 'scripts/lib/brand-*.ts'
   pull_request:
     branches:
       - main
@@ -17,6 +21,10 @@ on:
       - 'cli/**'
       - 'charts/**'
       - '.github/workflows/ci.yml'
+      - 'brand.config.yaml'
+      - 'brand-inventory.yaml'
+      - 'scripts/brand-*.ts'
+      - 'scripts/lib/brand-*.ts'
   workflow_dispatch:
 
 jobs:
@@ -40,3 +48,6 @@ jobs:
         run: pnpm test
         env:
           REGISTRY_TOKEN: test-token
+
+      - name: Brand governance check
+        run: pnpm brand:check
