@@ -1,8 +1,8 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import semver from 'semver';
-import type { SkillManifest, SkillSummary, SkillVersion } from '../types/skill.js';
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import semver from "semver";
+import type { SkillManifest, SkillSummary, SkillVersion } from "../types/skill.js";
 
 /** On-disk manifest includes sha256 + publishedAt written at upload time. */
 export type StoredManifest = SkillManifest & { sha256: string; publishedAt: string };
@@ -37,7 +37,7 @@ export class StorageService {
     try {
       authors = await fs.promises.readdir(this.storageDir);
     } catch (err: unknown) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
       throw err;
     }
 
@@ -97,19 +97,19 @@ export class StorageService {
 
   /** Get metadata for a specific version. FR-013 */
   async getVersion(author: string, name: string, version: string): Promise<StoredManifest> {
-    const manifestPath = path.join(this.versionDir(author, name, version), 'skill.json');
-    const content = await fs.promises.readFile(manifestPath, 'utf8');
+    const manifestPath = path.join(this.versionDir(author, name, version), "skill.json");
+    const content = await fs.promises.readFile(manifestPath, "utf8");
     return JSON.parse(content) as StoredManifest;
   }
 
   /** Return the filesystem path to the tarball for a specific version. FR-014 */
   async getTarballPath(author: string, name: string, version: string): Promise<string> {
-    return path.join(this.versionDir(author, name, version), 'skill.tgz');
+    return path.join(this.versionDir(author, name, version), "skill.tgz");
   }
 
   /** Persist an uploaded skill tarball + manifest. FR-015/FR-016 */
   async saveSkill(manifest: SkillManifest, tarballPath: string): Promise<void> {
-    const [author, name] = manifest.name.split('/');
+    const [author, name] = manifest.name.split("/");
     const dir = this.versionDir(author, name, manifest.version);
     await fs.promises.mkdir(dir, { recursive: true });
 
@@ -121,15 +121,15 @@ export class StorageService {
     };
 
     await fs.promises.writeFile(
-      path.join(dir, 'skill.json'),
+      path.join(dir, "skill.json"),
       JSON.stringify(storedManifest, null, 2),
     );
-    await fs.promises.copyFile(tarballPath, path.join(dir, 'skill.tgz'));
+    await fs.promises.copyFile(tarballPath, path.join(dir, "skill.tgz"));
   }
 
   /** Check if a version already exists. FR-016 */
   async exists(author: string, name: string, version: string): Promise<boolean> {
-    const manifestPath = path.join(this.versionDir(author, name, version), 'skill.json');
+    const manifestPath = path.join(this.versionDir(author, name, version), "skill.json");
     try {
       await fs.promises.access(manifestPath);
       return true;
@@ -150,9 +150,9 @@ export class StorageService {
 
     const versions: SkillVersion[] = [];
     for (const v of versionDirs) {
-      const manifestPath = path.join(dir, v, 'skill.json');
+      const manifestPath = path.join(dir, v, "skill.json");
       try {
-        const content = await fs.promises.readFile(manifestPath, 'utf8');
+        const content = await fs.promises.readFile(manifestPath, "utf8");
         const m = JSON.parse(content) as StoredManifest;
         versions.push({
           version: m.version,
@@ -173,11 +173,11 @@ export class StorageService {
 }
 
 async function computeFileSha256(filePath: string): Promise<string> {
-  const hash = crypto.createHash('sha256');
+  const hash = crypto.createHash("sha256");
   const stream = fs.createReadStream(filePath);
   return new Promise<string>((resolve, reject) => {
-    stream.on('data', (chunk) => hash.update(chunk));
-    stream.on('end', () => resolve(hash.digest('hex')));
-    stream.on('error', reject);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("end", () => resolve(hash.digest("hex")));
+    stream.on("error", reject);
   });
 }

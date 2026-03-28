@@ -5,26 +5,26 @@ on:
     branches:
       - main
     paths:
-      - 'backend/**'
-      - 'cli/**'
-      - 'charts/**'
-      - '.github/workflows/ci.yml'
-      - 'brand.config.yaml'
-      - 'brand-inventory.yaml'
-      - 'scripts/brand-*.ts'
-      - 'scripts/lib/brand-*.ts'
+      - "backend/**"
+      - "cli/**"
+      - "charts/**"
+      - ".github/workflows/ci.yml"
+      - "brand.config.yaml"
+      - "brand-inventory.yaml"
+      - "scripts/brand-*.ts"
+      - "scripts/lib/brand-*.ts"
   pull_request:
     branches:
       - main
     paths:
-      - 'backend/**'
-      - 'cli/**'
-      - 'charts/**'
-      - '.github/workflows/ci.yml'
-      - 'brand.config.yaml'
-      - 'brand-inventory.yaml'
-      - 'scripts/brand-*.ts'
-      - 'scripts/lib/brand-*.ts'
+      - "backend/**"
+      - "cli/**"
+      - "charts/**"
+      - ".github/workflows/ci.yml"
+      - "brand.config.yaml"
+      - "brand-inventory.yaml"
+      - "scripts/brand-*.ts"
+      - "scripts/lib/brand-*.ts"
   workflow_dispatch:
 
 jobs:

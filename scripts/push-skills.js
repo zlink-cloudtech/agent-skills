@@ -11,29 +11,29 @@
  *   SKILLKIT_TOKEN    - Override registry token
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { execSync, spawn } from 'node:child_process';
-import os from 'node:os';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execSync, spawn } from "node:child_process";
+import os from "node:os";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(__dirname, '..');
-const skillsDir = path.resolve(rootDir, 'skills');
+const rootDir = path.resolve(__dirname, "..");
+const skillsDir = path.resolve(rootDir, "skills");
 
 // Parse command line arguments
 const args = process.argv.slice(2);
-const isDryRun = args.includes('--dry-run');
-const parallelMatch = args.find((arg) => arg.startsWith('--parallel='));
-const maxParallel = parallelMatch ? parseInt(parallelMatch.split('=')[1], 10) : 1;
-const registryMatch = args.find((arg) => arg.startsWith('--registry='));
-const tokenMatch = args.find((arg) => arg.startsWith('--token='));
+const isDryRun = args.includes("--dry-run");
+const parallelMatch = args.find((arg) => arg.startsWith("--parallel="));
+const maxParallel = parallelMatch ? parseInt(parallelMatch.split("=")[1], 10) : 1;
+const registryMatch = args.find((arg) => arg.startsWith("--registry="));
+const tokenMatch = args.find((arg) => arg.startsWith("--token="));
 
 // Read ~/.skillkitrc.json for defaults
 let fileConfig = {};
 try {
-  const configPath = path.join(os.homedir(), '.skillkitrc.json');
-  const content = fs.readFileSync(configPath, 'utf-8');
+  const configPath = path.join(os.homedir(), ".skillkitrc.json");
+  const content = fs.readFileSync(configPath, "utf-8");
   fileConfig = JSON.parse(content);
 } catch {
   // Config file doesn't exist or is invalid
@@ -41,25 +41,25 @@ try {
 
 // Determine final registry and token (with priority: CLI args > env vars > config file > defaults)
 const registry = registryMatch
-  ? registryMatch.split('=')[1]
-  : process.env.SKILLKIT_REGISTRY || fileConfig.registry || 'https://registry.skills.zlink.dev';
+  ? registryMatch.split("=")[1]
+  : process.env.SKILLKIT_REGISTRY || fileConfig.registry || "https://registry.skills.zlink.dev";
 
 const token = tokenMatch
-  ? tokenMatch.split('=')[1]
-  : process.env.SKILLKIT_TOKEN || fileConfig.token || '';
+  ? tokenMatch.split("=")[1]
+  : process.env.SKILLKIT_TOKEN || fileConfig.token || "";
 
 const colors = {
-  reset: '\x1b[0m',
-  dim: '\x1b[2m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  red: '\x1b[31m',
-  blue: '\x1b[34m',
+  reset: "\x1b[0m",
+  dim: "\x1b[2m",
+  green: "\x1b[32m",
+  yellow: "\x1b[33m",
+  red: "\x1b[31m",
+  blue: "\x1b[34m",
 };
 
 function log(message, color) {
-  const prefix = color ? color : '';
-  const reset = prefix ? colors.reset : '';
+  const prefix = color ? color : "";
+  const reset = prefix ? colors.reset : "";
   console.log(`${prefix}${message}${reset}`);
 }
 
@@ -75,7 +75,7 @@ function findSkills() {
   const authors = fs.readdirSync(skillsDir);
 
   for (const author of authors) {
-    if (author.startsWith('.')) continue;
+    if (author.startsWith(".")) continue;
 
     const authorPath = path.resolve(skillsDir, author);
     const stat = fs.statSync(authorPath);
@@ -88,7 +88,7 @@ function findSkills() {
       const stat = fs.statSync(skillPath);
       if (!stat.isDirectory()) continue;
 
-      const manifestPath = path.resolve(skillPath, 'skill.json');
+      const manifestPath = path.resolve(skillPath, "skill.json");
 
       // Check if skill.json exists
       if (!fs.existsSync(manifestPath)) {
@@ -99,7 +99,7 @@ function findSkills() {
       // Read and parse manifest
       let manifest;
       try {
-        const content = fs.readFileSync(manifestPath, 'utf-8');
+        const content = fs.readFileSync(manifestPath, "utf-8");
         manifest = JSON.parse(content);
       } catch (err) {
         log(`  ⚠ Skipping ${author}/${skillName} (invalid skill.json)`, colors.yellow);
@@ -120,30 +120,30 @@ function findSkills() {
 
 async function uploadSkill(skillPath) {
   return new Promise((resolve) => {
-    const cliPath = path.resolve(rootDir, 'cli/dist/index.js');
+    const cliPath = path.resolve(rootDir, "cli/dist/index.js");
     const env = {
       ...process.env,
       SKILLKIT_REGISTRY: registry,
       SKILLKIT_TOKEN: token,
     };
-    const cli = spawn('node', [cliPath, 'upload', skillPath], {
+    const cli = spawn("node", [cliPath, "upload", skillPath], {
       cwd: rootDir,
-      stdio: 'pipe',
+      stdio: "pipe",
       env,
     });
 
-    let stdout = '';
-    let stderr = '';
+    let stdout = "";
+    let stderr = "";
 
-    cli.stdout?.on('data', (data) => {
+    cli.stdout?.on("data", (data) => {
       stdout += data.toString();
     });
 
-    cli.stderr?.on('data', (data) => {
+    cli.stderr?.on("data", (data) => {
       stderr += data.toString();
     });
 
-    cli.on('close', (code) => {
+    cli.on("close", (code) => {
       if (code === 0) {
         resolve({ success: true, message: stdout.trim() });
       } else {
@@ -151,7 +151,7 @@ async function uploadSkill(skillPath) {
       }
     });
 
-    cli.on('error', (err) => {
+    cli.on("error", (err) => {
       resolve({ success: false, message: err.message });
     });
   });
@@ -163,11 +163,11 @@ async function pushSkillsSequential(skills) {
   const errors = [];
 
   for (const skill of skills) {
-    const skillRef = `${skill.author}/${skill.name}@${skill.manifest?.version || '?'}`;
+    const skillRef = `${skill.author}/${skill.name}@${skill.manifest?.version || "?"}`;
     process.stdout.write(`→ Pushing ${skillRef}... `);
 
     if (isDryRun) {
-      log('(dry-run, skipped)', colors.dim);
+      log("(dry-run, skipped)", colors.dim);
       successCount++;
       continue;
     }
@@ -193,13 +193,13 @@ async function pushSkillsSequential(skills) {
   }
 
   // Print summary
-  console.log('');
+  console.log("");
   if (isDryRun) {
     log(`[DRY RUN] Would push ${skills.length} skill(s)`, colors.blue);
   } else {
     log(`Summary: ${successCount} pushed, ${failureCount} failed`, colors.blue);
     if (errors.length > 0) {
-      log('Errors:', colors.red);
+      log("Errors:", colors.red);
       for (const err of errors) {
         log(`  - ${err.skill}: ${err.error}`, colors.red);
       }
@@ -216,7 +216,7 @@ async function pushSkillsParallel(skills, concurrency) {
 
   for (let i = 0; i < skills.length; i++) {
     const skill = skills[i];
-    const skillRef = `${skill.author}/${skill.name}@${skill.manifest?.version || '?'}`;
+    const skillRef = `${skill.author}/${skill.name}@${skill.manifest?.version || "?"}`;
     const result = results[i];
 
     if (isDryRun) {
@@ -225,7 +225,7 @@ async function pushSkillsParallel(skills, concurrency) {
       continue;
     }
 
-    if (result.status === 'fulfilled') {
+    if (result.status === "fulfilled") {
       const uploadResult = result.value;
       if (uploadResult.success) {
         log(`✓ ${skillRef}`, colors.green);
@@ -243,13 +243,13 @@ async function pushSkillsParallel(skills, concurrency) {
   }
 
   // Print summary
-  console.log('');
+  console.log("");
   if (isDryRun) {
     log(`[DRY RUN] Would push ${skills.length} skill(s)`, colors.blue);
   } else {
     log(`Summary: ${successCount} pushed, ${failureCount} failed`, colors.blue);
     if (errors.length > 0) {
-      log('Errors:', colors.red);
+      log("Errors:", colors.red);
       for (const err of errors) {
         log(`  - ${err.skill}: ${err.error}`, colors.red);
       }
@@ -258,52 +258,52 @@ async function pushSkillsParallel(skills, concurrency) {
 }
 
 async function main() {
-  log('🚀 Skill Registry Push Tool', colors.blue);
-  console.log('');
+  log("🚀 Skill Registry Push Tool", colors.blue);
+  console.log("");
 
   // Show configuration
-  log('Configuration:', colors.blue);
+  log("Configuration:", colors.blue);
   log(`  Registry: ${registry}`, colors.dim);
   log(
-    `  Token: ${token ? token.slice(0, 3) + '*'.repeat(Math.max(0, token.length - 3)) : '(not set)'}`,
+    `  Token: ${token ? token.slice(0, 3) + "*".repeat(Math.max(0, token.length - 3)) : "(not set)"}`,
     colors.dim,
   );
-  console.log('');
+  console.log("");
 
   // Check if CLI is built
-  const cliDistDir = path.resolve(rootDir, 'cli/dist');
+  const cliDistDir = path.resolve(rootDir, "cli/dist");
   if (!fs.existsSync(cliDistDir)) {
-    log('Building CLI...', colors.blue);
+    log("Building CLI...", colors.blue);
     try {
-      execSync('pnpm --filter=@zlinkcloudtech/skillkit build', {
+      execSync("pnpm --filter=@zlinkcloudtech/skillkit build", {
         cwd: rootDir,
-        stdio: 'inherit',
+        stdio: "inherit",
       });
     } catch {
-      log('Failed to build CLI', colors.red);
+      log("Failed to build CLI", colors.red);
       process.exit(1);
     }
   }
 
   // Discover skills
-  log('Discovering skills...', colors.blue);
+  log("Discovering skills...", colors.blue);
   const skills = findSkills();
 
   if (skills.length === 0) {
-    log('No skills found to push', colors.yellow);
+    log("No skills found to push", colors.yellow);
     return;
   }
 
   log(`Found ${skills.length} skill(s):`, colors.green);
   for (const skill of skills) {
-    const version = skill.manifest?.version || '?';
+    const version = skill.manifest?.version || "?";
     log(`  - ${skill.author}/${skill.name}@${version}`);
   }
-  console.log('');
+  console.log("");
 
   if (isDryRun) {
     log(`[DRY RUN MODE] Will not actually push any skills`, colors.yellow);
-    console.log('');
+    console.log("");
   }
 
   // Push skills

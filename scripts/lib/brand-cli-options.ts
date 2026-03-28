@@ -13,8 +13,12 @@ export interface BrandCliOptions {
  * Parse brand-related CLI options from process.argv.
  */
 export function parseBrandCliOptions(argv: string[] = process.argv.slice(2)): BrandCliOptions {
-  const profileArg = argv.find((a) => a.startsWith('--profile='))?.split('=').slice(1).join('=');
-  const activate = argv.includes('--activate');
-  const dryRun = argv.includes('--dry-run');
+  const profileArg = argv
+    .find((a) => a.startsWith("--profile="))
+    ?.split("=")
+    .slice(1)
+    .join("=");
+  const activate = argv.includes("--activate");
+  const dryRun = argv.includes("--dry-run");
   return { profile: profileArg, activate, dryRun };
 }

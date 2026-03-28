@@ -1,16 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import readline from 'node:readline';
-import type { Command } from 'commander';
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import type { Command } from "commander";
 
 const SKILL_JSON_TEMPLATE = JSON.stringify(
   {
-    name: '<author>/<skill-name>',
-    version: '0.1.0',
-    description: 'TODO: describe what this skill does',
-    author: '<author>',
+    name: "<author>/<skill-name>",
+    version: "0.1.0",
+    description: "TODO: describe what this skill does",
+    author: "<author>",
     tags: [],
-    license: 'MIT',
+    license: "MIT",
     draft: true,
   },
   null,
@@ -32,7 +32,7 @@ async function confirm(prompt: string): Promise<boolean> {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     rl.question(prompt, (answer) => {
       rl.close();
-      resolve(answer.toLowerCase() === 'y');
+      resolve(answer.toLowerCase() === "y");
     });
   });
 }
@@ -40,8 +40,8 @@ async function confirm(prompt: string): Promise<boolean> {
 /** skillkit init <dir> */
 export function registerInit(program: Command): void {
   program
-    .command('init <dir>')
-    .description('Scaffold a new skill directory with skill.json and SKILL.md')
+    .command("init <dir>")
+    .description("Scaffold a new skill directory with skill.json and SKILL.md")
     .action(async (dir: string) => {
       const targetDir = path.resolve(dir);
 
@@ -59,18 +59,18 @@ export function registerInit(program: Command): void {
           `"${targetDir}" already exists and is non-empty. Initialize anyway? (y/N) `,
         );
         if (!ok) {
-          console.log('Aborted.');
+          console.log("Aborted.");
           return;
         }
       }
 
       await fs.promises.mkdir(targetDir, { recursive: true });
 
-      const skillJsonPath = path.join(targetDir, 'skill.json');
-      const skillMdPath = path.join(targetDir, 'SKILL.md');
+      const skillJsonPath = path.join(targetDir, "skill.json");
+      const skillMdPath = path.join(targetDir, "SKILL.md");
 
-      await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + '\n', 'utf8');
-      await fs.promises.writeFile(skillMdPath, SKILL_MD_TEMPLATE, 'utf8');
+      await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + "\n", "utf8");
+      await fs.promises.writeFile(skillMdPath, SKILL_MD_TEMPLATE, "utf8");
       console.log(`Initialized skill in ${targetDir}`);
     });
 }

@@ -9,11 +9,11 @@ export interface SkillRef {
 }
 
 export function parseRef(raw: string): SkillRef {
-  const atIndex = raw.indexOf('@');
+  const atIndex = raw.indexOf("@");
   const refPart = atIndex === -1 ? raw : raw.slice(0, atIndex);
   const version = atIndex === -1 ? undefined : raw.slice(atIndex + 1);
 
-  const parts = refPart.split('/');
+  const parts = refPart.split("/");
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
     throw new Error(`Invalid skill ref: "${raw}". Expected format: <author>/<name>[@version]`);
   }

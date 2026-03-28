@@ -2,8 +2,8 @@
  * Brand inventory parser and profile-field resolver.
  * Reads brand-inventory.yaml and provides field → file mapping.
  */
-import fs from 'node:fs';
-import yaml from 'js-yaml';
+import fs from "node:fs";
+import yaml from "js-yaml";
 
 export interface InventoryEntry {
   field: string;
@@ -21,28 +21,28 @@ export interface Inventory {
 export async function loadInventory(inventoryPath: string): Promise<Inventory> {
   let raw: string;
   try {
-    raw = await fs.promises.readFile(inventoryPath, 'utf-8');
+    raw = await fs.promises.readFile(inventoryPath, "utf-8");
   } catch {
     throw new Error(`Cannot read inventory file: ${inventoryPath}`);
   }
 
   const doc = yaml.load(raw) as Record<string, unknown>;
 
-  if (!doc || typeof doc !== 'object') {
-    throw new Error('brand-inventory.yaml must be a YAML mapping');
+  if (!doc || typeof doc !== "object") {
+    throw new Error("brand-inventory.yaml must be a YAML mapping");
   }
 
-  if (typeof doc['version'] !== 'number') {
+  if (typeof doc["version"] !== "number") {
     throw new Error('brand-inventory.yaml: "version" must be a number');
   }
 
-  const fields = doc['fields'];
+  const fields = doc["fields"];
   if (!Array.isArray(fields) || fields.length === 0) {
     throw new Error('brand-inventory.yaml: "fields" must be a non-empty array');
   }
 
   return {
-    version: doc['version'] as number,
+    version: doc["version"] as number,
     fields: fields as InventoryEntry[],
   };
 }

@@ -2,12 +2,12 @@
  * Brand preview (dry-run diff) command.
  * Shows what would change without writing to disk.
  */
-import path from 'node:path';
-import { loadBrandConfig, resolveActiveProfile, BrandProfile } from './lib/brand-config.js';
-import { loadInventory, resolveFieldFiles } from './lib/brand-inventory.js';
-import { rewriteFile, assertSafeTarget } from './lib/brand-rewriter.js';
-import { validateProfile } from './lib/brand-validators.js';
-import fs from 'node:fs';
+import path from "node:path";
+import { loadBrandConfig, resolveActiveProfile, BrandProfile } from "./lib/brand-config.js";
+import { loadInventory, resolveFieldFiles } from "./lib/brand-inventory.js";
+import { rewriteFile, assertSafeTarget } from "./lib/brand-rewriter.js";
+import { validateProfile } from "./lib/brand-validators.js";
+import fs from "node:fs";
 
 export interface PreviewOptions {
   /** Absolute path to brand.config.yaml */
@@ -41,8 +41,11 @@ export async function previewBrand(opts: PreviewOptions): Promise<PreviewResult>
 
   const result: PreviewResult = { changedFiles: 0, plannedChanges: 0, files: [] };
 
-  for (const [fieldName, fieldValue] of Object.entries(profile) as [keyof BrandProfile, string | undefined][]) {
-    if (!fieldValue || typeof fieldValue !== 'string') continue;
+  for (const [fieldName, fieldValue] of Object.entries(profile) as [
+    keyof BrandProfile,
+    string | undefined,
+  ][]) {
+    if (!fieldValue || typeof fieldValue !== "string") continue;
 
     const entries = resolveFieldFiles(inventory, fieldName as string);
     for (const entry of entries) {
@@ -74,7 +77,8 @@ export async function previewBrand(opts: PreviewOptions): Promise<PreviewResult>
             const existing = result.files.find((f) => f.file === filePath);
             if (existing) {
               existing.replacements += rewriteResult.replacements;
-              if (rewriteResult.diff) existing.diff = (existing.diff ?? '') + '\n' + rewriteResult.diff;
+              if (rewriteResult.diff)
+                existing.diff = (existing.diff ?? "") + "\n" + rewriteResult.diff;
             } else {
               result.changedFiles++;
               result.files.push({
@@ -93,16 +97,16 @@ export async function previewBrand(opts: PreviewOptions): Promise<PreviewResult>
 }
 
 // CLI entry point
-if (process.argv[1] && process.argv[1].endsWith('brand-preview.ts')) {
+if (process.argv[1] && process.argv[1].endsWith("brand-preview.ts")) {
   const repoRoot = process.cwd();
-  const configPath = path.join(repoRoot, 'brand.config.yaml');
-  const inventoryPath = path.join(repoRoot, 'brand-inventory.yaml');
-  const profileArg = process.argv.find((a) => a.startsWith('--profile='))?.split('=')[1];
+  const configPath = path.join(repoRoot, "brand.config.yaml");
+  const inventoryPath = path.join(repoRoot, "brand-inventory.yaml");
+  const profileArg = process.argv.find((a) => a.startsWith("--profile="))?.split("=")[1];
 
   previewBrand({ configPath, inventoryPath, repoRoot, profile: profileArg })
     .then((result) => {
       if (result.plannedChanges === 0) {
-        process.stdout.write('No changes planned.\n');
+        process.stdout.write("No changes planned.\n");
         return;
       }
       process.stdout.write(
@@ -111,7 +115,12 @@ if (process.argv[1] && process.argv[1].endsWith('brand-preview.ts')) {
       for (const f of result.files) {
         process.stdout.write(`  ${f.file} (${f.replacements} replacement(s))\n`);
         if (f.diff) {
-          process.stdout.write(f.diff.split('\n').map((l) => `    ${l}`).join('\n') + '\n');
+          process.stdout.write(
+            f.diff
+              .split("\n")
+              .map((l) => `    ${l}`)
+              .join("\n") + "\n",
+          );
         }
       }
     })

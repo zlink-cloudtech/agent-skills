@@ -16,7 +16,8 @@
     "brand:check": "npx tsx scripts/brand-check.ts",
     "lint:eslint": "eslint .",
     "lint:prettier": "prettier --check .",
-    "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**'"
+    "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**' '#AGENTS.md'",
+    "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

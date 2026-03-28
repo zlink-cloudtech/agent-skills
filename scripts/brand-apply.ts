@@ -7,14 +7,13 @@
  * - FR-010 optional field fallback: blank/null optional fields are skipped (no substitution)
  * - H2 from gap analysis: covered by validateProfile
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import yaml from 'js-yaml';
-import { loadBrandConfig, resolveActiveProfile } from './lib/brand-config.js';
-import { loadInventory, resolveFieldFiles } from './lib/brand-inventory.js';
-import { rewriteFile, assertSafeTarget } from './lib/brand-rewriter.js';
-import { validateProfile } from './lib/brand-validators.js';
-import type { BrandProfile } from './lib/brand-config.js';
+import fs from "node:fs";
+import path from "node:path";
+import { loadBrandConfig, resolveActiveProfile } from "./lib/brand-config.js";
+import { loadInventory, resolveFieldFiles } from "./lib/brand-inventory.js";
+import { rewriteFile, assertSafeTarget } from "./lib/brand-rewriter.js";
+import { validateProfile } from "./lib/brand-validators.js";
+import type { BrandProfile } from "./lib/brand-config.js";
 
 export interface ApplyOptions {
   /** Absolute path to brand.config.yaml */
@@ -42,7 +41,14 @@ export interface ApplyResult {
 
 /** Apply the brand profile to all mapped repository files. */
 export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
-  const { configPath, inventoryPath, repoRoot, profile: profileOverride, activate, dryRun = false } = opts;
+  const {
+    configPath,
+    inventoryPath,
+    repoRoot,
+    profile: profileOverride,
+    activate,
+    dryRun = false,
+  } = opts;
 
   const config = await loadBrandConfig(configPath);
   const profile = resolveActiveProfile(config, profileOverride);
@@ -53,9 +59,12 @@ export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
   const result: ApplyResult = { changedFiles: 0, totalReplacements: 0, files: [] };
 
   // For each field in the profile, apply substitutions for all mapped files
-  for (const [fieldName, fieldValue] of Object.entries(profile) as [keyof BrandProfile, string | undefined][]) {
+  for (const [fieldName, fieldValue] of Object.entries(profile) as [
+    keyof BrandProfile,
+    string | undefined,
+  ][]) {
     // FR-010: Skip optional fields that are blank or null
-    if (!fieldValue || typeof fieldValue !== 'string') continue;
+    if (!fieldValue || typeof fieldValue !== "string") continue;
 
     const entries = resolveFieldFiles(inventory, fieldName as string);
     for (const entry of entries) {
@@ -116,24 +125,35 @@ export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
 
   // Activate: update the `active:` field in brand.config.yaml
   if (activate && profileOverride && profileOverride !== config.active && !dryRun) {
-    const raw = await fs.promises.readFile(configPath, 'utf-8');
+    const raw = await fs.promises.readFile(configPath, "utf-8");
     const updated = raw.replace(/^active:\s*.+$/m, `active: ${profileOverride}`);
-    await fs.promises.writeFile(configPath, updated, 'utf-8');
+    await fs.promises.writeFile(configPath, updated, "utf-8");
   }
 
   return result;
 }
 
 // CLI entry point
-if (process.argv[1] && process.argv[1].endsWith('brand-apply.ts')) {
-  const { parseBrandCliOptions } = await import('./lib/brand-cli-options.js');
+if (process.argv[1] && process.argv[1].endsWith("brand-apply.ts")) {
+  const { parseBrandCliOptions } = await import("./lib/brand-cli-options.js");
   const repoRoot = process.cwd();
-  const configPath = path.join(repoRoot, 'brand.config.yaml');
-  const inventoryPath = path.join(repoRoot, 'brand-inventory.yaml');
+  const configPath = path.join(repoRoot, "brand.config.yaml");
+  const inventoryPath = path.join(repoRoot, "brand-inventory.yaml");
 
-  const { profile: profileArg, activate: activateFlag, dryRun: dryRunFlag } = parseBrandCliOptions();
+  const {
+    profile: profileArg,
+    activate: activateFlag,
+    dryRun: dryRunFlag,
+  } = parseBrandCliOptions();
 
-  applyBrand({ configPath, inventoryPath, repoRoot, profile: profileArg, activate: activateFlag, dryRun: dryRunFlag })
+  applyBrand({
+    configPath,
+    inventoryPath,
+    repoRoot,
+    profile: profileArg,
+    activate: activateFlag,
+    dryRun: dryRunFlag,
+  })
     .then((result) => {
       if (dryRunFlag) {
         process.stdout.write(

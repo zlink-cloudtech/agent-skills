@@ -1,17 +1,17 @@
-import os from 'node:os';
-import type { ErrorRequestHandler } from 'express';
-import express from 'express';
-import multer from 'multer';
-import { loadConfig } from './config.js';
-import { StorageService } from './services/storage.js';
-import { createSkillsRouter } from './routes/skills.js';
-import { createSkillDetailRouter } from './routes/skill-detail.js';
+import os from "node:os";
+import type { ErrorRequestHandler } from "express";
+import express from "express";
+import multer from "multer";
+import { loadConfig } from "./config.js";
+import { StorageService } from "./services/storage.js";
+import { createSkillsRouter } from "./routes/skills.js";
+import { createSkillDetailRouter } from "./routes/skill-detail.js";
 
 /**
  * Assembles the Express application: middleware, routes.
  * Kept separate from index.ts so it can be imported in tests without binding a port.
  */
-export function createApp(): import('express').Application {
+export function createApp(): import("express").Application {
   const config = loadConfig();
   const storage = new StorageService(config.storageDir);
   const upload = multer({
@@ -22,13 +22,13 @@ export function createApp(): import('express').Application {
   const app = express();
   app.use(express.json());
 
-  app.use('/skills', createSkillsRouter(storage, upload));
-  app.use('/skills', createSkillDetailRouter(storage));
+  app.use("/skills", createSkillsRouter(storage, upload));
+  app.use("/skills", createSkillDetailRouter(storage));
 
   // Multer file-size error → 413
   const multerErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
-    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-      res.status(413).json({ error: 'File too large' });
+    if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({ error: "File too large" });
       return;
     }
     next(err);
@@ -36,7 +36,7 @@ export function createApp(): import('express').Application {
 
   // Global error handler → 500
   const globalErrorHandler: ErrorRequestHandler = (_err, _req, res, _next) => {
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(500).json({ error: "Internal server error" });
   };
 
   app.use(multerErrorHandler);

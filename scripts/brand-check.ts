@@ -5,9 +5,9 @@
  *
  * CI Usage: Returns non-zero exit code if any unregistered occurrence is found.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { loadInventory } from './lib/brand-inventory.js';
+import fs from "node:fs";
+import path from "node:path";
+import { loadInventory } from "./lib/brand-inventory.js";
 
 export interface CheckOptions {
   /** Absolute path to brand-inventory.yaml */
@@ -57,7 +57,7 @@ export async function checkBrand(opts: CheckOptions): Promise<CheckResult> {
   for (const entry of inventory.fields) {
     for (const pattern of entry.files) {
       // Normalize to relative path with forward slashes for consistent comparison
-      const normalized = pattern.replace(/\\/g, '/');
+      const normalized = pattern.replace(/\\/g, "/");
       registeredFiles.add(normalized);
     }
   }
@@ -66,11 +66,11 @@ export async function checkBrand(opts: CheckOptions): Promise<CheckResult> {
 
   for (const fileArg of filesToScan) {
     const abs = path.isAbsolute(fileArg) ? fileArg : path.join(repoRoot, fileArg);
-    const rel = path.relative(repoRoot, abs).replace(/\\/g, '/');
+    const rel = path.relative(repoRoot, abs).replace(/\\/g, "/");
 
     let content: string;
     try {
-      content = await fs.promises.readFile(abs, 'utf-8');
+      content = await fs.promises.readFile(abs, "utf-8");
     } catch {
       // File doesn't exist (e.g., deleted in diff); skip
       continue;
@@ -82,7 +82,7 @@ export async function checkBrand(opts: CheckOptions): Promise<CheckResult> {
       // File contains this brand value — is it registered?
       if (!registeredFiles.has(rel)) {
         // Find line numbers for better reporting
-        const lines = content.split('\n');
+        const lines = content.split("\n");
         lines.forEach((line, idx) => {
           if (line.includes(orgValue)) {
             violations.push({
@@ -101,47 +101,51 @@ export async function checkBrand(opts: CheckOptions): Promise<CheckResult> {
 }
 
 // CLI entry point
-if (process.argv[1] && process.argv[1].endsWith('brand-check.ts')) {
-  const { execSync } = await import('node:child_process');
+if (process.argv[1] && process.argv[1].endsWith("brand-check.ts")) {
+  const { execSync } = await import("node:child_process");
 
   const repoRoot = process.cwd();
-  const inventoryPath = path.join(repoRoot, 'brand-inventory.yaml');
+  const inventoryPath = path.join(repoRoot, "brand-inventory.yaml");
 
   // Get changed files from git diff
   let filesToScan: string[] = [];
   try {
-    const diffOutput = execSync('git diff --name-only HEAD', { encoding: 'utf-8', cwd: repoRoot });
+    const diffOutput = execSync("git diff --name-only HEAD", { encoding: "utf-8", cwd: repoRoot });
     filesToScan = diffOutput
       .trim()
-      .split('\n')
+      .split("\n")
       .filter((f) => f.trim());
   } catch {
     // Not a git repo or no diff; scan nothing
-    process.stderr.write('Warning: could not get git diff; skipping file scan\n');
+    process.stderr.write("Warning: could not get git diff; skipping file scan\n");
   }
 
   // Load known org values from brand config if available
   let knownOrgValues: string[] = [];
   try {
-    const { loadBrandConfig } = await import('./lib/brand-config.js');
-    const configPath = path.join(repoRoot, 'brand.config.yaml');
+    const { loadBrandConfig } = await import("./lib/brand-config.js");
+    const configPath = path.join(repoRoot, "brand.config.yaml");
     const config = await loadBrandConfig(configPath);
-    knownOrgValues = Object.values(config.profiles).map((p) => p.org_name).filter(Boolean);
+    knownOrgValues = Object.values(config.profiles)
+      .map((p) => p.org_name)
+      .filter(Boolean);
   } catch {
-    process.stderr.write('Warning: could not load brand.config.yaml; using empty org values\n');
+    process.stderr.write("Warning: could not load brand.config.yaml; using empty org values\n");
   }
 
   checkBrand({ inventoryPath, repoRoot, filesToScan, knownOrgValues })
     .then((result) => {
       if (result.passed) {
-        process.stdout.write('✓ Brand governance check passed.\n');
+        process.stdout.write("✓ Brand governance check passed.\n");
         return;
       }
-      process.stderr.write(`✗ Brand governance check FAILED: ${result.violations.length} violation(s)\n\n`);
+      process.stderr.write(
+        `✗ Brand governance check FAILED: ${result.violations.length} violation(s)\n\n`,
+      );
       for (const v of result.violations) {
         process.stderr.write(`  ${v.message}\n`);
       }
-      process.stderr.write('\nAdd the unregistered file to brand-inventory.yaml to resolve.\n');
+      process.stderr.write("\nAdd the unregistered file to brand-inventory.yaml to resolve.\n");
       process.exitCode = 1;
     })
     .catch((err) => {

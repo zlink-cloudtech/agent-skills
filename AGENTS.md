@@ -242,10 +242,23 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 
 | Hook | Checks | Speed | Install |
 |------|--------|-------|---------|
-| `pre-commit` | lint + check-versions | ~6s | `pnpm setup-hooks` |
+| `pre-commit` | tsc + eslint + prettier + markdown + check-versions | ~10s | `pnpm setup-hooks` |
 | `pre-push` | build + integration tests | ~40–80s | `pnpm setup-hooks` |
 
 CI enforces the full suite regardless of local hooks.
+
+> **IMPORTANT — Lint sync rule:** `scripts/pre-commit.sh` runs **all** lint scripts
+> defined in the root `package.json`. Whenever a lint script is **added or removed**
+> from `package.json` (i.e. any script matching the `lint:*` pattern), the
+> `pre-commit.sh` file **must be updated in the same commit** to add or remove the
+> corresponding step. The two sources of truth are:
+>
+> | `package.json` script | `pre-commit.sh` step |
+> |-----------------------|----------------------|
+> | `pnpm lint` | TypeScript type-check (`tsc --noEmit`) for all sub-packages |
+> | `pnpm lint:eslint` | ESLint code quality check |
+> | `pnpm lint:prettier` | Prettier format check |
+> | `pnpm lint:md` | Markdown lint (`markdownlint-cli2`) |
 
 ---
 
