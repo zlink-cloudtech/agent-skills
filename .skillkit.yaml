@@ -1,0 +1,7 @@
+agent: copilot
+skills:
+  - zlink-cloudtech/skillkit-guide
+  - zlink-cloudtech/readme-creator
+  - anthropics/skill-creator@1.0.0
+  - anthropics/mcp-builder
+  - zlink-cloudtech/china-mirror-config

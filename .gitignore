@@ -7,6 +7,8 @@
 /.github/prompts/**
 /.github/skills/**
 /.github/instructions/**
+/.roo
+/.claude
 
 # Dependencies
 node_modules/

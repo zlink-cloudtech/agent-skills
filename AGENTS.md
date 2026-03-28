@@ -26,6 +26,8 @@ Technical reference for AI agents working on this monorepo.
 | HTTP server | Express | ^4.19 |
 | File upload | multer | ^1.4.5-lts |
 | CLI framework | Commander.js | ^12 |
+| Interactive prompts | @inquirer/prompts | ^3 (ESM-native) |
+| ASCII art rendering | figlet | ^1.7 |
 | Terminal color | chalk | ^5 (ESM) |
 | Tar packaging | tar | ^7 |
 | Test framework | Vitest | ^1.6 |
@@ -189,7 +191,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 
 | Command | Description |
 |---------|-------------|
-| `skillkit download <ref> [--agent] [--output] [--force]` | Download and install a skill |
+| `skillkit download [<ref>] [--agent] [--output] [--force]` | Download and install a skill; omit `<ref>` to enter interactive mode (ASCII header + agent-select + multi-select catalog + review + confirm) |
 | `skillkit list [--search]` | List skills in the registry |
 | `skillkit show <ref>` | Show skill versions and metadata |
 | `skillkit upload <dir>` | Package and publish a skill |
@@ -302,7 +304,7 @@ cd cli && npx tsx src/index.ts <command>
 
 ## Document Sync
 
-<!-- AGENTS_MD_COMMIT: 395f3ba -->
+<!-- AGENTS_MD_COMMIT: 933c1df -->
 
 This document was last reviewed and synchronized with commit `395f3ba`.
 
