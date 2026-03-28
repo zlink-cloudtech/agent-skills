@@ -35,8 +35,9 @@ skills:
 
 ## Behavior
 
-- Skills are installed in dependency order
-- Already-installed skills are skipped unless `--force` is passed
+- Skills are installed in the order listed
+- Already-installed skills at the same version **and** with an existing install directory are skipped unless `--force` is passed
+- If a skill's directory was manually deleted but the meta store still records it, it is automatically re-downloaded (no `--force` needed)
 - Partial failures are reported; remaining skills continue to install
 - Version `@latest` (or no version) resolves to the newest available version at sync time
 

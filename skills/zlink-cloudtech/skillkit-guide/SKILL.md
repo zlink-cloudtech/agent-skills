@@ -70,6 +70,10 @@ skillkit upload ./my-skill
 # Create .skillkit.yaml template
 skillkit sync init
 
+# Add a skill dependency to .skillkit.yaml
+skillkit add anthropics/mcp-builder@1.0.0
+skillkit add anthropics/skill-creator --agent claude   # per-skill agent override
+
 # Install all skills listed in .skillkit.yaml
 skillkit sync
 skillkit sync --force    # reinstall even if already present

@@ -116,6 +116,34 @@ skillkit config set-registry https://registry.skills.zlink.dev
 
 ---
 
+## `skillkit add <ref> [options]`
+
+Add or update a skill dependency in `.skillkit.yaml`. If the skill already exists (same `<author>/<name>`), its entry is updated to the new ref/agent.
+
+**Arguments:**
+- `<ref>` — `<author>/<name>` or `<author>/<name>@<version>`
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--agent <name>` | Per-skill agent override (`copilot`, `claude`, `roo`) |
+| `--config <path>` | Path to `.skillkit.yaml` (default: current dir) |
+
+**Examples:**
+```bash
+skillkit add anthropics/mcp-builder@1.2.0
+skillkit add anthropics/skill-creator --agent claude
+skillkit add zlink-cloudtech/readme-creator --config /workspace/.skillkit.yaml
+```
+
+**Notes:**
+- Creates `.skillkit.yaml` if it does not exist.
+- If the skill is already listed, the entry is updated; version/agent changes are reflected.
+- If the ref and agent are unchanged, outputs `ℹ already listed` and exits without modifying the file.
+
+---
+
 ## `skillkit sync [options]`
 
 Batch-install all skills listed in `.skillkit.yaml`.
