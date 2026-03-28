@@ -1,8 +1,8 @@
 /** Agent identifier → local install path prefix (FR-003) */
 export const AGENT_PATHS: Record<string, string> = {
-  copilot: '.github/skills',
-  claude: '.claude/skills',
-  roo: '.roo/skills',
+  copilot: ".github/skills",
+  claude: ".claude/skills",
+  roo: ".roo/skills",
 };
 
 export type AgentName = keyof typeof AGENT_PATHS;
@@ -13,7 +13,7 @@ export type AgentName = keyof typeof AGENT_PATHS;
  * --output takes precedence over --agent.
  */
 export function resolveSkillsBase(opts: { agent?: AgentName; output?: string }): string {
-  return opts.output ?? AGENT_PATHS[opts.agent ?? 'copilot'];
+  return opts.output ?? AGENT_PATHS[opts.agent ?? "copilot"];
 }
 
 /**

@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from "node:fs";
+import path from "node:path";
 
 export interface MetaEntry {
   /** Original author/name ref used to download the skill */
@@ -15,7 +15,7 @@ export interface MetaStore {
   skills: Record<string, MetaEntry>;
 }
 
-const META_FILENAME = '.skillkit-meta.json';
+const META_FILENAME = ".skillkit-meta.json";
 
 /** Returns the path to the meta file for a given skills base directory. */
 export function resolveMetaPath(skillsBase: string): string {
@@ -26,7 +26,7 @@ export function resolveMetaPath(skillsBase: string): string {
 export async function readMeta(skillsBase: string): Promise<MetaStore> {
   const metaPath = resolveMetaPath(skillsBase);
   try {
-    const raw = await fs.promises.readFile(metaPath, 'utf8');
+    const raw = await fs.promises.readFile(metaPath, "utf8");
     return JSON.parse(raw) as MetaStore;
   } catch {
     return { version: 1, skills: {} };
@@ -37,7 +37,7 @@ export async function readMeta(skillsBase: string): Promise<MetaStore> {
 export async function writeMeta(skillsBase: string, store: MetaStore): Promise<void> {
   const metaPath = resolveMetaPath(skillsBase);
   await fs.promises.mkdir(skillsBase, { recursive: true });
-  await fs.promises.writeFile(metaPath, JSON.stringify(store, null, 2) + '\n', 'utf8');
+  await fs.promises.writeFile(metaPath, JSON.stringify(store, null, 2) + "\n", "utf8");
 }
 
 /** Return the installed version for a skill name, or undefined if not tracked. */

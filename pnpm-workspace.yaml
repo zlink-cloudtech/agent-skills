@@ -1,4 +1,4 @@
 packages:
-  - 'backend'
-  - 'cli'
-  - 'tests'
+  - "backend"
+  - "cli"
+  - "tests"

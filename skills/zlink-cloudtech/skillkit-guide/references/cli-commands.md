@@ -1,0 +1,169 @@
+# Skillkit CLI — Full Command Reference
+
+## `skillkit download <ref> [options]`
+
+Download and install a skill from the registry.
+
+**Arguments:**
+- `<ref>` — `<author>/<name>` or `<author>/<name>@<version>`
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--agent <name>` | Target agent: `copilot` (default), `claude`, `roo` |
+| `--output <path>` | Custom install directory (overrides `--agent`) |
+| `--force` | Overwrite existing installation |
+| `--registry <url>` | Override registry URL for this command |
+
+**Examples:**
+```bash
+skillkit download anthropics/mcp-builder
+skillkit download anthropics/mcp-builder@1.0.0 --agent claude
+skillkit download anthropics/mcp-builder --output /workspace/.skills/
+```
+
+---
+
+## `skillkit list [options]`
+
+List skills available in the registry.
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--search <query>` | Filter by name or tag |
+| `--registry <url>` | Override registry URL |
+
+**Example:**
+```bash
+skillkit list --search mcp
+```
+
+---
+
+## `skillkit show <ref>`
+
+Display all versions and metadata for a skill.
+
+**Arguments:**
+- `<ref>` — `<author>/<name>` (version optional)
+
+**Example:**
+```bash
+skillkit show anthropics/mcp-builder
+```
+
+---
+
+## `skillkit upload <dir>`
+
+Package and publish a skill to the registry.
+
+**Arguments:**
+- `<dir>` — path to the skill project directory containing `skill.json`
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--registry <url>` | Override registry URL |
+| `--token <token>` | Override auth token |
+
+**Notes:**
+- If `skill.json` has `"draft": true`, the CLI prompts for confirmation before uploading.
+- Requires a valid auth token (set via `skillkit config set-token` or `SKILLKIT_TOKEN`).
+
+**Example:**
+```bash
+skillkit upload ./my-skill
+```
+
+---
+
+## `skillkit init <dir>`
+
+Scaffold a new skill project with `skill.json` and `SKILL.md` templates.
+
+**Arguments:**
+- `<dir>` — directory to create (will be created if it doesn't exist)
+
+**Example:**
+```bash
+skillkit init ./my-new-skill
+```
+
+---
+
+## `skillkit config set-token <token>`
+
+Persist an auth token to `~/.skillkitrc.json`.
+
+```bash
+skillkit config set-token ghp_xxxxxxxxxxxxx
+```
+
+---
+
+## `skillkit config set-registry <url>`
+
+Persist a registry URL to `~/.skillkitrc.json`.
+
+```bash
+skillkit config set-registry https://registry.skills.zlink.dev
+```
+
+---
+
+## `skillkit sync [options]`
+
+Batch-install all skills listed in `.skillkit.yaml`.
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--config <path>` | Path to `.skillkit.yaml` (default: current dir) |
+| `--force` | Reinstall skills even if already present |
+
+**Example:**
+```bash
+skillkit sync
+skillkit sync --force --config /workspace/.skillkit.yaml
+```
+
+---
+
+## `skillkit sync init [options]`
+
+Create a `.skillkit.yaml` template in the current directory.
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--force` | Overwrite existing `.skillkit.yaml` |
+
+**Example:**
+```bash
+skillkit sync init
+```
+
+---
+
+## `skillkit installed [options]`
+
+List skills installed locally (reads `.skillkit-meta.json`).
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--agent <name>` | Target agent: `copilot` (default), `claude`, `roo` |
+| `--output <path>` | Custom install directory |
+
+**Example:**
+```bash
+skillkit installed --agent claude
+```

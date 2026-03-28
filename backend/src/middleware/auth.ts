@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
-import type { Request, Response, NextFunction } from 'express';
+import crypto from "node:crypto";
+import type { Request, Response, NextFunction } from "express";
 
 /**
  * Bearer token authentication middleware.
@@ -8,13 +8,9 @@ import type { Request, Response, NextFunction } from 'express';
  *
  * If REGISTRY_TOKEN is empty/not set, authentication is skipped (dev mode).
  */
-export function requireAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
-  const registryToken = process.env.REGISTRY_TOKEN ?? '';
+  const registryToken = process.env.REGISTRY_TOKEN ?? "";
 
   // If no token is configured, skip auth (dev mode)
   if (!registryToken) {
@@ -22,8 +18,8 @@ export function requireAuth(
     return;
   }
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Unauthorized' });
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 
@@ -33,11 +29,11 @@ export function requireAuth(
     const a = Buffer.from(provided);
     const b = Buffer.from(registryToken);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      res.status(401).json({ error: 'Unauthorized' });
+      res.status(401).json({ error: "Unauthorized" });
       return;
     }
   } catch {
-    res.status(401).json({ error: 'Unauthorized' });
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 

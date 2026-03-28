@@ -20,12 +20,27 @@ echo "╚═══════════════════════�
 echo ""
 
 # ── 1. Lint (TypeScript type-check) ───────────────────────────────────────────
-echo "▶ [1/2] Lint (tsc --noEmit)..."
+echo "▶ [1/4] Lint (tsc --noEmit)..."
 pnpm lint
 echo ""
 
-# ── 2. Version consistency ────────────────────────────────────────────────────
-echo "▶ [2/2] Version consistency check..."
+# ── 2. ESLint ─────────────────────────────────────────────────────────────────
+echo "▶ [2/4] ESLint..."
+pnpm lint:eslint
+echo ""
+
+# ── 3. Prettier ───────────────────────────────────────────────────────────────
+echo "▶ [3/5] Prettier format check..."
+pnpm lint:prettier
+echo ""
+
+# ── 4. Markdown lint ──────────────────────────────────────────────────────────
+echo "▶ [4/5] Markdown lint..."
+pnpm lint:md
+echo ""
+
+# ── 5. Version consistency ────────────────────────────────────────────────────
+echo "▶ [5/5] Version consistency check..."
 bash scripts/check-versions.sh
 echo ""
 

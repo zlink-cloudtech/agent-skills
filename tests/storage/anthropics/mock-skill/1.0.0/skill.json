@@ -3,9 +3,7 @@
   "version": "1.0.0",
   "description": "Mock skill for integration testing",
   "author": "anthropics",
-  "tags": [
-    "testing"
-  ],
+  "tags": ["testing"],
   "license": "MIT",
   "sha256": "129b67ee2e7068fefbd565b62cea3953267d0055ac38496c000ae730dc6dd643",
   "publishedAt": "2026-03-22T05:17:06.317Z"

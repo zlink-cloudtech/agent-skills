@@ -1,5 +1,5 @@
-import type { AddressInfo } from 'node:net';
-import { createApp } from '../../backend/src/app.js';
+import type { AddressInfo } from "node:net";
+import { createApp } from "../../backend/src/app.js";
 
 /**
  * Starts the registry server on a random port for integration tests.
@@ -16,12 +16,10 @@ export async function startMockServer(): Promise<{
       resolve({
         baseUrl: `http://localhost:${address.port}`,
         close: () =>
-          new Promise<void>((res, rej) =>
-            server.close((err) => (err ? rej(err) : res())),
-          ),
+          new Promise<void>((res, rej) => server.close((err) => (err ? rej(err) : res()))),
       });
     });
-    server.on('error', reject);
+    server.on("error", reject);
   });
 }
 

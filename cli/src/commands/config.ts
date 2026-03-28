@@ -1,15 +1,13 @@
-import type { Command } from 'commander';
-import { writeConfig, CONFIG_PATH } from '../lib/config-file.js';
+import type { Command } from "commander";
+import { writeConfig, CONFIG_PATH } from "../lib/config-file.js";
 
 /** skillkit config set-token <token> | set-registry <url> */
 export function registerConfig(program: Command): void {
-  const config = program
-    .command('config')
-    .description('Manage CLI configuration');
+  const config = program.command("config").description("Manage CLI configuration");
 
   config
-    .command('set-token <token>')
-    .description('Save auth token to ~/.skillkitrc.json (mode 600)')
+    .command("set-token <token>")
+    .description("Save auth token to ~/.skillkitrc.json (mode 600)")
     .action(async (token: string) => {
       try {
         await writeConfig({ token });
@@ -21,8 +19,8 @@ export function registerConfig(program: Command): void {
     });
 
   config
-    .command('set-registry <url>')
-    .description('Save custom registry URL to ~/.skillkitrc.json')
+    .command("set-registry <url>")
+    .description("Save custom registry URL to ~/.skillkitrc.json")
     .action(async (url: string) => {
       try {
         await writeConfig({ registry: url });

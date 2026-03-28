@@ -1,8 +1,8 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { describe, it, expect, beforeAll } from 'vitest';
-import yaml from 'js-yaml';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it, expect, beforeAll } from "vitest";
+import yaml from "js-yaml";
 
 /**
  * Tests for .github/workflows/ci.yml
@@ -12,106 +12,104 @@ import yaml from 'js-yaml';
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, '../..');
-const CI_WORKFLOW = path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
+const REPO_ROOT = path.resolve(__dirname, "../..");
+const CI_WORKFLOW = path.join(REPO_ROOT, ".github", "workflows", "ci.yml");
 
 function readYaml(filePath: string): Record<string, unknown> {
-  return yaml.load(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
+  return yaml.load(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
 }
 
-describe('ci.yml', () => {
+describe("ci.yml", () => {
   let workflow: Record<string, unknown>;
 
   beforeAll(() => {
     workflow = readYaml(CI_WORKFLOW);
   });
 
-  it('file exists', () => {
+  it("file exists", () => {
     expect(fs.existsSync(CI_WORKFLOW)).toBe(true);
   });
 
-  it('YAML is parseable', () => {
+  it("YAML is parseable", () => {
     expect(workflow).toBeTruthy();
-    expect(typeof workflow).toBe('object');
+    expect(typeof workflow).toBe("object");
   });
 
-  it('has a name', () => {
-    expect(typeof workflow.name).toBe('string');
+  it("has a name", () => {
+    expect(typeof workflow.name).toBe("string");
   });
 
-  describe('triggers', () => {
-    it('fires on push to main', () => {
+  describe("triggers", () => {
+    it("fires on push to main", () => {
       const on = workflow.on as Record<string, unknown>;
       const push = on.push as Record<string, unknown>;
-      expect((push.branches as string[])).toContain('main');
+      expect(push.branches as string[]).toContain("main");
     });
 
-    it('push is scoped to backend/**, cli/**, charts/**', () => {
+    it("push is scoped to backend/**, cli/**, charts/**", () => {
       const on = workflow.on as Record<string, unknown>;
       const push = on.push as Record<string, unknown>;
       const paths = push.paths as string[];
-      expect(paths.some((p) => p.startsWith('backend/'))).toBe(true);
-      expect(paths.some((p) => p.startsWith('cli/'))).toBe(true);
-      expect(paths.some((p) => p.startsWith('charts/'))).toBe(true);
+      expect(paths.some((p) => p.startsWith("backend/"))).toBe(true);
+      expect(paths.some((p) => p.startsWith("cli/"))).toBe(true);
+      expect(paths.some((p) => p.startsWith("charts/"))).toBe(true);
     });
 
-    it('fires on pull_request to main', () => {
+    it("fires on pull_request to main", () => {
       const on = workflow.on as Record<string, unknown>;
       const pr = on.pull_request as Record<string, unknown>;
       expect(pr).toBeDefined();
-      expect((pr.branches as string[])).toContain('main');
+      expect(pr.branches as string[]).toContain("main");
     });
 
-    it('pull_request has same path filters as push', () => {
+    it("pull_request has same path filters as push", () => {
       const on = workflow.on as Record<string, unknown>;
       const pr = on.pull_request as Record<string, unknown>;
       const paths = pr.paths as string[];
-      expect(paths.some((p) => p.startsWith('backend/'))).toBe(true);
-      expect(paths.some((p) => p.startsWith('cli/'))).toBe(true);
-      expect(paths.some((p) => p.startsWith('charts/'))).toBe(true);
+      expect(paths.some((p) => p.startsWith("backend/"))).toBe(true);
+      expect(paths.some((p) => p.startsWith("cli/"))).toBe(true);
+      expect(paths.some((p) => p.startsWith("charts/"))).toBe(true);
     });
   });
 
-  describe('validate job', () => {
+  describe("validate job", () => {
     let job: Record<string, unknown>;
     let steps: Array<Record<string, unknown>>;
 
     beforeAll(() => {
       const jobs = workflow.jobs as Record<string, unknown>;
-      job = jobs['validate'] as Record<string, unknown>;
+      job = jobs["validate"] as Record<string, unknown>;
       steps = job.steps as Array<Record<string, unknown>>;
     });
 
-    it('exists', () => {
+    it("exists", () => {
       const jobs = workflow.jobs as Record<string, unknown>;
-      expect(jobs['validate']).toBeDefined();
+      expect(jobs["validate"]).toBeDefined();
     });
 
-    it('runs on ubuntu-latest', () => {
-      expect(job['runs-on']).toBe('ubuntu-latest');
+    it("runs on ubuntu-latest", () => {
+      expect(job["runs-on"]).toBe("ubuntu-latest");
     });
 
-    it('has Checkout step', () => {
-      expect(steps.some((s) => /checkout/i.test(String(s.name ?? '')))).toBe(true);
+    it("has Checkout step", () => {
+      expect(steps.some((s) => /checkout/i.test(String(s.name ?? "")))).toBe(true);
     });
 
-    it('has setup-pnpm step', () => {
-      const usesSetupPnpm = steps.some((s) =>
-        /setup.?pnpm/i.test(String(s.name ?? s.uses ?? ''))
-      );
+    it("has setup-pnpm step", () => {
+      const usesSetupPnpm = steps.some((s) => /setup.?pnpm/i.test(String(s.name ?? s.uses ?? "")));
       expect(usesSetupPnpm).toBe(true);
     });
 
-    it('runs pnpm lint for type-checking', () => {
-      const lintStep = steps.find((s) => /type.?check|lint/i.test(String(s.name ?? '')));
+    it("runs pnpm lint for type-checking", () => {
+      const lintStep = steps.find((s) => /type.?check|lint/i.test(String(s.name ?? "")));
       expect(lintStep).toBeDefined();
-      expect(String(lintStep!.run ?? '')).toContain('pnpm lint');
+      expect(String(lintStep!.run ?? "")).toContain("pnpm lint");
     });
 
-    it('runs pnpm test for integration tests', () => {
-      const testStep = steps.find((s) => /test/i.test(String(s.name ?? '')));
+    it("runs pnpm test for integration tests", () => {
+      const testStep = steps.find((s) => /test/i.test(String(s.name ?? "")));
       expect(testStep).toBeDefined();
-      expect(String(testStep!.run ?? '')).toContain('pnpm test');
+      expect(String(testStep!.run ?? "")).toContain("pnpm test");
     });
   });
 });

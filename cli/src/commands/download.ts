@@ -1,25 +1,25 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { Command } from 'commander';
-import { parseRef } from '../types/index.js';
-import { readConfig } from '../lib/config-file.js';
-import { RegistryClient } from '../lib/registry-client.js';
-import { resolveSkillsBase } from '../lib/agent-paths.js';
-import type { AgentName } from '../lib/agent-paths.js';
-import { extractSkill } from '../lib/packager.js';
-import { getInstalledVersion, setInstalledEntry } from '../lib/meta-store.js';
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { Command } from "commander";
+import { parseRef } from "../types/index.js";
+import { readConfig } from "../lib/config-file.js";
+import { RegistryClient } from "../lib/registry-client.js";
+import { resolveSkillsBase } from "../lib/agent-paths.js";
+import type { AgentName } from "../lib/agent-paths.js";
+import { extractSkill } from "../lib/packager.js";
+import { getInstalledVersion, setInstalledEntry } from "../lib/meta-store.js";
 
 /** skillkit download <author/name[@version]> [--agent copilot|claude|roo] [--output <path>] [--force] */
 export function registerDownload(program: Command): void {
   program
-    .command('download <ref>')
-    .description('Download and install a skill')
-    .option('--agent <name>', 'target agent (copilot | claude | roo)', 'copilot')
-    .option('--output <path>', 'custom install path (overrides --agent)')
-    .option('--force', 'overwrite existing installation')
+    .command("download <ref>")
+    .description("Download and install a skill")
+    .option("--agent <name>", "target agent (copilot | claude | roo)", "copilot")
+    .option("--output <path>", "custom install path (overrides --agent)")
+    .option("--force", "overwrite existing installation")
     .action(async (ref: string, opts: { agent: string; output?: string; force?: boolean }) => {
       try {
         const skillRef = parseRef(ref);
@@ -59,10 +59,10 @@ export function registerDownload(program: Command): void {
             const available = await client
               .listVersions(skillRef.author, skillRef.name)
               .catch(() => []);
-            const vList = available.map((v) => v.version).join(', ');
+            const vList = available.map((v) => v.version).join(", ");
             throw new Error(
               `Version "${resolvedVersion}" not found for ${skillRef.author}/${skillRef.name}.` +
-                (vList ? ` Available versions: ${vList}` : ''),
+                (vList ? ` Available versions: ${vList}` : ""),
             );
           }
           throw err;
@@ -76,11 +76,9 @@ export function registerDownload(program: Command): void {
         );
         const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}.tgz`);
         try {
-          const nodeStream = Readable.fromWeb(
-            stream as Parameters<typeof Readable.fromWeb>[0],
-          );
+          const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
           await pipeline(nodeStream, fs.createWriteStream(tempPath));
-          await extractSkill(tempPath, installDir, meta.sha256, ['skill.json']);
+          await extractSkill(tempPath, installDir, meta.sha256, ["skill.json"]);
           await setInstalledEntry(skillsBase, skillRef.name, {
             ref: `${skillRef.author}/${skillRef.name}`,
             version: resolvedVersion,
