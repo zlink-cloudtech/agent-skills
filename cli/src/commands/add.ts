@@ -15,10 +15,7 @@ export function registerAdd(program: Command): void {
   program
     .command("add <ref>")
     .description("Add a skill dependency to .skillkit.yaml")
-    .option(
-      "--agent <agent>",
-      `per-skill agent override (${Object.keys(AGENT_PATHS).join(", ")})`,
-    )
+    .option("--agent <agent>", `per-skill agent override (${Object.keys(AGENT_PATHS).join(", ")})`)
     .option("--config <file>", "path to the config file", ".skillkit.yaml")
     .action(async (ref: string, opts: { agent?: string; config: string }) => {
       // Validate ref

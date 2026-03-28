@@ -77,10 +77,17 @@ async function downloadSkill(
     resolvedVersion = versions[0].version;
   }
 
-  // Skip if already installed at same version (unless --force)
+  // Skip if already installed at same version AND the directory exists (unless --force)
   if (!force) {
     const installedVersion = await getInstalledVersion(skillsBase, skillRef.name);
-    if (installedVersion === resolvedVersion) return resolvedVersion;
+    if (installedVersion === resolvedVersion) {
+      try {
+        await fs.promises.access(installDir);
+        return resolvedVersion;
+      } catch {
+        // Directory was manually deleted — fall through to re-download
+      }
+    }
   }
 
   // Fetch version metadata (sha256 for integrity check)

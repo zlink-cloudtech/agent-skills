@@ -42,10 +42,17 @@ export function registerDownload(program: Command): void {
           resolvedVersion = versions[0].version;
         }
 
-        // Skip if the same version is already installed (unless --force)
+        // Skip if the same version is already installed AND the directory exists (unless --force)
         if (!opts.force) {
           const installedVersion = await getInstalledVersion(skillsBase, skillRef.name);
-          if (installedVersion === resolvedVersion) return;
+          if (installedVersion === resolvedVersion) {
+            try {
+              await fs.promises.access(installDir);
+              return;
+            } catch {
+              // Directory was manually deleted — fall through to re-download
+            }
+          }
         }
 
         // Fetch version metadata (includes sha256 for integrity check)
