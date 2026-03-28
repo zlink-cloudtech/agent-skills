@@ -2,8 +2,8 @@ apiVersion: v2
 name: skills-registry
 description: Helm chart for the Agent Skills Registry — a REST API for storing and serving skill packages.
 type: application
-version: 0.1.5
-appVersion: "0.1.5"
+version: 0.1.6
+appVersion: "0.1.6"
 keywords:
   - skills
   - registry
