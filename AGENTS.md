@@ -202,6 +202,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
 | `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml` |
 | `skillkit installed [--agent] [--output]` | List locally installed skills from `.skillkit-meta.json` |
+| `skillkit completion [bash\|zsh\|fish]` | Output shell completion script (default: bash) |
 
 ### Registry Routes
 
@@ -227,6 +228,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
+| `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, fish, default, error) |
 
 ---
 
