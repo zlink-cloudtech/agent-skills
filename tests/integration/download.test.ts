@@ -126,6 +126,19 @@ describe("skillkit download", () => {
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
   });
 
+  it("AC3b: installs to .roo/skills/<name>/ for --agent costrict (alias for roo)", async () => {
+    const tmpDir = getPath();
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+    try {
+      await runDownload(["download", "anthropics/mock-skill", "--agent", "costrict"]);
+    } finally {
+      process.chdir(originalCwd);
+    }
+    const installPath = path.join(tmpDir, ".roo", "skills", "mock-skill");
+    await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+  });
+
   it("AC4: installs to custom path when --output is specified", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "custom-skills");

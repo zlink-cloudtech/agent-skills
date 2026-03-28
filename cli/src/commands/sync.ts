@@ -126,7 +126,7 @@ async function downloadSkill(
   return resolvedVersion;
 }
 
-const SYNC_INIT_TEMPLATE = `# Agent to install skills for. Options: copilot, claude, roo
+const SYNC_INIT_TEMPLATE = `# Agent to install skills for. Options: copilot, claude, roo, costrict
 agent: copilot
 
 skills:

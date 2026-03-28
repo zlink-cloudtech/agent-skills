@@ -5,15 +5,39 @@ export const AGENT_PATHS: Record<string, string> = {
   roo: ".roo/skills",
 };
 
-export type AgentName = keyof typeof AGENT_PATHS;
+/**
+ * Agent aliases: multiple agent names that share the same install behavior.
+ * Maps alias → canonical agent name in AGENT_PATHS.
+ * Agents built on the same upstream reuse the canonical agent's path without
+ * duplicating any install logic.
+ */
+export const AGENT_ALIASES: Record<string, string> = {
+  costrict: "roo",
+};
+
+/** A canonical (primary) agent name — has a direct entry in AGENT_PATHS. */
+export type CanonicalAgentName = keyof typeof AGENT_PATHS;
+
+/** Any valid agent name: canonical agents or their aliases. */
+export type AgentName = CanonicalAgentName | keyof typeof AGENT_ALIASES;
+
+/** All valid agent names (primary agents + aliases), ordered for display. */
+export function getAllAgentNames(): string[] {
+  return [...Object.keys(AGENT_PATHS), ...Object.keys(AGENT_ALIASES)];
+}
 
 /**
  * Resolve the skills base directory (without skill name).
- * Used by the meta store to locate .skillkit-meta.json.
+ * Alias agent names are resolved to their canonical agent before path lookup.
  * --output takes precedence over --agent.
  */
 export function resolveSkillsBase(opts: { agent?: AgentName; output?: string }): string {
-  return opts.output ?? AGENT_PATHS[opts.agent ?? "copilot"];
+  const agentName = opts.agent ?? "copilot";
+  const canonicalAgent = AGENT_ALIASES[agentName] ?? agentName;
+  if (!(canonicalAgent in AGENT_PATHS)) {
+    throw new Error(`Unknown agent: "${agentName}". Valid agents: ${getAllAgentNames().join(", ")}`);
+  }
+  return opts.output ?? AGENT_PATHS[canonicalAgent];
 }
 
 /**

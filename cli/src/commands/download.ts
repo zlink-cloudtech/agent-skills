@@ -29,7 +29,7 @@ export function registerDownload(program: Command): void {
   program
     .command("download [ref]")
     .description("Download and install a skill (interactive mode when no ref given)")
-    .option("--agent <name>", "target agent (copilot | claude | roo)")
+    .option("--agent <name>", "target agent (copilot | claude | roo | costrict)")
     .option("--output <path>", "custom install path (overrides --agent)")
     .option("--force", "overwrite existing installation")
     .action(async (ref: string | undefined, opts: DownloadOpts) => {

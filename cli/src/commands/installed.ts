@@ -9,7 +9,7 @@ export function registerInstalled(program: Command): void {
   program
     .command("installed")
     .description("List locally installed skills")
-    .option("--agent <name>", "target agent (copilot | claude | roo)", "copilot")
+    .option("--agent <name>", "target agent (copilot | claude | roo | costrict)", "copilot")
     .option("--output <path>", "custom skills path (overrides --agent)")
     .action(async (opts: { agent: string; output?: string }) => {
       try {

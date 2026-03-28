@@ -5,7 +5,7 @@ import yaml from "js-yaml";
 import { downloadExtractRecord } from "./installer.js";
 import { select, checkbox, confirm } from "@inquirer/prompts";
 import type { AgentName } from "./agent-paths.js";
-import { AGENT_PATHS } from "./agent-paths.js";
+import { getAllAgentNames } from "./agent-paths.js";
 import type { SkillCatalogEntry } from "./catalog.js";
 import type { InteractiveDownloadSession } from "./interactive-session.js";
 import { RegistryClient } from "./registry-client.js";
@@ -54,9 +54,9 @@ export async function runInteractiveAgentSelect(opts: { agent?: AgentName }): Pr
   if (opts.agent) return opts.agent;
   return select<AgentName>({
     message: "Select target agent type:",
-    choices: (Object.keys(AGENT_PATHS) as AgentName[]).map((name) => ({
+    choices: getAllAgentNames().map((name) => ({
       name,
-      value: name,
+      value: name as AgentName,
     })),
   });
 }
