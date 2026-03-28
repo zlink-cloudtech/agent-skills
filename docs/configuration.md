@@ -249,3 +249,27 @@ The `--agent` flag (for `download`) and the top-level `agent` field (for `sync`)
 | `roo` | `.roo/skills/<author>/<name>/` | `.roo/skills/anthropics/mcp-builder/` |
 
 `--output <path>` always overrides the agent-derived path for the `download` command. Resolved in `cli/src/lib/agent-paths.ts#resolveInstallPath`.
+
+### Interactive Mode: `--agent` Pre-selection and `--output` Override
+
+When `skillkit download` is invoked with no positional skill reference, the CLI enters **interactive mode**:
+
+- If `--agent <type>` is **not** passed, the interactive flow prompts the user to choose an agent type (Copilot, Claude, or Roo) before displaying the skill list.
+- If `--agent <type>` **is** passed, the agent type is pre-selected and the agent-selection step is skipped; the flow proceeds directly to the skill catalog.
+- `--output <path>` overrides `--agent` as usual and sets the install destination for all skills selected in the interactive session. The agent-selection step is still shown (to inform the `[installed]` badge check) unless `--agent` is also specified.
+
+**Examples:**
+
+```bash
+# Interactive mode — prompts for agent type, then skill selection
+skillkit download
+
+# Pre-select agent, skip agent prompt
+skillkit download --agent claude
+
+# Custom output path — overrides agent-derived path
+skillkit download --output ./my-custom-skills/
+
+# Pre-select agent AND custom output (output wins for install destination)
+skillkit download --agent roo --output ./override/
+```

@@ -1,32 +1,53 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import type { Command } from "commander";
 import { parseRef } from "../types/index.js";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
 import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
-import { extractSkill } from "../lib/packager.js";
-import { getInstalledVersion, setInstalledEntry } from "../lib/meta-store.js";
+import { getInstalledVersion } from "../lib/meta-store.js";
+import { downloadExtractRecord } from "../lib/installer.js";
+import { renderHeader } from "../lib/ascii-header.js";
+import { buildCatalogEntries } from "../lib/catalog.js";
+import {
+  readBrandName,
+  readCliVersion,
+  runInteractiveAgentSelect,
+  runSkillSelect,
+  runReviewStep,
+  runConfirmStep,
+  installSelectedSkills,
+  reportOutcomes,
+} from "../lib/interactive-flow.js";
+import { createSession, transitionTo } from "../lib/interactive-session.js";
 
-/** skillkit download <author/name[@version]> [--agent copilot|claude|roo] [--output <path>] [--force] */
+type DownloadOpts = { agent: string | undefined; output?: string; force?: boolean };
+
+/** skillkit download [author/name[@version]] [--agent copilot|claude|roo] [--output <path>] [--force] */
 export function registerDownload(program: Command): void {
   program
-    .command("download <ref>")
-    .description("Download and install a skill")
-    .option("--agent <name>", "target agent (copilot | claude | roo)", "copilot")
+    .command("download [ref]")
+    .description("Download and install a skill (interactive mode when no ref given)")
+    .option("--agent <name>", "target agent (copilot | claude | roo)")
     .option("--output <path>", "custom install path (overrides --agent)")
     .option("--force", "overwrite existing installation")
-    .action(async (ref: string, opts: { agent: string; output?: string; force?: boolean }) => {
+    .action(async (ref: string | undefined, opts: DownloadOpts) => {
+      if (!ref) {
+        await runInteractiveBranch(opts);
+        return;
+      }
       try {
+        // If no --agent specified, prompt interactively before proceeding
+        const agentName: AgentName = opts.agent
+          ? (opts.agent as AgentName)
+          : await runInteractiveAgentSelect({});
+
         const skillRef = parseRef(ref);
         const config = await readConfig();
         const client = new RegistryClient(config.registry, config.token || undefined);
 
-        const agentOpts = { agent: opts.agent as AgentName, output: opts.output };
+        const agentOpts = { agent: agentName, output: opts.output };
         const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
         const installDir = path.join(skillsBase, skillRef.name);
 
@@ -75,31 +96,124 @@ export function registerDownload(program: Command): void {
           throw err;
         }
 
-        // Download tarball to a temp file
-        const stream = await client.downloadTarball(
-          skillRef.author,
-          skillRef.name,
-          resolvedVersion,
+        // Download tarball, extract, and record installation
+        await downloadExtractRecord({
+          client,
+          author: skillRef.author,
+          name: skillRef.name,
+          version: resolvedVersion,
+          sha256: meta.sha256,
+          installDir,
+          skillsBase,
+          ref: `${skillRef.author}/${skillRef.name}`,
+        });
+        process.stdout.write(
+          `✓ Installed ${skillRef.author}/${skillRef.name}@${resolvedVersion} → ${installDir}\n`,
         );
-        const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}.tgz`);
-        try {
-          const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
-          await pipeline(nodeStream, fs.createWriteStream(tempPath));
-          await extractSkill(tempPath, installDir, meta.sha256, ["skill.json"]);
-          await setInstalledEntry(skillsBase, skillRef.name, {
-            ref: `${skillRef.author}/${skillRef.name}`,
-            version: resolvedVersion,
-            installedAt: new Date().toISOString(),
-          });
-          process.stdout.write(
-            `✓ Installed ${skillRef.author}/${skillRef.name}@${resolvedVersion} → ${installDir}\n`,
-          );
-        } finally {
-          await fs.promises.rm(tempPath, { force: true });
-        }
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);
         process.exitCode = 1;
       }
     });
+}
+
+/**
+ * Interactive download branch — invoked when no skill ref argument is provided.
+ *
+ * Full pipeline: renderHeader → buildCatalogEntries → runInteractiveAgentSelect
+ * → runSkillSelect → runReviewStep → runConfirmStep → installSelectedSkills
+ * → reportOutcomes
+ *
+ * ExitPromptError (SIGINT from @inquirer/prompts) is caught here and exits
+ * cleanly with code 0 and no stacktrace (T033b).
+ */
+async function runInteractiveBranch(opts: DownloadOpts): Promise<void> {
+  try {
+    const config = await readConfig();
+    const client = new RegistryClient(config.registry, config.token || undefined);
+
+    // Verify registry is reachable and fetch skill list (FR edge case + FR-002)
+    const skillSummaries = await client.listSkills();
+
+    // Exit early if registry has no skills — before any interactive prompts
+    if (skillSummaries.length === 0) {
+      process.stdout.write("No skills available in the registry.\n");
+      return;
+    }
+
+    // Render header only after a successful registry ping (FR-002)
+    const brandConfigPath = path.join(process.cwd(), "brand.config.yaml");
+    const brandName = await readBrandName(brandConfigPath);
+    const cliVersion = await readCliVersion();
+    process.stdout.write(renderHeader(brandName, cliVersion));
+
+    // Create session (pre-set agent when --agent flag was explicitly used)
+    const explicitAgent = opts.agent as AgentName | undefined;
+    let session = createSession({ agent: explicitAgent });
+
+    // Agent selection step (FR-003): prompt unless agent already resolved
+    const selectedAgent = await runInteractiveAgentSelect({ agent: explicitAgent });
+    session = { ...session, agent: selectedAgent };
+    if (session.step === "agent-select") {
+      session = transitionTo(session, "skill-select");
+    }
+
+    // Resolve skillsBase from the selected agent
+    const resolvedSkillsBase = path.resolve(
+      resolveSkillsBase({ agent: selectedAgent, output: opts.output }),
+    );
+
+    // Build catalog entries with the correct skillsBase for the selected agent
+    const entries = await buildCatalogEntries(client, resolvedSkillsBase);
+
+    // Skill multi-select step (FR-004, FR-005, FR-007, FR-011)
+    const selectedRefs = await runSkillSelect(entries);
+
+    // Guard: empty selection — error and stop (FR-011)
+    if (selectedRefs.length === 0) {
+      process.stderr.write(
+        "Error: No skills selected — please select at least one skill or press Ctrl+C to abort\n",
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    session = { ...session, selectedSkillRefs: selectedRefs };
+    session = transitionTo(session, "review");
+
+    // Build review entries: filter catalog to only the selected refs, preserving order
+    const selectedEntries = selectedRefs
+      .map((ref) => entries.find((e) => e.ref === ref))
+      .filter((e): e is (typeof entries)[number] => e !== undefined);
+
+    // Review step (FR-006): display description per selected skill
+    await runReviewStep(selectedEntries);
+    session = transitionTo(session, "confirm");
+
+    // Confirmation step (FR-010, FR-012): show summary; cancel exits cleanly
+    const confirmed = await runConfirmStep(session, selectedEntries);
+    if (!confirmed) {
+      session = transitionTo(session, "cancelled");
+      return;
+    }
+    session = transitionTo(session, "installing");
+
+    // Install confirmed skills (FR-013, FR-014)
+    const outcomes = await installSelectedSkills(session, selectedEntries, {
+      client,
+      skillsBase: resolvedSkillsBase,
+      force: opts.force,
+    });
+    session = transitionTo(session, outcomes.every((o) => o.success) ? "completed" : "failed");
+
+    // Report per-skill outcomes (FR-014); sets process.exitCode = 1 on any failure
+    reportOutcomes(outcomes);
+  } catch (err) {
+    // T033b: ExitPromptError = user pressed Ctrl+C — exit cleanly with code 0
+    if (err instanceof Error && err.name === "ExitPromptError") {
+      return;
+    }
+    process.stderr.write(`Error: ${(err as Error).message}\n`);
+    process.exitCode = 1;
+  }
 }

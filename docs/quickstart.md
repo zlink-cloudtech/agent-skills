@@ -32,7 +32,47 @@ skillkit show anthropics/mcp-builder
 skillkit show anthropics/mcp-builder@1.0.0
 ```
 
-### Download and Install a Skill
+### Interactive Download
+
+Run `skillkit download` with no arguments to enter the interactive skill browser:
+
+```bash
+skillkit download
+```
+
+**Step-by-step flow:**
+
+1. The CLI fetches the skill catalog from the registry. If the registry is unreachable, it exits immediately with an error and the configured registry URL — no TUI is shown.
+2. An ASCII-rendered header displaying the product logo, name, and version appears.
+3. You are prompted to choose a target agent type (Copilot, Claude, or Roo). Skills already installed for the chosen agent are marked with an `[installed]` badge in the list.
+4. A scrollable, multi-select list of available skills is displayed showing each skill's name, version, and author.
+5. A review step shows the description for each skill you selected (with a friendly fallback when no description is published).
+6. A final confirmation prompt summarizes the chosen agent and selected skills. Already-installed skills are flagged with a warning. Confirm to install, or cancel to exit cleanly with no changes.
+7. Installation outcomes are reported per skill: `✓ Installed` or `✗ Failed`.
+
+**Keyboard shortcuts:**
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` | Navigate the skill list |
+| `Space` | Toggle selection |
+| `Enter` | Confirm current step |
+| `Ctrl+C` | Abort at any step (exits cleanly, nothing installed) |
+
+**Optional flags:**
+
+```bash
+# Pre-select agent type (skips agent prompt)
+skillkit download --agent claude
+
+# Pre-select agent and force reinstall of already-installed skills
+skillkit download --agent copilot --force
+
+# Override install path (overrides --agent)
+skillkit download --output ./my-skills/
+```
+
+### Download and Install a Skill (Non-Interactive)
 
 ```bash
 # Install latest version for GitHub Copilot (default)

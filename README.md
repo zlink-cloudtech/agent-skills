@@ -145,10 +145,23 @@ The primary tool for users to interact with the skill registry.
 **Key Commands:**
 ```bash
 skillkit list [--search pattern]           # Discover available skills
-skillkit download <author>/<skill>         # Download a skill
+skillkit download                          # Interactive skill browser (ASCII header + multi-select)
+skillkit download <author>/<skill>         # Download a skill directly (non-interactive)
 skillkit upload <path-to-skill>            # Share a skill (requires auth)
 skillkit config set-token <token>          # Save authentication token
 ```
+
+**Interactive Download Workflow:**
+
+Run `skillkit download` (no arguments) to launch the interactive skill browser:
+
+1. Catalog fetched from registry → ASCII header rendered with logo, name, and version
+2. Choose your target agent type (Copilot, Claude, or Roo)
+3. Browse a scrollable, multi-select skill list — `Space` to toggle, `Enter` to confirm
+4. Review step shows the description for each selected skill
+5. Final confirmation prompt — confirm to install, `n` or `Ctrl+C` to cancel cleanly
+
+Skills already installed are marked with an `[installed]` badge. Use `--agent <type>` to pre-select the agent and skip the agent-type prompt.
 
 **Installation Paths (configurable with `--agent` or `--output`):**
 | Agent | Default Path |
