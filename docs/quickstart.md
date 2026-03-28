@@ -1,6 +1,6 @@
 # Quickstart — Agent Skills Platform
 
-**Last Updated**: 2026-03-22
+**Last Updated**: 2026-03-28
 
 ---
 
@@ -83,6 +83,15 @@ skills:
 ### Edit and sync
 
 ```bash
+# Add a skill dependency to .skillkit.yaml (creates the file if it doesn't exist)
+skillkit add anthropics/mcp-builder@1.0.0
+
+# Add with a per-skill agent override
+skillkit add anthropics/skill-creator --agent claude
+
+# If the same author/name already exists, the entry is updated in place
+skillkit add anthropics/mcp-builder@2.0.0
+
 # Install all skills declared in .skillkit.yaml
 skillkit sync
 

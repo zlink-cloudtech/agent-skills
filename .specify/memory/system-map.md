@@ -71,10 +71,10 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-22 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
+| Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-28 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
 | Architecture Document | `docs/architecture.md` | ✅ Active | 2026-03-22 | System context (C4 L1/L2), container responsibilities, data model, storage layout, security model |
 | API Reference | `docs/api-reference.md` | ✅ Active | 2026-03-22 | All 5 REST endpoints with request/response shapes, auth model, error codes, type definitions |
-| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-22 | Backend env vars, ~/.skillkitrc.json schema, .skillkit.yaml format, agent install paths |
+| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-28 | Backend env vars, ~/.skillkitrc.json schema, .skillkit.yaml format, agent install paths |
 | Brand Configuration Guide | `docs/brand-configuration.md` | ✅ Active | 2026-03-27 | User-facing guide: brand profile fields, visible effects, apply/preview/check workflow, step-by-step white-labeling |
 
 ### 📐 Configuration & Infrastructure
@@ -114,7 +114,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
 | Architecture Decision Records | `docs/adr/` | ✅ Active | 2026-03-22 | ADR-001 through ADR-009: filesystem storage, SHA256 integrity, semver sort, single token, type-only imports, YAML format, multer upload, node:crypto, Docker container image |
-| Quickstart Guide | `docs/quickstart.md` | ✅ Active | 2026-03-22 | Getting started for consumers, skill authors, and teams using batch sync |
+| Quickstart Guide | `docs/quickstart.md` | ✅ Active | 2026-03-28 | Getting started for consumers, skill authors, and teams using batch sync |
 
 ---
 

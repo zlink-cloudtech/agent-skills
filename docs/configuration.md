@@ -1,6 +1,6 @@
 # Configuration Reference — Agent Skills Platform
 
-**Status**: Stable | **Last Updated**: 2026-03-22
+**Status**: Stable | **Last Updated**: 2026-03-28
 
 ---
 
@@ -126,6 +126,24 @@ skills:
   - ref: zlink-cloudtech/readme-creator
     agent: claude
 ```
+
+### Adding Skills
+
+```bash
+# Add a skill dependency (creates .skillkit.yaml if it doesn't exist)
+skillkit add anthropics/mcp-builder@1.0.0
+
+# Add with a per-skill agent override
+skillkit add anthropics/skill-creator --agent claude
+
+# Update an existing entry (same author/name, different version or agent)
+skillkit add anthropics/mcp-builder@2.0.0
+
+# Use a custom config file path
+skillkit add anthropics/mcp-builder --config ./team-skills.yaml
+```
+
+`add` is **idempotent**: if the ref and agent are already present, it prints a notice and exits cleanly. If the same `author/name` exists with a different version or agent, the entry is **updated in place**.
 
 ### Generating a Template
 
