@@ -1,0 +1,8 @@
+{
+  "name": "zlink-cloudtech/update-checker-plugin-guide",
+  "version": "1.0.0",
+  "description": "Guide for AI agents to develop custom update-checker plugins for the skillkit CLI. Use when users want to implement a new update-check protocol to fetch the latest version from a custom upstream release source (e.g. GitLab, Gitea, npm registry, or a proprietary API).",
+  "author": "zlink-cloudtech",
+  "tags": ["skillkit", "plugin", "update-checker", "protocol", "development", "guide"],
+  "license": "MIT"
+}

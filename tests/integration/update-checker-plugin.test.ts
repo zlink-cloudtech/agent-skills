@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { Command } from "commander";
 import { registerConfig } from "../../cli/src/commands/config.js";
 import { CONFIG_PATH, readConfig } from "../../cli/src/lib/config-file.js";
@@ -11,11 +11,7 @@ import {
   type UpdateCheckerPlugin,
   type UpdateCheckerContext,
 } from "../../cli/src/lib/update-checker-plugin.js";
-import {
-  fetchLatestVersion,
-  checkForUpdates,
-  UPDATE_CACHE_PATH,
-} from "../../cli/src/lib/update-notifier.js";
+import { fetchLatestVersion, checkForUpdates } from "../../cli/src/lib/update-notifier.js";
 
 /**
  * Update-checker plugin framework tests.

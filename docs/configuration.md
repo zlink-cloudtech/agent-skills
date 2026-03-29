@@ -97,12 +97,22 @@ If no token is configured when `skillkit upload` is run, the CLI exits with a de
 
 ### Automatic Update Check
 
-After each command completes, the CLI checks GitHub Releases for a newer version of `@zlinkcloudtech/skillkit`. The behavior is controlled by two config fields:
+After each command completes, the CLI checks for a newer version of `@zlinkcloudtech/skillkit` using a pluggable update-checker protocol. The behavior is controlled by the following config fields:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `checkUpdates` | `boolean` | `true` | When `false`, the update check is skipped entirely |
-| `releaseToken` | `string` | `""` | Bearer token for GitHub Releases API (required if the repository is private) |
+| `releaseToken` | `string` | `""` | Bearer token for the release API (required if the repository is private) |
+| `updateProtocol` | `string` | `"github-release"` | Protocol plugin used to fetch the latest version |
+
+**Protocol plugins:** The update check is dispatched through a plugin framework. The built-in
+`github-release` protocol queries the GitHub Releases API. Custom protocols can be registered
+to support other upstream sources (e.g. GitLab, Gitea, npm). See the `zlink-cloudtech/update-checker-plugin-guide` skill for development guidance.
+
+```bash
+# Switch to a custom update-checker protocol
+skillkit config set-update-protocol my-custom-protocol
+```
 
 **Private repository support:** If the GitHub repository hosting the CLI releases is private, unauthenticated requests return HTTP 404. Set `releaseToken` to a GitHub personal access token (or `SKILLKIT_RELEASE_TOKEN` env var) to authenticate these requests.
 

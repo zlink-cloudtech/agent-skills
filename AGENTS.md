@@ -206,6 +206,7 @@ SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json releaseToken  >  "" (unau
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
 | `skillkit config set-release-token <token>` | Persist GitHub Releases bearer token to `~/.skillkitrc.json` (for private repos) |
 | `skillkit config set-update-check <true\|false>` | Enable or disable the automatic update check |
+| `skillkit config set-update-protocol <protocol>` | Set the update-checker protocol plugin (default: `github-release`) |
 | `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
 | `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml` |
@@ -237,6 +238,7 @@ SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json releaseToken  >  "" (unau
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
 | `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, fish, default, error) |
+| `tests/integration/update-checker-plugin.test.ts` | update-checker plugin framework, protocol dispatch, config set-update-protocol |
 
 ---
 
