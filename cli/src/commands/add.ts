@@ -4,6 +4,8 @@ import type { Command } from "commander";
 import yaml from "js-yaml";
 import { parseRef } from "../types/index.js";
 import { AGENT_PATHS, type AgentName } from "../lib/agent-paths.js";
+import { readConfig } from "../lib/config-file.js";
+import { installSkill } from "../lib/install-skill.js";
 
 interface SkillkitYaml {
   agent?: string;
@@ -71,6 +73,7 @@ export function registerAdd(program: Command): void {
         ? { ref, agent: opts.agent as AgentName }
         : ref;
 
+      let yamlChanged = false;
       if (existingIndex !== -1) {
         const existing = parsedYaml.skills[existingIndex];
         const existingRef = typeof existing === "string" ? existing : existing.ref;
@@ -78,16 +81,35 @@ export function registerAdd(program: Command): void {
 
         if (existingRef === ref && existingAgent === opts.agent) {
           process.stdout.write(`ℹ ${ref} is already listed in ${opts.config}\n`);
-          return;
+        } else {
+          parsedYaml.skills[existingIndex] = newEntry;
+          process.stdout.write(`✓ Updated ${baseName} in ${opts.config}\n`);
+          yamlChanged = true;
         }
-
-        parsedYaml.skills[existingIndex] = newEntry;
-        process.stdout.write(`✓ Updated ${baseName} in ${opts.config}\n`);
       } else {
         parsedYaml.skills.push(newEntry);
         process.stdout.write(`✓ Added ${ref} to ${opts.config}${fileExists ? "" : " (created)"}\n`);
+        yamlChanged = true;
       }
 
-      await fs.promises.writeFile(configPath, yaml.dump(parsedYaml, { lineWidth: -1 }), "utf8");
+      if (yamlChanged) {
+        await fs.promises.writeFile(configPath, yaml.dump(parsedYaml, { lineWidth: -1 }), "utf8");
+      }
+
+      // Auto-install the skill
+      try {
+        const cliConfig = await readConfig();
+        // Determine effective agent for install (per-skill override > yaml-level default > copilot)
+        const effectiveAgent = (opts.agent ?? parsedYaml.agent ?? "copilot") as AgentName;
+        const result = await installSkill(ref, effectiveAgent, cliConfig);
+        if (result.alreadyInstalled) {
+          process.stdout.write(`ℹ ${ref}@${result.version} is already installed — skipping\n`);
+        } else {
+          process.stdout.write(`✓ Installed ${ref}@${result.version}\n`);
+        }
+      } catch (err) {
+        process.stderr.write(`Warning: could not install ${ref}: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
     });
 }
