@@ -74,11 +74,14 @@ describe("skillkit list", () => {
     return output;
   }
 
-  it("AC1: renders a table with <author>/<name>, version, description", async () => {
+  it("AC1: renders a table with NAME, VERSION, DOWNLOADS columns (no description)", async () => {
     const output = await runList(["list"]);
+    expect(output).toMatch(/NAME/);
+    expect(output).toMatch(/VERSION/);
+    expect(output).toMatch(/DOWNLOADS/);
     expect(output).toMatch(/anthropics\/mock-skill/);
     expect(output).toMatch(/\d+\.\d+\.\d+/);
-    expect(output).toMatch(/Mock skill for integration testing/);
+    expect(output).not.toMatch(/Mock skill for integration testing/);
   });
 
   it("AC2: filters results when --search mcp is provided", async () => {

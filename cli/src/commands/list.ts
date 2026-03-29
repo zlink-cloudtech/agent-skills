@@ -1,4 +1,3 @@
-import chalk from "chalk";
 import type { Command } from "commander";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
@@ -20,11 +19,21 @@ export function registerList(program: Command): void {
           return;
         }
 
+        const nameW = Math.max(4, ...skills.map((s) => s.name.length));
+        const verW = Math.max(7, ...skills.map((s) => s.latestVersion.length));
+        const dlHeader = "DOWNLOADS";
+
+        const header = "NAME".padEnd(nameW) + "  " + "VERSION".padEnd(verW) + "  " + dlHeader;
+        const divider = "-".repeat(header.length);
+
+        process.stdout.write(header + "\n");
+        process.stdout.write(divider + "\n");
+
         for (const skill of skills) {
-          const dl = chalk.gray(`↓${skill.downloads ?? "—"}`);
-          console.log(
-            `${chalk.bold(skill.name)}  ${chalk.cyan(skill.latestVersion)}  ${skill.description}  ${dl}`,
-          );
+          const dl = skill.downloads != null ? String(skill.downloads) : "—";
+          const row =
+            skill.name.padEnd(nameW) + "  " + skill.latestVersion.padEnd(verW) + "  " + dl;
+          process.stdout.write(row + "\n");
         }
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);
