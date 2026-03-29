@@ -71,12 +71,15 @@ export class StorageService {
           if (!matchesName && !matchesTags) continue;
         }
 
+        const totalDownloads = versions.reduce((sum, v) => sum + (v.downloads ?? 0), 0);
+
         results.push({
           name: skillName,
           latestVersion: latest.version,
           description: latest.description,
           author: latest.author,
           tags: latest.tags,
+          downloads: totalDownloads,
         });
       }
     }
@@ -96,15 +99,47 @@ export class StorageService {
   }
 
   /** Get metadata for a specific version. FR-013 */
-  async getVersion(author: string, name: string, version: string): Promise<StoredManifest> {
+  async getVersion(
+    author: string,
+    name: string,
+    version: string,
+  ): Promise<StoredManifest & { downloads: number }> {
     const manifestPath = path.join(this.versionDir(author, name, version), "skill.json");
     const content = await fs.promises.readFile(manifestPath, "utf8");
-    return JSON.parse(content) as StoredManifest;
+    const manifest = JSON.parse(content) as StoredManifest;
+    const downloads = await this.getDownloadCount(author, name, version);
+    return { ...manifest, downloads };
   }
 
   /** Return the filesystem path to the tarball for a specific version. FR-014 */
   async getTarballPath(author: string, name: string, version: string): Promise<string> {
     return path.join(this.versionDir(author, name, version), "skill.tgz");
+  }
+
+  /** Increment the download count for a specific version. */
+  async incrementDownloadCount(author: string, name: string, version: string): Promise<void> {
+    const countsPath = path.join(this.skillDir(author, name), "downloads.json");
+    let counts: Record<string, number> = {};
+    try {
+      const content = await fs.promises.readFile(countsPath, "utf8");
+      counts = JSON.parse(content) as Record<string, number>;
+    } catch {
+      // file doesn't exist yet — start fresh
+    }
+    counts[version] = (counts[version] ?? 0) + 1;
+    await fs.promises.writeFile(countsPath, JSON.stringify(counts, null, 2));
+  }
+
+  /** Get the download count for a specific version. */
+  async getDownloadCount(author: string, name: string, version: string): Promise<number> {
+    const countsPath = path.join(this.skillDir(author, name), "downloads.json");
+    try {
+      const content = await fs.promises.readFile(countsPath, "utf8");
+      const counts = JSON.parse(content) as Record<string, number>;
+      return counts[version] ?? 0;
+    } catch {
+      return 0;
+    }
   }
 
   /** Persist an uploaded skill tarball + manifest. FR-015/FR-016 */
@@ -148,6 +183,16 @@ export class StorageService {
       return [];
     }
 
+    // Load download counts once for this skill
+    const countsPath = path.join(dir, "downloads.json");
+    let counts: Record<string, number> = {};
+    try {
+      const content = await fs.promises.readFile(countsPath, "utf8");
+      counts = JSON.parse(content) as Record<string, number>;
+    } catch {
+      // no downloads yet
+    }
+
     const versions: SkillVersion[] = [];
     for (const v of versionDirs) {
       const manifestPath = path.join(dir, v, "skill.json");
@@ -161,6 +206,7 @@ export class StorageService {
           tags: m.tags ?? [],
           license: m.license,
           publishedAt: m.publishedAt ?? new Date().toISOString(),
+          downloads: counts[m.version] ?? 0,
         });
       } catch {
         // skip corrupt or incomplete version directories

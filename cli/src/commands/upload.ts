@@ -5,7 +5,7 @@ import type { Command } from "commander";
 import { packSkill } from "../lib/packager.js";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
-import type { SkillManifest } from "../../../backend/src/types/skill.js";
+import type { SkillManifest } from "../types/skill.js";
 
 /** skillkit upload <dir> */
 export function registerUpload(program: Command): void {

@@ -17,7 +17,8 @@
     "lint:eslint": "eslint .",
     "lint:prettier": "prettier --check .",
     "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**' '#AGENTS.md' '#specs/**'",
-    "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md"
+    "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md",
+    "lint:fix": "eslint . --fix && prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

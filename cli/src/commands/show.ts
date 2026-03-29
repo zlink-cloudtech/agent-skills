@@ -37,7 +37,9 @@ export function registerShow(program: Command): void {
           console.log("");
           console.log("Available versions:");
           for (const v of versions) {
-            console.log(`  ${chalk.cyan(v.version)}  published: ${v.publishedAt}`);
+            console.log(
+              `  ${chalk.cyan(v.version)}  published: ${v.publishedAt}  ${chalk.gray(`↓${v.downloads ?? "—"}`)}`,
+            );
           }
         } else {
           // AC4: Show specific version metadata + SKILL.md preview
@@ -59,7 +61,7 @@ export function registerShow(program: Command): void {
           console.log(`Tags: ${meta.tags.join(", ")}`);
           console.log(`License: ${meta.license}`);
           console.log(`Published: ${meta.publishedAt}`);
-
+          console.log(`Downloads: ${meta.downloads ?? "—"}`);
           // Download tarball and extract SKILL.md preview
           const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "skillkit-show-"));
           try {

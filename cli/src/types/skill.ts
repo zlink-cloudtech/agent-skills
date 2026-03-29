@@ -1,0 +1,37 @@
+/** Skill manifest — mirrors skill.json on disk */
+export interface SkillManifest {
+  /** Format: "<author>/<skill-name>" */
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  tags: string[];
+  license: string;
+  /** Optional explicit file list for packaging */
+  files?: string[];
+  /** When true, the skill is a draft and will not be published without confirmation */
+  draft?: boolean;
+}
+
+/** A single published version entry returned by list/show endpoints */
+export interface SkillVersion {
+  version: string;
+  description: string;
+  author: string;
+  tags: string[];
+  license: string;
+  publishedAt: string;
+  /** Number of times this version has been downloaded */
+  downloads?: number;
+}
+
+/** Response shape for GET /skills */
+export interface SkillSummary {
+  name: string;
+  latestVersion: string;
+  description: string;
+  author: string;
+  tags: string[];
+  /** Total number of downloads across all versions */
+  downloads?: number;
+}
