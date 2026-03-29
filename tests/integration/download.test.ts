@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Command } from "commander";
 import { registerDownload } from "../../cli/src/commands/download.js";
+import { AGENT_GLOBAL_PATHS } from "../../cli/src/lib/agent-paths.js";
 import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
@@ -10,6 +11,7 @@ import { packSkill } from "../../cli/src/lib/packager.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
 import {
   runInteractiveAgentSelect,
+  runInstallTypeSelect,
   runSkillSelect,
   runReviewStep,
   runConfirmStep,
@@ -24,6 +26,7 @@ vi.mock("../../cli/src/lib/interactive-flow.js", () => ({
   readBrandName: vi.fn().mockResolvedValue("TestBrand"),
   readCliVersion: vi.fn().mockResolvedValue("0.1.0"),
   runInteractiveAgentSelect: vi.fn(),
+  runInstallTypeSelect: vi.fn().mockResolvedValue(false),
   runSkillSelect: vi.fn(),
   runReviewStep: vi.fn().mockResolvedValue(undefined),
   runConfirmStep: vi.fn(),
@@ -184,6 +187,73 @@ describe("skillkit download", () => {
     }
     expect(process.exitCode).toBe(1);
     expect(stderrOutput).toMatch(/1\.0\.0|2\.0\.0/);
+  });
+
+  /** Remove a globally installed skill and its meta entry (test isolation). */
+  async function cleanupGlobalInstall(agent: string, skillName: string): Promise<void> {
+    const globalBase = AGENT_GLOBAL_PATHS[agent];
+    await fs.promises.rm(path.join(globalBase, skillName), { recursive: true, force: true });
+    await fs.promises.rm(path.join(globalBase, ".skillkit-meta.json"), { force: true });
+  }
+
+  it("AC-global1: --global installs to ~/.copilot/skills/<name>/ for --agent copilot", async () => {
+    const globalBase = AGENT_GLOBAL_PATHS["copilot"];
+    const installDir = path.join(globalBase, "mock-skill");
+    try {
+      await runDownload(["download", "anthropics/mock-skill", "--agent", "copilot", "--global"]);
+      await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
+      await expect(
+        fs.promises.access(path.join(globalBase, ".skillkit-meta.json")),
+      ).resolves.toBeUndefined();
+    } finally {
+      await cleanupGlobalInstall("copilot", "mock-skill");
+    }
+  });
+
+  it("AC-global2: --global installs to ~/.claude/skills/<name>/ for --agent claude", async () => {
+    const installDir = path.join(AGENT_GLOBAL_PATHS["claude"], "mock-skill");
+    try {
+      await runDownload(["download", "anthropics/mock-skill", "--agent", "claude", "--global"]);
+      await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
+    } finally {
+      await cleanupGlobalInstall("claude", "mock-skill");
+    }
+  });
+
+  it("AC-global3: --global installs to ~/.roo/skills/<name>/ for --agent roo", async () => {
+    const installDir = path.join(AGENT_GLOBAL_PATHS["roo"], "mock-skill");
+    try {
+      await runDownload(["download", "anthropics/mock-skill", "--agent", "roo", "--global"]);
+      await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
+    } finally {
+      await cleanupGlobalInstall("roo", "mock-skill");
+    }
+  });
+
+  it("AC-global4: --global uses the agent returned by interactive select when --agent is omitted", async () => {
+    // Without --agent, runInteractiveAgentSelect is called; mock it to return "copilot"
+    vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+    const installDir = path.join(AGENT_GLOBAL_PATHS["copilot"], "mock-skill");
+    try {
+      vi.mocked(runInteractiveAgentSelect).mockClear();
+      vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+      await runDownload(["download", "anthropics/mock-skill", "--global"]);
+      expect(vi.mocked(runInteractiveAgentSelect)).toHaveBeenCalledOnce();
+      await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
+    } finally {
+      await cleanupGlobalInstall("copilot", "mock-skill");
+    }
+  });
+
+  it("AC-global5: --output overrides --global (output path takes precedence)", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "explicit-output");
+    await runDownload(["download", "anthropics/mock-skill", "--global", "--output", outputPath]);
+    const installPath = path.join(outputPath, "mock-skill");
+    await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+    // Must NOT have been installed in global home dir
+    const globalBase = AGENT_GLOBAL_PATHS["copilot"];
+    await expect(fs.promises.access(path.join(globalBase, "mock-skill"))).rejects.toThrow();
   });
 });
 
@@ -394,6 +464,7 @@ describe("skillkit download (interactive mode — US1)", () => {
 
   it("T013: after runSkillSelect returns ≥1 ref, session transitions to review without error", async () => {
     vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+    vi.mocked(runInstallTypeSelect).mockResolvedValueOnce(false);
     vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-03", "testorg/skill-07"]);
 
     const tmpDir = getPath();
@@ -405,6 +476,63 @@ describe("skillkit download (interactive mode — US1)", () => {
     // Both interactive steps were exercised
     expect(vi.mocked(runInteractiveAgentSelect)).toHaveBeenCalledOnce();
     expect(vi.mocked(runSkillSelect)).toHaveBeenCalledOnce();
+  });
+
+  // ── Install-type selection step tests ─────────────────────────────────────
+
+  it("T-itype-1: runInstallTypeSelect is called when neither --global nor --output is set", async () => {
+    vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+    vi.mocked(runInstallTypeSelect).mockResolvedValueOnce(false);
+    vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-01"]);
+
+    const tmpDir = getPath();
+    await runInteractiveDownload([], tmpDir);
+
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledOnce();
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledWith(
+      expect.objectContaining({ global: undefined }),
+    );
+  });
+
+  it("T-itype-2: runInstallTypeSelect skips the prompt when --global is provided (called with pre-set value)", async () => {
+    vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+    vi.mocked(runInstallTypeSelect).mockResolvedValueOnce(true); // --global=true is pre-set
+    vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-01"]);
+
+    const tmpDir = getPath();
+    await runInteractiveDownload(["--global"], tmpDir);
+
+    // runInstallTypeSelect is called but with the pre-resolved global=true so it returns without prompting
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledOnce();
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledWith(
+      expect.objectContaining({ global: true }),
+    );
+  });
+
+  it("T-itype-3: runInstallTypeSelect is NOT called when --output is provided", async () => {
+    vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+    vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-01"]);
+
+    const tmpDir = getPath();
+    const customOutput = path.join(tmpDir, "custom-output");
+    await runInteractiveDownload(["--output", customOutput], tmpDir);
+
+    expect(vi.mocked(runInstallTypeSelect)).not.toHaveBeenCalled();
+  });
+
+  it("T-itype-4: with --agent set but no --global, only runInstallTypeSelect is prompted (agent prompt skipped)", async () => {
+    vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("roo");
+    vi.mocked(runInstallTypeSelect).mockResolvedValueOnce(false);
+    vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-01"]);
+
+    const tmpDir = getPath();
+    await runInteractiveDownload(["--agent", "roo"], tmpDir);
+
+    // agent select skips the prompt (returns pre-set value), install type is prompted
+    expect(vi.mocked(runInteractiveAgentSelect)).toHaveBeenCalledWith(
+      expect.objectContaining({ agent: "roo" }),
+    );
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledOnce();
   });
 });
 
@@ -468,6 +596,7 @@ describe("skillkit download (interactive mode — US2)", () => {
 
     // Default mocks for interactive prompts
     vi.mocked(runInteractiveAgentSelect).mockResolvedValue("copilot");
+    vi.mocked(runInstallTypeSelect).mockResolvedValue(false);
     vi.mocked(runReviewStep).mockResolvedValue(undefined);
   });
 
@@ -654,6 +783,7 @@ describe("skillkit download (interactive mode — US3)", () => {
 
     // Default mocks for phases 1-4
     vi.mocked(runInteractiveAgentSelect).mockResolvedValue("copilot");
+    vi.mocked(runInstallTypeSelect).mockResolvedValue(false);
     vi.mocked(runSkillSelect).mockResolvedValue(["testorg/skill-a"]);
     vi.mocked(runReviewStep).mockResolvedValue(undefined);
     vi.mocked(runConfirmStep).mockResolvedValue(true);

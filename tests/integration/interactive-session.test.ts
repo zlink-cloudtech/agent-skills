@@ -22,18 +22,46 @@ describe("InteractiveDownloadSession state machine", () => {
     it("creates a session with preselected agent when provided", () => {
       const session = createSession({ agent: "claude" });
       expect(session.agent).toBe("claude");
-      expect(session.step).toBe("skill-select"); // skips agent-select if already set
+      // agent resolved but install type not yet known → install-type-select
+      expect(session.step).toBe("install-type-select");
     });
 
     it("creates a session without agent when not provided", () => {
       const session = createSession();
       expect(session.agent).toBeUndefined();
     });
+
+    it("skips to skill-select when both agent and global flag are pre-provided", () => {
+      const session = createSession({ agent: "roo", global: true });
+      expect(session.step).toBe("skill-select");
+      expect(session.global).toBe(true);
+    });
+
+    it("skips to skill-select when agent and --output are pre-provided", () => {
+      const session = createSession({ agent: "copilot", output: "./custom" });
+      expect(session.step).toBe("skill-select");
+    });
+
+    it("starts at agent-select when --global is set but no agent", () => {
+      const session = createSession({ global: true });
+      expect(session.step).toBe("agent-select");
+      expect(session.global).toBe(true);
+    });
   });
 
   describe("transitionTo() — valid transitions", () => {
-    it("transitions agent-select → skill-select", () => {
+    it("transitions agent-select \u2192 install-type-select", () => {
       const session = createSession();
+      const next = transitionTo(session, "install-type-select");
+      expect(next.step).toBe("install-type-select");
+    });
+
+    it("transitions install-type-select \u2192 skill-select", () => {
+      const session: InteractiveDownloadSession = {
+        ...createSession(),
+        step: "install-type-select",
+        agent: "copilot",
+      };
       const next = transitionTo(session, "skill-select");
       expect(next.step).toBe("skill-select");
     });
@@ -105,6 +133,11 @@ describe("InteractiveDownloadSession state machine", () => {
       expect(() => transitionTo(session, "confirm")).toThrow();
     });
 
+    it("throws when transitioning from agent-select to skill-select (install-type-select is required first)", () => {
+      const session = createSession();
+      expect(() => transitionTo(session, "skill-select")).toThrow();
+    });
+
     it("throws when transitioning from agent-select to installing (skip not allowed)", () => {
       const session = createSession();
       expect(() => transitionTo(session, "installing")).toThrow();
@@ -150,9 +183,9 @@ describe("InteractiveDownloadSession state machine", () => {
   describe("session immutability", () => {
     it("returns a new session object without mutating the original", () => {
       const session = createSession();
-      const next = transitionTo(session, "skill-select");
+      const next = transitionTo(session, "install-type-select");
       expect(session.step).toBe("agent-select"); // original unchanged
-      expect(next.step).toBe("skill-select");
+      expect(next.step).toBe("install-type-select");
       expect(next).not.toBe(session);
     });
   });

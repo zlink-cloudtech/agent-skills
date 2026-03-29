@@ -149,6 +149,7 @@ skillkit download                          # Interactive skill browser (ASCII he
 skillkit download <author>/<skill>         # Download a skill directly (non-interactive)
 skillkit upload <path-to-skill>            # Share a skill (requires auth)
 skillkit config set-token <token>          # Save authentication token
+skillkit completion [bash|zsh|fish]        # Output shell completion script
 ```
 
 **Interactive Download Workflow:**

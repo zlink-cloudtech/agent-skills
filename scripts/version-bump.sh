@@ -7,9 +7,10 @@
 # are kept in sync via version-sync.sh.
 #
 # Usage:
-#   scripts/version-bump.sh [patch|minor|major] [--push-ref <branch>] [--no-commit]
+#   scripts/version-bump.sh [patch|minor|major|<version>] [--push-ref <branch>] [--no-commit]
 #
 #   patch|minor|major   Semver bump type (default: patch)
+#   <version>           Explicit target version, e.g. 1.0.0 or v1.0.0 (skip bump calculation)
 #   --push-ref <branch> Branch ref to push to (default: main).
 #                       Required in CI when HEAD is detached.
 #   --no-commit         Update VERSION + manifests only; print new version to
@@ -33,6 +34,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION_FILE="$REPO_ROOT/VERSION"
 
 BUMP_TYPE="patch"
+EXPLICIT_VERSION=""
 PUSH_REF="main"
 NO_COMMIT=false
 
@@ -41,7 +43,14 @@ while [[ $# -gt 0 ]]; do
     patch|minor|major) BUMP_TYPE="$1"; shift ;;
     --push-ref)  PUSH_REF="${2:?--push-ref requires a value}"; shift 2 ;;
     --no-commit) NO_COMMIT=true; shift ;;
-    *) echo "Unknown option: $1" >&2; exit 1 ;;
+    *)
+      if [[ "$1" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+        EXPLICIT_VERSION="${BASH_REMATCH[1]}"
+        shift
+      else
+        echo "Unknown option: $1" >&2; exit 1
+      fi
+      ;;
   esac
 done
 
@@ -50,11 +59,15 @@ done
 current=$(tr -d '[:space:]' < "$VERSION_FILE")
 IFS='.' read -r major minor patch <<< "$current"
 
-case "$BUMP_TYPE" in
-  patch) new_version="$major.$minor.$((patch + 1))" ;;
-  minor) new_version="$major.$((minor + 1)).0" ;;
-  major) new_version="$((major + 1)).0.0" ;;
-esac
+if [[ -n "$EXPLICIT_VERSION" ]]; then
+  new_version="$EXPLICIT_VERSION"
+else
+  case "$BUMP_TYPE" in
+    patch) new_version="$major.$minor.$((patch + 1))" ;;
+    minor) new_version="$major.$((minor + 1)).0" ;;
+    major) new_version="$((major + 1)).0.0" ;;
+  esac
+fi
 
 # ── Update VERSION + sync all manifests ──────────────────────────────────────
 

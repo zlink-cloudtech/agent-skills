@@ -250,24 +250,32 @@ The `--agent` flag (for `download`) and the top-level `agent` field (for `sync`)
 
 `--output <path>` always overrides the agent-derived path for the `download` command. Resolved in `cli/src/lib/agent-paths.ts#resolveInstallPath`.
 
-### Interactive Mode: `--agent` Pre-selection and `--output` Override
+### Interactive Mode: `--agent`, `--global`, and `--output` Pre-selection
 
 When `skillkit download` is invoked with no positional skill reference, the CLI enters **interactive mode**:
 
 - If `--agent <type>` is **not** passed, the interactive flow prompts the user to choose an agent type (Copilot, Claude, or Roo) before displaying the skill list.
-- If `--agent <type>` **is** passed, the agent type is pre-selected and the agent-selection step is skipped; the flow proceeds directly to the skill catalog.
-- `--output <path>` overrides `--agent` as usual and sets the install destination for all skills selected in the interactive session. The agent-selection step is still shown (to inform the `[installed]` badge check) unless `--agent` is also specified.
+- If `--agent <type>` **is** passed, the agent type is pre-selected and the agent-selection step is skipped; the flow proceeds directly to the install-scope prompt.
+- If `--global` is **not** passed (and `--output` is not set), the interactive flow prompts the user to choose **Project-local** or **Global** install scope after the agent selection step.
+- If `--global` **is** passed, the install scope is pre-resolved and the scope-selection step is skipped.
+- `--output <path>` overrides both `--agent` and `--global` as the install destination; both agent-selection and scope-selection prompts are still shown (unless `--agent` and/or `--global` are also specified), but the final install path is the explicit `--output` value.
 
 **Examples:**
 
 ```bash
-# Interactive mode — prompts for agent type, then skill selection
+# Interactive mode — prompts for agent type, then install scope, then skill selection
 skillkit download
 
-# Pre-select agent, skip agent prompt
+# Pre-select agent, skip agent prompt; still prompts for install scope
 skillkit download --agent claude
 
-# Custom output path — overrides agent-derived path
+# Pre-select global scope, skip scope prompt; still prompts for agent
+skillkit download --global
+
+# Pre-select agent AND global scope — skips both prompts, goes directly to skill selection
+skillkit download --agent copilot --global
+
+# Custom output path — overrides agent-derived path; scope prompt still skipped
 skillkit download --output ./my-custom-skills/
 
 # Pre-select agent AND custom output (output wins for install destination)

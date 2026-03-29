@@ -1,0 +1,125 @@
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { Command } from "commander";
+import { registerCompletion } from "../../cli/src/commands/completion.js";
+
+/**
+ * skillkit completion — shell completion script generation
+ */
+describe("skillkit completion", () => {
+  async function runCompletion(args: string[]): Promise<{ stdout: string; stderr: string }> {
+    let stdout = "";
+    let stderr = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      stdout += String(chunk);
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderr += String(chunk);
+      return true;
+    });
+    const program = new Command().exitOverride();
+    registerCompletion(program);
+    try {
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+    return { stdout, stderr };
+  }
+
+  afterEach(() => {
+    process.exitCode = undefined;
+  });
+
+  it("AC1: `completion bash` outputs a bash completion script", async () => {
+    const { stdout } = await runCompletion(["completion", "bash"]);
+
+    expect(stdout).toContain("_skillkit_completion");
+    expect(stdout).toContain("complete -F _skillkit_completion skillkit");
+  });
+
+  it("AC2: bash completion script includes all top-level commands", async () => {
+    const { stdout } = await runCompletion(["completion", "bash"]);
+
+    const commands = [
+      "download",
+      "upload",
+      "list",
+      "show",
+      "init",
+      "config",
+      "sync",
+      "installed",
+      "completion",
+    ];
+    for (const cmd of commands) {
+      expect(stdout).toContain(cmd);
+    }
+  });
+
+  it("AC3: bash completion script includes agent options", async () => {
+    const { stdout } = await runCompletion(["completion", "bash"]);
+
+    expect(stdout).toContain("copilot");
+    expect(stdout).toContain("claude");
+    expect(stdout).toContain("roo");
+  });
+
+  it("AC4: `completion` with no argument defaults to bash", async () => {
+    const { stdout: withBash } = await runCompletion(["completion", "bash"]);
+    const { stdout: withDefault } = await runCompletion(["completion"]);
+
+    expect(withDefault).toBe(withBash);
+  });
+
+  it("AC5: `completion zsh` outputs a zsh completion script", async () => {
+    const { stdout } = await runCompletion(["completion", "zsh"]);
+
+    expect(stdout).toContain("#compdef skillkit");
+    expect(stdout).toContain("_skillkit");
+  });
+
+  it("AC6: `completion fish` outputs a fish completion script", async () => {
+    const { stdout } = await runCompletion(["completion", "fish"]);
+
+    expect(stdout).toContain("complete -c skillkit");
+  });
+
+  it("AC7: unsupported shell prints error and sets non-zero exit code", async () => {
+    const { stderr } = await runCompletion(["completion", "powershell"]);
+
+    expect(stderr).toContain("unsupported shell");
+    expect(stderr).toContain("powershell");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("AC8: bash completion filters out already-used options", async () => {
+    const { stdout } = await runCompletion(["completion", "bash"]);
+
+    // Verify the filter function exists
+    expect(stdout).toContain("_filter_used_options");
+    expect(stdout).toContain("used_opts+=");
+  });
+
+  it("AC9: fish completion excludes already-used options with __fish_option_seen", async () => {
+    const { stdout } = await runCompletion(["completion", "fish"]);
+
+    // Verify fish completion uses deduplication
+    expect(stdout).toContain("not __fish_option_seen --agent");
+    expect(stdout).toContain("not __fish_option_seen --output");
+    expect(stdout).toContain("not __fish_option_seen --global");
+    expect(stdout).toContain("not __fish_option_seen --force");
+    expect(stdout).toContain("not __fish_option_seen --config");
+  });
+
+  it("AC10: --global flag is present for `download` in all three shell completion scripts", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("--global");
+    expect(zsh).toContain("--global");
+    expect(fish).toContain("--global");
+  });
+});

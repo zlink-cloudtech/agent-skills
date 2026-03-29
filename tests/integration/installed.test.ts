@@ -129,4 +129,25 @@ describe("skillkit installed", () => {
     expect(output).toMatch(/no skills installed/i);
     expect(process.exitCode).toBeUndefined();
   });
+
+  it("AC5: --global reads from the global agent home-directory skills path", async () => {
+    const tmpDir = getPath();
+    const globalBase = path.join(tmpDir, "global-skills");
+    await writeMeta(globalBase, {
+      version: 1,
+      skills: {
+        "global-skill": {
+          ref: "org/global-skill",
+          version: "4.0.0",
+          installedAt: "2026-03-29T08:00:00.000Z",
+        },
+      },
+    });
+
+    const output = await runInstalled(["installed", "--output", globalBase, "--global"]);
+
+    expect(output).toMatch(/global-skill/);
+    expect(output).toMatch(/4\.0\.0/);
+    expect(output).toMatch(/org\/global-skill/);
+  });
 });

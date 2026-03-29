@@ -195,3 +195,31 @@ List skills installed locally (reads `.skillkit-meta.json`).
 ```bash
 skillkit installed --agent claude
 ```
+
+---
+
+## `skillkit completion [shell]`
+
+Output a shell completion script that enables tab-completion for all `skillkit` commands and options.
+
+**Arguments:**
+- `[shell]` — `bash` (default), `zsh`, or `fish`
+
+**Setup:**
+
+```bash
+# Bash — add to your shell profile for persistent completion
+skillkit completion bash > /etc/bash_completion.d/skillkit
+# or inline (add to ~/.bashrc):
+source <(skillkit completion bash)
+
+# Zsh — write to your fpath
+skillkit completion zsh > "${fpath[1]}/_skillkit"
+
+# Fish
+skillkit completion fish > ~/.config/fish/completions/skillkit.fish
+```
+
+**Notes:**
+- If no shell is specified, the bash script is output (default).
+- Unsupported shell names print an error and exit with a non-zero status.

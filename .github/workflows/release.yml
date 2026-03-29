@@ -15,8 +15,12 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      version:
+        description: "Explicit version to release (e.g. 1.0.0 or v1.0.0). Overrides bump_type."
+        required: false
+        type: string
       bump_type:
-        description: "Version bump type"
+        description: "Version bump type (used only when version is not set)"
         required: false
         default: "patch"
         type: choice
@@ -54,7 +58,12 @@ jobs:
           git rebase origin/main
 
       - name: Bump patch version and push tag
-        run: bash scripts/version-bump.sh ${{ inputs.bump_type || 'patch' }} --push-ref main
+        run: |
+          if [[ -n "${{ inputs.version }}" ]]; then
+            bash scripts/version-bump.sh "${{ inputs.version }}" --push-ref main
+          else
+            bash scripts/version-bump.sh ${{ inputs.bump_type || 'patch' }} --push-ref main
+          fi
 
       - name: Release summary
         run: echo "Released $(cat VERSION)"

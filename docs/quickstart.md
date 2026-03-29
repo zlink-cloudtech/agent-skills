@@ -45,10 +45,11 @@ skillkit download
 1. The CLI fetches the skill catalog from the registry. If the registry is unreachable, it exits immediately with an error and the configured registry URL — no TUI is shown.
 2. An ASCII-rendered header displaying the product logo, name, and version appears.
 3. You are prompted to choose a target agent type (Copilot, Claude, or Roo). Skills already installed for the chosen agent are marked with an `[installed]` badge in the list.
-4. A scrollable, multi-select list of available skills is displayed showing each skill's name, version, and author.
-5. A review step shows the description for each skill you selected (with a friendly fallback when no description is published).
-6. A final confirmation prompt summarizes the chosen agent and selected skills. Already-installed skills are flagged with a warning. Confirm to install, or cancel to exit cleanly with no changes.
-7. Installation outcomes are reported per skill: `✓ Installed` or `✗ Failed`.
+4. You are prompted to choose the installation scope: **Project-local** (under the current working directory) or **Global** (in your home directory).
+5. A scrollable, multi-select list of available skills is displayed showing each skill's name, version, and author.
+6. A review step shows the description for each skill you selected (with a friendly fallback when no description is published).
+7. A final confirmation prompt summarizes the chosen agent, install scope, and selected skills. Already-installed skills are flagged with a warning. Confirm to install, or cancel to exit cleanly with no changes.
+8. Installation outcomes are reported per skill: `✓ Installed` or `✗ Failed`.
 
 **Keyboard shortcuts:**
 
@@ -65,10 +66,16 @@ skillkit download
 # Pre-select agent type (skips agent prompt)
 skillkit download --agent claude
 
+# Pre-select install scope as global (skips scope prompt)
+skillkit download --global
+
+# Pre-select both agent and scope (skips both prompts)
+skillkit download --agent copilot --global
+
 # Pre-select agent and force reinstall of already-installed skills
 skillkit download --agent copilot --force
 
-# Override install path (overrides --agent)
+# Override install path (overrides --agent and --global)
 skillkit download --output ./my-skills/
 ```
 
@@ -161,6 +168,22 @@ skillkit config set-token <your-token>
 
 # Point to a private registry (optional)
 skillkit config set-registry https://your-registry.example.com
+```
+
+### Enable shell completion
+
+```bash
+# Bash — system-wide (requires bash-completion package)
+skillkit completion bash > /etc/bash_completion.d/skillkit
+
+# Bash — current session / add to ~/.bashrc
+source <(skillkit completion bash)
+
+# Zsh — write to your fpath
+skillkit completion zsh > "${fpath[1]}/_skillkit"
+
+# Fish
+skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 ```
 
 ### Scaffold a new skill

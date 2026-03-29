@@ -1,0 +1,344 @@
+import type { Command } from "commander";
+
+const BASH_COMPLETION = `# bash completion for skillkit
+# Usage: source <(skillkit completion bash)
+#   or:  skillkit completion bash > /etc/bash_completion.d/skillkit
+
+_skillkit_completion() {
+  local cur prev words cword
+  # _init_completion is provided by the bash-completion package.
+  # The fallback block handles systems where bash-completion is not installed.
+  _init_completion 2>/dev/null || {
+    COMPREPLY=()
+    cur="\${COMP_WORDS[COMP_CWORD]}"
+    prev="\${COMP_WORDS[COMP_CWORD-1]}"
+  }
+
+  local commands="download upload list show init config sync installed completion help"
+
+  # top-level command completion
+  if [[ \${COMP_CWORD} -eq 1 ]]; then
+    COMPREPLY=($(compgen -W "\${commands}" -- "\${cur}"))
+    return 0
+  fi
+
+  local command="\${COMP_WORDS[1]}"
+
+  # Helper function to filter out already-used options
+  _filter_used_options() {
+    local available_opts="$1"
+    local used_opts=()
+    local i
+    
+    # Collect all used options from COMP_WORDS
+    for ((i = 2; i < COMP_CWORD; i++)); do
+      if [[ "\${COMP_WORDS[i]}" == --* ]]; then
+        used_opts+=("\${COMP_WORDS[i]}")
+      fi
+    done
+    
+    # Filter out used options
+    local result=""
+    for opt in \${available_opts}; do
+      local is_used=0
+      for used_opt in "\${used_opts[@]}"; do
+        if [[ "\${opt}" == "\${used_opt}" ]]; then
+          is_used=1
+          break
+        fi
+      done
+      [[ \${is_used} -eq 0 ]] && result="\${result} \${opt}"
+    done
+    
+    echo "\${result# }"
+  }
+
+  _skillkit_registry_url() {
+    local url="\${SKILLKIT_REGISTRY:-}"
+    if [[ -z "\${url}" ]] && [[ -f "\${HOME}/.skillkitrc.json" ]]; then
+      if command -v jq &>/dev/null; then
+        url=$(jq -r '.registry // empty' "\${HOME}/.skillkitrc.json" 2>/dev/null)
+      elif command -v python3 &>/dev/null; then
+        url=$(python3 -c "import json; d=json.load(open('\${HOME}/.skillkitrc.json')); print(d.get('registry',''))" 2>/dev/null)
+      fi
+    fi
+    echo "\${url:-https://registry.skills.zlink.dev}"
+  }
+
+  _skillkit_list_skills() {
+    local registry
+    registry=$(_skillkit_registry_url)
+    if command -v jq &>/dev/null; then
+      curl -sf "\${registry}/skills" 2>/dev/null | jq -r '.[].name' 2>/dev/null
+    elif command -v python3 &>/dev/null; then
+      curl -sf "\${registry}/skills" 2>/dev/null | python3 -c "import json,sys; [print(s['name']) for s in json.load(sys.stdin)]" 2>/dev/null
+    fi
+  }
+
+  case "\${command}" in
+    download)
+      case "\${prev}" in
+        --agent)
+          COMPREPLY=($(compgen -W "copilot claude roo" -- "\${cur}"))
+          return 0
+          ;;
+        --output)
+          COMPREPLY=($(compgen -d -- "\${cur}"))
+          return 0
+          ;;
+        *)
+          if [[ "\${cur}" != -* ]]; then
+            local skills
+            skills=$(_skillkit_list_skills)
+            COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
+            return 0
+          fi
+          local opts=$(_filter_used_options "--agent --output --global --force")
+          COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      ;;
+    upload)
+      COMPREPLY=($(compgen -d -- "\${cur}"))
+      return 0
+      ;;
+    list)
+      COMPREPLY=($(compgen -W "--search" -- "\${cur}"))
+      return 0
+      ;;
+    show)
+      return 0
+      ;;
+    init)
+      COMPREPLY=($(compgen -d -- "\${cur}"))
+      return 0
+      ;;
+    config)
+      if [[ \${COMP_CWORD} -eq 2 ]]; then
+        COMPREPLY=($(compgen -W "set-token set-registry" -- "\${cur}"))
+        return 0
+      fi
+      ;;
+    sync)
+      if [[ \${COMP_CWORD} -eq 2 && "\${cur}" != -* ]]; then
+        COMPREPLY=($(compgen -W "init" -- "\${cur}"))
+        [[ \${#COMPREPLY[@]} -gt 0 ]] && return 0
+      fi
+      case "\${prev}" in
+        --config)
+          COMPREPLY=($(compgen -f -- "\${cur}"))
+          return 0
+          ;;
+        *)
+          local opts=$(_filter_used_options "--config --force")
+          COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      ;;
+    installed)
+      case "\${prev}" in
+        --agent)
+          COMPREPLY=($(compgen -W "copilot claude roo" -- "\${cur}"))
+          return 0
+          ;;
+        --output)
+          COMPREPLY=($(compgen -d -- "\${cur}"))
+          return 0
+          ;;
+        *)
+          local opts=$(_filter_used_options "--agent --output --global")
+          COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      ;;
+    completion)
+      COMPREPLY=($(compgen -W "bash zsh fish" -- "\${cur}"))
+      return 0
+      ;;
+  esac
+}
+
+complete -F _skillkit_completion skillkit
+`;
+
+const ZSH_COMPLETION = `#compdef skillkit
+# zsh completion for skillkit
+# Usage: skillkit completion zsh > "\${fpath[1]}/_skillkit"
+
+_skillkit_complete_ref() {
+  local registry="\${SKILLKIT_REGISTRY:-}"
+  if [[ -z "$registry" ]] && [[ -f ~/.skillkitrc.json ]]; then
+    if command -v jq &>/dev/null; then
+      registry=$(jq -r '.registry // empty' ~/.skillkitrc.json 2>/dev/null)
+    elif command -v python3 &>/dev/null; then
+      registry=$(python3 -c "import json; d=json.load(open('$HOME/.skillkitrc.json')); print(d.get('registry',''))" 2>/dev/null)
+    fi
+  fi
+  [[ -z "$registry" ]] && registry="https://registry.skills.zlink.dev"
+  local -a skills
+  if command -v jq &>/dev/null; then
+    skills=(\${(f)"$(curl -sf "$registry/skills" 2>/dev/null | jq -r '.[].name' 2>/dev/null)"})
+  elif command -v python3 &>/dev/null; then
+    skills=(\${(f)"$(curl -sf "$registry/skills" 2>/dev/null | python3 -c "import json,sys; [print(s['name']) for s in json.load(sys.stdin)]" 2>/dev/null)"})
+  fi
+  [[ \${#skills[@]} -gt 0 ]] && compadd -a skills
+}
+
+_skillkit() {
+  local state
+
+  _arguments \\
+    '1: :->command' \\
+    '*: :->args'
+
+  case $state in
+    command)
+      local commands=(
+        'download:Download and install a skill'
+        'upload:Package and publish a skill'
+        'list:List available skills in the registry'
+        'show:Show skill versions and metadata'
+        'init:Scaffold a new skill project'
+        'config:Manage CLI configuration'
+        'sync:Batch install skills from .skillkit.yaml'
+        'installed:List locally installed skills'
+        'completion:Output shell completion script'
+        'help:Display help for command'
+      )
+      _describe 'command' commands
+      ;;
+    args)
+      case $words[2] in
+        download)
+          _arguments \\
+            '*:skill ref:_skillkit_complete_ref' \\
+            '--agent[target agent]:agent:(copilot claude roo)' \\
+            '--output[custom install path]:directory:_directories' \\
+            '--global[install to global home-directory path]' \\
+            '--force[overwrite existing installation]'
+          ;;
+        upload|init)
+          _arguments '*:directory:_directories'
+          ;;
+        list)
+          _arguments '--search[filter by name or tag]:term'
+          ;;
+        config)
+          local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL')
+          _describe 'subcommand' subcommands
+          ;;
+        sync)
+          _arguments \\
+            '--config[path to .skillkit.yaml]:file:_files' \\
+            '--force[overwrite existing installations]'
+          ;;
+        installed)
+          _arguments \\
+            '--agent[target agent]:agent:(copilot claude roo)' \\
+            '--output[custom skills path]:directory:_directories' \\
+            '--global[list globally installed skills]'
+          ;;
+        completion)
+          local shells=('bash:Bash completion script' 'zsh:Zsh completion script' 'fish:Fish completion script')
+          _describe 'shell' shells
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_skillkit "$@"
+`;
+
+const FISH_COMPLETION = `# fish completion for skillkit
+# Usage: skillkit completion fish > ~/.config/fish/completions/skillkit.fish
+
+set -l commands download upload list show init config sync installed completion help
+
+function __skillkit_download_skills
+  set -l registry ""
+  if set -q SKILLKIT_REGISTRY
+    set registry $SKILLKIT_REGISTRY
+  else if test -f ~/.skillkitrc.json; and command -v jq > /dev/null 2>&1
+    set registry (jq -r '.registry // empty' ~/.skillkitrc.json 2>/dev/null)
+  end
+  test -z "$registry"; and set registry "https://registry.skills.zlink.dev"
+  if command -v jq > /dev/null 2>&1
+    curl -sf "$registry/skills" 2>/dev/null | jq -r '.[].name' 2>/dev/null
+  else if command -v python3 > /dev/null 2>&1
+    curl -sf "$registry/skills" 2>/dev/null | python3 -c "import json,sys; [print(s['name']) for s in json.load(sys.stdin)]" 2>/dev/null
+  end
+end
+
+# disable file completion for the main command
+complete -c skillkit -f
+
+# top-level commands
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a download   -d "Download and install a skill"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a upload     -d "Package and publish a skill"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a list       -d "List available skills in the registry"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a show       -d "Show skill versions and metadata"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a init       -d "Scaffold a new skill project"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a config     -d "Manage CLI configuration"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a sync       -d "Batch install skills from .skillkit.yaml"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a installed  -d "List locally installed skills"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a completion -d "Output shell completion script"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a help       -d "Display help for command"
+
+# download: complete skill ref when current token does not start with '-'
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+
+# download options (with deduplication)
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo"
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --output"  -l output -d "Custom install path" -F
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --global"  -l global -d "Install to global home-directory path"
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installation"
+
+# list options
+complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter by name or tag"
+
+# sync options (with deduplication)
+complete -c skillkit -n "__fish_seen_subcommand_from sync" -a init   -d "Create .skillkit.yaml template"
+complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option_seen --config"  -l config -d "Path to .skillkit.yaml" -F
+complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installations"
+
+# config subcommands
+complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-token    -d "Save auth token"
+complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-registry -d "Save registry URL"
+
+# installed options (with deduplication)
+complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo"
+complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --output"  -l output -d "Custom skills path" -F
+complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --global"  -l global -d "List globally installed skills"
+
+# completion shells
+complete -c skillkit -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"
+`;
+
+/** skillkit completion [bash|zsh|fish] */
+export function registerCompletion(program: Command): void {
+  program
+    .command("completion [shell]")
+    .description("Output shell completion script (bash | zsh | fish)")
+    .action((shell: string = "bash") => {
+      switch (shell.toLowerCase()) {
+        case "bash":
+          process.stdout.write(BASH_COMPLETION);
+          break;
+        case "zsh":
+          process.stdout.write(ZSH_COMPLETION);
+          break;
+        case "fish":
+          process.stdout.write(FISH_COMPLETION);
+          break;
+        default:
+          process.stderr.write(
+            `Error: unsupported shell '${shell}'. Supported shells: bash, zsh, fish\n`,
+          );
+          process.exitCode = 1;
+      }
+    });
+}

@@ -104,8 +104,12 @@ CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parse
 | `copilot` (default) | `.github/skills/<name>/` |
 | `claude` | `.claude/skills/<name>/` |
 | `roo` | `.roo/skills/<name>/` |
+| `costrict` | `.roo/skills/<name>/` (alias for `roo`) |
 
 `--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveSkillsBase`).
+`--global` installs to the home-directory path (e.g. `~/.copilot/skills/`) instead of the project-local path.
+
+Agent aliases share the same install path and behavior as their canonical agent. Add new aliases in `AGENT_ALIASES` in `agent-paths.ts`.
 
 Each skills base directory contains a `.skillkit-meta.json` that tracks installed skills:
 
@@ -202,6 +206,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
 | `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml` |
 | `skillkit installed [--agent] [--output]` | List locally installed skills from `.skillkit-meta.json` |
+| `skillkit completion [bash\|zsh\|fish]` | Output shell completion script (default: bash) |
 
 ### Registry Routes
 
@@ -227,6 +232,7 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
+| `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, fish, default, error) |
 
 ---
 
@@ -262,6 +268,21 @@ CI enforces the full suite regardless of local hooks.
 > | `pnpm lint:eslint` | ESLint code quality check |
 > | `pnpm lint:prettier` | Prettier format check |
 > | `pnpm lint:md` | Markdown lint (`markdownlint-cli2`) |
+
+> **IMPORTANT — Shell completion sync rule:** `cli/src/commands/completion.ts` contains
+> the embedded bash, zsh, and fish completion scripts. Whenever a CLI command or option
+> is **added, removed, or renamed**, the completion scripts **must be updated in the same
+> commit**. The three sources of truth are:
+>
+> | Change | What to update in `completion.ts` |
+> |--------|-----------------------------------|
+> | New subcommand added | Add to `commands` variable (bash), `_describe` list (zsh), `complete … -a <cmd>` lines (fish) |
+> | New option on a subcommand | Add to the `case` block for that subcommand (bash), `_arguments` list (zsh), `complete … -l <opt>` lines (fish); if the option takes a value, also handle `prev` matching (bash) |
+> | Option removed or renamed | Remove/rename in all three shell blocks and update `_filter_used_options` (bash) / `__fish_option_seen` guards (fish) |
+> | Subcommand removed | Remove its `case` entry (bash), `args` block (zsh), and all `complete … __fish_seen_subcommand_from` lines (fish) |
+>
+> Always add or update the corresponding test in `tests/integration/completion.test.ts`
+> to assert the new flag/command is present in all affected shell scripts.
 
 ---
 

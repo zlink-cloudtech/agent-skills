@@ -14,6 +14,7 @@ import {
   readBrandName,
   readCliVersion,
   runInteractiveAgentSelect,
+  runInstallTypeSelect,
   runSkillSelect,
   runReviewStep,
   runConfirmStep,
@@ -22,15 +23,21 @@ import {
 } from "../lib/interactive-flow.js";
 import { createSession, transitionTo } from "../lib/interactive-session.js";
 
-type DownloadOpts = { agent: string | undefined; output?: string; force?: boolean };
+type DownloadOpts = {
+  agent: string | undefined;
+  output?: string;
+  force?: boolean;
+  global?: boolean;
+};
 
-/** skillkit download [author/name[@version]] [--agent copilot|claude|roo] [--output <path>] [--force] */
+/** skillkit download [author/name[@version]] [--agent copilot|claude|roo] [--output <path>] [--global] [--force] */
 export function registerDownload(program: Command): void {
   program
     .command("download [ref]")
     .description("Download and install a skill (interactive mode when no ref given)")
     .option("--agent <name>", "target agent (copilot | claude | roo | costrict)")
     .option("--output <path>", "custom install path (overrides --agent)")
+    .option("--global", "install to global home-directory path instead of project-local")
     .option("--force", "overwrite existing installation")
     .action(async (ref: string | undefined, opts: DownloadOpts) => {
       if (!ref) {
@@ -47,7 +54,7 @@ export function registerDownload(program: Command): void {
         const config = await readConfig();
         const client = new RegistryClient(config.registry, config.token || undefined);
 
-        const agentOpts = { agent: agentName, output: opts.output };
+        const agentOpts = { agent: agentName, output: opts.output, global: opts.global };
         const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
         const installDir = path.join(skillsBase, skillRef.name);
 
@@ -121,8 +128,8 @@ export function registerDownload(program: Command): void {
  * Interactive download branch — invoked when no skill ref argument is provided.
  *
  * Full pipeline: renderHeader → buildCatalogEntries → runInteractiveAgentSelect
- * → runSkillSelect → runReviewStep → runConfirmStep → installSelectedSkills
- * → reportOutcomes
+ * → runInstallTypeSelect → runSkillSelect → runReviewStep → runConfirmStep
+ * → installSelectedSkills → reportOutcomes
  *
  * ExitPromptError (SIGINT from @inquirer/prompts) is caught here and exits
  * cleanly with code 0 and no stacktrace (T033b).
@@ -147,20 +154,30 @@ async function runInteractiveBranch(opts: DownloadOpts): Promise<void> {
     const cliVersion = await readCliVersion();
     process.stdout.write(renderHeader(brandName, cliVersion));
 
-    // Create session (pre-set agent when --agent flag was explicitly used)
+    // Create session (pre-set agent and/or install type when flags were explicitly used)
     const explicitAgent = opts.agent as AgentName | undefined;
-    let session = createSession({ agent: explicitAgent });
+    let session = createSession({ agent: explicitAgent, global: opts.global, output: opts.output });
 
     // Agent selection step (FR-003): prompt unless agent already resolved
     const selectedAgent = await runInteractiveAgentSelect({ agent: explicitAgent });
     session = { ...session, agent: selectedAgent };
     if (session.step === "agent-select") {
+      session = transitionTo(session, "install-type-select");
+    }
+
+    // Install-type selection step: prompt unless --global or --output already resolves the scope
+    let resolvedGlobal = opts.global;
+    if (session.step === "install-type-select") {
+      if (!opts.output) {
+        resolvedGlobal = await runInstallTypeSelect({ global: opts.global });
+        session = { ...session, global: resolvedGlobal };
+      }
       session = transitionTo(session, "skill-select");
     }
 
-    // Resolve skillsBase from the selected agent
+    // Resolve skillsBase from the selected agent and install type
     const resolvedSkillsBase = path.resolve(
-      resolveSkillsBase({ agent: selectedAgent, output: opts.output }),
+      resolveSkillsBase({ agent: selectedAgent, output: opts.output, global: resolvedGlobal }),
     );
 
     // Build catalog entries with the correct skillsBase for the selected agent
