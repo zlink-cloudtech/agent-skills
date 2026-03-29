@@ -108,7 +108,12 @@ _skillkit_completion() {
       return 0
       ;;
     show)
-      return 0
+      if [[ "\${cur}" != -* ]]; then
+        local skills
+        skills=$(_skillkit_list_skills)
+        COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
+        return 0
+      fi
       ;;
     init)
       COMPREPLY=($(compgen -d -- "\${cur}"))
@@ -226,6 +231,9 @@ _skillkit() {
         list)
           _arguments '--search[filter by name or tag]:term'
           ;;
+        show)
+          _arguments '*:skill ref:_skillkit_complete_ref'
+          ;;
         config)
           local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL')
           _describe 'subcommand' subcommands
@@ -290,6 +298,9 @@ complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a help     
 
 # download: complete skill ref when current token does not start with '-'
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+
+# show: complete skill ref when current token does not start with '-'
+complete -c skillkit -n "__fish_seen_subcommand_from show; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
 
 # download options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo"
