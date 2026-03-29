@@ -1,9 +1,5 @@
 import fs from "node:fs";
-import type {
-  SkillSummary,
-  SkillVersion,
-  SkillManifest,
-} from "../../../backend/src/types/skill.js";
+import type { SkillSummary, SkillVersion, SkillManifest } from "../types/skill.js";
 
 // Re-export backend types for use in CLI (avoids duplication)
 export type { SkillSummary, SkillVersion, SkillManifest };
@@ -69,11 +65,13 @@ export class RegistryClient {
     author: string,
     name: string,
     version: string,
-  ): Promise<SkillManifest & { sha256: string; publishedAt: string }> {
+  ): Promise<SkillManifest & { sha256: string; publishedAt: string; downloads?: number }> {
     const url = `${this.baseUrl}/skills/${encodeURIComponent(author)}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
     const res = await this.fetch(url, { headers: this.authHeaders });
     await this.assertOk(res);
-    return res.json() as Promise<SkillManifest & { sha256: string; publishedAt: string }>;
+    return res.json() as Promise<
+      SkillManifest & { sha256: string; publishedAt: string; downloads?: number }
+    >;
   }
 
   /** FR-014 — returns a ReadableStream for piping to disk */

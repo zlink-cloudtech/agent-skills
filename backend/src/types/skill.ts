@@ -21,6 +21,8 @@ export interface SkillVersion {
   tags: string[];
   license: string;
   publishedAt: string;
+  /** Number of times this version has been downloaded */
+  downloads?: number;
 }
 
 /** Response shape for GET /skills */
@@ -30,4 +32,6 @@ export interface SkillSummary {
   description: string;
   author: string;
   tags: string[];
+  /** Total number of downloads across all versions */
+  downloads?: number;
 }

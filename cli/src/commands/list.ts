@@ -21,8 +21,9 @@ export function registerList(program: Command): void {
         }
 
         for (const skill of skills) {
+          const dl = chalk.gray(`↓${skill.downloads ?? "—"}`);
           console.log(
-            `${chalk.bold(skill.name)}  ${chalk.cyan(skill.latestVersion)}  ${skill.description}`,
+            `${chalk.bold(skill.name)}  ${chalk.cyan(skill.latestVersion)}  ${skill.description}  ${dl}`,
           );
         }
       } catch (err) {

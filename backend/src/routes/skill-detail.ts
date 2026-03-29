@@ -47,6 +47,8 @@ export function createSkillDetailRouter(storage: StorageService): Router {
       // Verify version exists before streaming
       await storage.getVersion(author, name, version);
       const tarballPath = await storage.getTarballPath(author, name, version);
+      // Increment download count before streaming
+      await storage.incrementDownloadCount(author, name, version).catch(() => {});
       res.setHeader("Content-Type", "application/octet-stream");
       res.setHeader("Content-Disposition", 'attachment; filename="skill.tgz"');
       const readStream = fs.createReadStream(tarballPath);

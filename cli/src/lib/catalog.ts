@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { SkillSummary } from "../../../backend/src/types/skill.js";
+import type { SkillSummary } from "../types/skill.js";
 import type { RegistryClient } from "./registry-client.js";
 import { getInstalledVersion } from "./meta-store.js";
 

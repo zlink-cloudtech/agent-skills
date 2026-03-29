@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as tar from "tar";
-import type { SkillManifest } from "../../../backend/src/types/skill.js";
+import type { SkillManifest } from "../types/skill.js";
 
 /** Name format: <author>/<skill-name> (lowercase alphanumeric, hyphens, underscores) */
 const NAME_REGEX = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
