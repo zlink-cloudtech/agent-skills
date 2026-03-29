@@ -3,7 +3,7 @@
 **Purpose**: Centralized index of all authoritative documentation for the project. Enables AI agents to quickly locate relevant context without scanning the entire codebase.
 
 **Template Version**: 2.0.0
-**Version**: 1.3.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-03-29
+**Version**: 1.4.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-03-30
 **Maintained By**: zlink-cloudtech
 **Review Frequency**: After each major feature completion
 
@@ -77,10 +77,10 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-28 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
+| Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-30 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
 | Architecture Document | `docs/architecture.md` | ✅ Active | 2026-03-22 | System context (C4 L1/L2), container responsibilities, data model, storage layout, security model |
 | API Reference | `docs/api-reference.md` | ✅ Active | 2026-03-22 | All 5 REST endpoints with request/response shapes, auth model, error codes, type definitions |
-| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-29 | Backend env vars, ~/.skillkitrc.json schema, .skillkit.yaml format, agent install paths, interactive mode --agent/--global/--output pre-selection |
+| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-30 | Backend env vars, ~/.skillkitrc.json schema (incl. releaseToken, checkUpdates), automatic update check behavior, .skillkit.yaml format, agent install paths |
 | Brand Configuration Guide | `docs/brand-configuration.md` | ✅ Active | 2026-03-27 | User-facing guide: brand profile fields, visible effects, apply/preview/check workflow, step-by-step white-labeling |
 
 ### 📐 Configuration & Infrastructure
@@ -97,7 +97,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Integration Tests | `tests/integration/` | ✅ Active | 2026-03-29 | Vitest tests for all CLI user stories (download, upload, list, show, init, config, sync, interactive download including install-type-select step) |
+| Integration Tests | `tests/integration/` | ✅ Active | 2026-03-30 | Vitest tests for all CLI user stories (download, upload, list, show, init, config, sync, interactive download including install-type-select step, update-check Plan B backoff) |
 | Sync Integration Tests | `tests/integration/sync.test.ts` | ✅ Active | 2026-03-22 | US6: batch install, version pinning, partial failure, sync init (8 AC) |
 | Test Fixtures | `tests/fixtures/mock-skill/` | ✅ Active | 2026-03-21 | Mock skill package (skill.json + SKILL.md) used in test suite |
 | Vitest Config | `tests/vitest.config.ts` | ✅ Active | 2026-03-21 | Test runner configuration (include patterns, timeout, environment) |

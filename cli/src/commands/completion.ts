@@ -121,7 +121,7 @@ _skillkit_completion() {
       ;;
     config)
       if [[ \${COMP_CWORD} -eq 2 ]]; then
-        COMPREPLY=($(compgen -W "set-token set-registry" -- "\${cur}"))
+        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check" -- "\${cur}"))
         return 0
       fi
       ;;
@@ -235,7 +235,7 @@ _skillkit() {
           _arguments '*:skill ref:_skillkit_complete_ref'
           ;;
         config)
-          local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL')
+          local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL' 'set-release-token:Save GitHub Releases bearer token' 'set-update-check:Enable or disable automatic update checks')
           _describe 'subcommand' subcommands
           ;;
         sync)
@@ -317,8 +317,10 @@ complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option
 complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installations"
 
 # config subcommands
-complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-token    -d "Save auth token"
-complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-registry -d "Save registry URL"
+complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-token       -d "Save auth token"
+complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-registry    -d "Save registry URL"
+complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-release-token -d "Save GitHub Releases bearer token"
+complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-update-check -d "Enable or disable automatic update checks"
 
 # installed options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"

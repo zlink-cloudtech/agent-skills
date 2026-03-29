@@ -181,8 +181,9 @@ backend/storage/skills/
 ### Configuration Priority
 
 ```
-SKILLKIT_TOKEN env var  >  ~/.skillkitrc.json token  >  (error)
-SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
+SKILLKIT_TOKEN          env var  >  ~/.skillkitrc.json token         >  (error)
+SKILLKIT_REGISTRY       env var  >  ~/.skillkitrc.json registry      >  default URL
+SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json releaseToken  >  "" (unauthenticated)
 ```
 
 `~/.skillkitrc.json` is written with mode `600`.
@@ -203,6 +204,8 @@ SKILLKIT_REGISTRY env   >  ~/.skillkitrc.json registry  >  default URL
 | `skillkit init <dir>` | Scaffold a new skill project |
 | `skillkit config set-token <token>` | Persist upload token to `~/.skillkitrc.json` |
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
+| `skillkit config set-release-token <token>` | Persist GitHub Releases bearer token to `~/.skillkitrc.json` (for private repos) |
+| `skillkit config set-update-check <true\|false>` | Enable or disable the automatic update check |
 | `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
 | `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml` |
@@ -321,6 +324,7 @@ cd cli && npx tsx src/index.ts <command>
 | `PORT` | backend | `3000` | HTTP server port |
 | `SKILLKIT_TOKEN` | cli | — | Overrides `~/.skillkitrc.json` token |
 | `SKILLKIT_REGISTRY` | cli | — | Overrides `~/.skillkitrc.json` registry URL |
+| `SKILLKIT_RELEASE_TOKEN` | cli | — | GitHub Releases API bearer token; overrides `~/.skillkitrc.json` releaseToken (for private repos) |
 
 ---
 
@@ -328,7 +332,7 @@ cd cli && npx tsx src/index.ts <command>
 
 <!-- AGENTS_MD_COMMIT: 933c1df -->
 
-This document was last reviewed and synchronized with commit `395f3ba`.
+This document was last reviewed and synchronized with commit `2026-03-30` (auto-update-check feature).
 
 To update this document after code changes, run:
 

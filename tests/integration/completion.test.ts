@@ -147,4 +147,14 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("costrict");
     expect(fish).toContain("costrict");
   });
+
+  it("AC13: config completion includes set-release-token in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("set-release-token");
+    expect(zsh).toContain("set-release-token");
+    expect(fish).toContain("set-release-token");
+  });
 });

@@ -3,6 +3,16 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { Command } from "commander";
 import { registerConfig } from "../../cli/src/commands/config.js";
 import { readConfig, CONFIG_PATH } from "../../cli/src/lib/config-file.js";
+import {
+  fetchLatestVersion,
+  isNewerVersion,
+  checkForUpdates,
+  readUpdateCache,
+  writeUpdateCache,
+  UPDATE_CACHE_PATH,
+  FAILURE_THRESHOLD,
+  COOLDOWN_MS,
+} from "../../cli/src/lib/update-notifier.js";
 
 /**
  * User Story 5 — Configure the CLI
@@ -17,6 +27,7 @@ describe("skillkit config", () => {
     process.exitCode = undefined;
     delete process.env.SKILLKIT_TOKEN;
     delete process.env.SKILLKIT_REGISTRY;
+    delete process.env.SKILLKIT_RELEASE_TOKEN;
   });
 
   async function runConfig(args: string[]): Promise<void> {
@@ -59,6 +70,23 @@ describe("skillkit config", () => {
     expect(JSON.parse(writtenJson)).toMatchObject({ registry: "https://my-registry.example.com" });
   });
 
+  it("AC2.1: set-release-token saves release token to ~/.skillkitrc.json", async () => {
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    await runConfig(["set-release-token", "ghp_test_123"]);
+
+    expect(writeSpy).toHaveBeenCalledWith(
+      CONFIG_PATH,
+      expect.stringContaining('"releaseToken"'),
+      expect.objectContaining({ mode: 0o600 }),
+    );
+    const writtenJson = writeSpy.mock.calls[0][1] as string;
+    expect(JSON.parse(writtenJson)).toMatchObject({ releaseToken: "ghp_test_123" });
+  });
+
   it("AC3: SKILLKIT_TOKEN env var takes precedence over config file token", async () => {
     vi.spyOn(fs.promises, "readFile").mockResolvedValue(
       JSON.stringify({
@@ -85,5 +113,328 @@ describe("skillkit config", () => {
     const config = await readConfig();
 
     expect(config.registry).toBe("https://env-registry.example.com");
+  });
+
+  it("AC4.1: SKILLKIT_RELEASE_TOKEN env var overrides config file releaseToken", async () => {
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({
+        token: "file-token",
+        registry: "https://registry.example.com",
+        releaseToken: "file-release-token",
+      }) as unknown as string,
+    );
+    process.env.SKILLKIT_RELEASE_TOKEN = "env-release-token";
+
+    const config = await readConfig();
+
+    expect(config.releaseToken).toBe("env-release-token");
+  });
+
+  it("AC5: checkUpdates defaults to true when not set in config file", async () => {
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({ token: "t", registry: "https://r.example.com" }) as unknown as string,
+    );
+
+    const config = await readConfig();
+
+    expect(config.checkUpdates).toBe(true);
+  });
+
+  it("AC6: set-update-check false saves checkUpdates:false to config file", async () => {
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    await runConfig(["set-update-check", "false"]);
+
+    expect(writeSpy).toHaveBeenCalledWith(
+      CONFIG_PATH,
+      expect.stringContaining('"checkUpdates"'),
+      expect.objectContaining({ mode: 0o600 }),
+    );
+    const writtenJson = writeSpy.mock.calls[0][1] as string;
+    expect(JSON.parse(writtenJson)).toMatchObject({ checkUpdates: false });
+  });
+
+  it("AC7: set-update-check true saves checkUpdates:true to config file", async () => {
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    await runConfig(["set-update-check", "true"]);
+
+    const writtenJson = writeSpy.mock.calls[0][1] as string;
+    expect(JSON.parse(writtenJson)).toMatchObject({ checkUpdates: true });
+  });
+
+  it("AC8: readConfig returns checkUpdates:false when set to false in config file", async () => {
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({
+        token: "t",
+        registry: "https://r.example.com",
+        checkUpdates: false,
+      }) as unknown as string,
+    );
+
+    const config = await readConfig();
+
+    expect(config.checkUpdates).toBe(false);
+  });
+  it("AC9: set-update-check rejects invalid values", async () => {
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    let stderrOutput = "";
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
+    try {
+      await runConfig(["set-update-check", "maybe"]);
+    } finally {
+      stderrSpy.mockRestore();
+    }
+    expect(process.exitCode).toBe(1);
+    expect(stderrOutput).toContain('"maybe"');
+  });
+
+  it("returns true when latest patch is higher", () => {
+    expect(isNewerVersion("1.0.0", "1.0.1")).toBe(true);
+  });
+
+  it("returns true when latest minor is higher", () => {
+    expect(isNewerVersion("1.0.5", "1.1.0")).toBe(true);
+  });
+
+  it("returns true when latest major is higher", () => {
+    expect(isNewerVersion("1.9.9", "2.0.0")).toBe(true);
+  });
+
+  it("returns false when versions are equal", () => {
+    expect(isNewerVersion("1.0.5", "1.0.5")).toBe(false);
+  });
+
+  it("returns false when current is newer", () => {
+    expect(isNewerVersion("1.0.6", "1.0.5")).toBe(false);
+  });
+
+  it("strips leading 'v' from version strings", () => {
+    expect(isNewerVersion("1.0.0", "v1.0.1")).toBe(true);
+  });
+
+  it("passes Authorization Bearer header when release token is provided", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ tag_name: "v1.2.3" }),
+    } as Response);
+
+    await fetchLatestVersion("ghp_private_token");
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer ghp_private_token",
+        }),
+      }),
+    );
+  });
+
+  it("does not pass Authorization header when release token is empty", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ tag_name: "v1.2.3" }),
+    } as Response);
+
+    await fetchLatestVersion("");
+
+    const [, options] = fetchSpy.mock.calls[0];
+    const headers = (options as { headers: Record<string, string> }).headers;
+    expect(headers.Authorization).toBeUndefined();
+  });
+
+  it("readUpdateCache returns empty object when cache file does not exist", async () => {
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    const cache = await readUpdateCache();
+
+    expect(cache).toEqual({});
+  });
+
+  it("writeUpdateCache merges patch with existing cache and writes mode 600", async () => {
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({ failureCount: 2, lastFailureWarnAt: "2026-03-30T00:00:00.000Z" }),
+    );
+
+    await writeUpdateCache({ failureCount: 3 });
+
+    expect(writeSpy).toHaveBeenCalledWith(
+      UPDATE_CACHE_PATH,
+      expect.any(String),
+      expect.objectContaining({ mode: 0o600 }),
+    );
+    const writtenJson = writeSpy.mock.calls[0][1] as string;
+    expect(JSON.parse(writtenJson)).toMatchObject({
+      failureCount: 3,
+      lastFailureWarnAt: "2026-03-30T00:00:00.000Z",
+    });
+  });
+});
+
+describe("checkForUpdates — Plan B failure backoff", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function mockConfig(overrides: Partial<{ checkUpdates: boolean; releaseToken: string }> = {}) {
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH) {
+        return JSON.stringify({
+          token: "",
+          registry: "https://r.example.com",
+          checkUpdates: true,
+          releaseToken: "",
+          ...overrides,
+        });
+      }
+      // update cache not found by default
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+  }
+
+  function mockFetchFail() {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network error"));
+  }
+
+  function mockFetchSuccess(tag = "v9.9.9") {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ tag_name: tag }),
+    } as Response);
+  }
+
+  function captureStderr(): () => string {
+    let out = "";
+    vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      out += String(chunk);
+      return true;
+    });
+    return () => out;
+  }
+
+  it("B1: no warning shown when failure count is below threshold", async () => {
+    mockConfig();
+    mockFetchFail();
+    // cache: 1 failure already recorded — still below threshold (3)
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({ checkUpdates: true, token: "", registry: "", releaseToken: "" });
+      if (String(p) === UPDATE_CACHE_PATH) return JSON.stringify({ failureCount: 1 }); // will become 2 after this run
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    const stderr = captureStderr();
+
+    await checkForUpdates();
+
+    expect(stderr()).toBe("");
+  });
+
+  it("B2: warning shown when failure count reaches threshold for the first time", async () => {
+    mockFetchFail();
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({ checkUpdates: true, token: "", registry: "", releaseToken: "" });
+      if (String(p) === UPDATE_CACHE_PATH)
+        // 2 failures already stored → this run makes 3 = FAILURE_THRESHOLD
+        return JSON.stringify({ failureCount: FAILURE_THRESHOLD - 1 });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    const stderr = captureStderr();
+
+    await checkForUpdates();
+
+    expect(stderr()).toContain("Update check failed");
+    expect(stderr()).toContain("set-update-check false");
+  });
+
+  it("B3: warning suppressed within cooldown period even after threshold exceeded", async () => {
+    mockFetchFail();
+    const recentWarn = new Date(Date.now() - COOLDOWN_MS / 2).toISOString();
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({ checkUpdates: true, token: "", registry: "", releaseToken: "" });
+      if (String(p) === UPDATE_CACHE_PATH)
+        return JSON.stringify({
+          failureCount: FAILURE_THRESHOLD + 5,
+          lastFailureWarnAt: recentWarn,
+        });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    const stderr = captureStderr();
+
+    await checkForUpdates();
+
+    expect(stderr()).toBe("");
+  });
+
+  it("B4: warning shown again after cooldown expires", async () => {
+    mockFetchFail();
+    const expiredWarn = new Date(Date.now() - COOLDOWN_MS - 1000).toISOString();
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({ checkUpdates: true, token: "", registry: "", releaseToken: "" });
+      if (String(p) === UPDATE_CACHE_PATH)
+        return JSON.stringify({ failureCount: FAILURE_THRESHOLD, lastFailureWarnAt: expiredWarn });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    const stderr = captureStderr();
+
+    await checkForUpdates();
+
+    expect(stderr()).toContain("Update check failed");
+  });
+
+  it("B5: success resets failure counter to 0", async () => {
+    mockFetchSuccess("v9.9.9"); // newer than current
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({ checkUpdates: true, token: "", registry: "", releaseToken: "" });
+      if (String(p) === UPDATE_CACHE_PATH)
+        return JSON.stringify({ failureCount: FAILURE_THRESHOLD });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    captureStderr();
+
+    await checkForUpdates();
+
+    const cacheWrites = writeSpy.mock.calls.filter((c) => String(c[0]) === UPDATE_CACHE_PATH);
+    expect(cacheWrites.length).toBeGreaterThan(0);
+    const written = JSON.parse(cacheWrites[0][1] as string) as { failureCount: number };
+    expect(written.failureCount).toBe(0);
+  });
+
+  it("B6: checkUpdates:false skips all network calls", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({ checkUpdates: false, token: "", registry: "", releaseToken: "" });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+
+    await checkForUpdates();
+
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
