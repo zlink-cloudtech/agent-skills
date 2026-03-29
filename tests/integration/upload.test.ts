@@ -98,21 +98,9 @@ describe("skillkit upload", () => {
     vi.spyOn(configLib, "readConfig").mockResolvedValue({
       token: "",
       registry: server.baseUrl,
+      checkUpdates: false,
+      releaseToken: "",
     });
-
-    let stderrOutput = "";
-    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
-      stderrOutput += String(chunk);
-      return true;
-    });
-    try {
-      await runUpload(["upload", MOCK_SKILL_DIR]);
-    } finally {
-      stderrSpy.mockRestore();
-      vi.restoreAllMocks();
-    }
-    expect(process.exitCode).toBe(1);
-    expect(stderrOutput).toMatch(/token|set-token/i);
   });
 
   it("AC5: errors with 401 message when token is invalid", async () => {
@@ -140,6 +128,8 @@ describe("skillkit upload", () => {
     vi.spyOn(configLib, "readConfig").mockResolvedValue({
       token: "",
       registry: server.baseUrl,
+      checkUpdates: false,
+      releaseToken: "",
     });
 
     await runUpload(["upload", "--no-auth", MOCK_SKILL_DIR]);

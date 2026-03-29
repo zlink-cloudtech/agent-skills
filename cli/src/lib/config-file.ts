@@ -10,6 +10,7 @@ const DEFAULT_REGISTRY = "https://registry.skills.zlink.dev";
  * Reads config with env var priority (FR-010):
  *   SKILLKIT_TOKEN > ~/.skillkitrc.json token
  *   SKILLKIT_REGISTRY > ~/.skillkitrc.json registry > default
+ *   SKILLKIT_RELEASE_TOKEN > ~/.skillkitrc.json releaseToken
  */
 export async function readConfig(): Promise<Required<CliConfig>> {
   let fileConfig: Partial<CliConfig> = {};
@@ -22,8 +23,10 @@ export async function readConfig(): Promise<Required<CliConfig>> {
 
   const token = process.env.SKILLKIT_TOKEN ?? fileConfig.token ?? "";
   const registry = process.env.SKILLKIT_REGISTRY ?? fileConfig.registry ?? DEFAULT_REGISTRY;
+  const checkUpdates = fileConfig.checkUpdates ?? true;
+  const releaseToken = process.env.SKILLKIT_RELEASE_TOKEN ?? fileConfig.releaseToken ?? "";
 
-  return { token, registry };
+  return { token, registry, checkUpdates, releaseToken };
 }
 
 /** Merges `patch` into the persisted config file and writes it with mode 600. FR-008/FR-009 */

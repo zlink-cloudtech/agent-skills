@@ -30,4 +30,37 @@ export function registerConfig(program: Command): void {
         process.exitCode = 1;
       }
     });
+
+  config
+    .command("set-release-token <token>")
+    .description("Save GitHub Releases bearer token to ~/.skillkitrc.json")
+    .action(async (releaseToken: string) => {
+      try {
+        await writeConfig({ releaseToken });
+        console.log(`Release token saved to ${CONFIG_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
+
+  config
+    .command("set-update-check <enabled>")
+    .description('Enable or disable automatic update checks: "true" or "false"')
+    .action(async (enabled: string) => {
+      const normalized = enabled.toLowerCase();
+      if (normalized !== "true" && normalized !== "false") {
+        process.stderr.write(`Error: invalid value "${enabled}". Expected "true" or "false".\n`);
+        process.exitCode = 1;
+        return;
+      }
+      const checkUpdates = normalized === "true";
+      try {
+        await writeConfig({ checkUpdates });
+        console.log(`Update check ${checkUpdates ? "enabled" : "disabled"} in ${CONFIG_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
 }

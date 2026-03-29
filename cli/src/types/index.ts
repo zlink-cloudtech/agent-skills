@@ -25,4 +25,8 @@ export function parseRef(raw: string): SkillRef {
 export interface CliConfig {
   token?: string;
   registry?: string;
+  /** Whether to automatically check for CLI updates on each run (default: true) */
+  checkUpdates?: boolean;
+  /** Bearer token for authenticated GitHub Release API access (private repo support) */
+  releaseToken?: string;
 }

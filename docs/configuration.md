@@ -1,6 +1,6 @@
 # Configuration Reference — Agent Skills Platform
 
-**Status**: Stable | **Last Updated**: 2026-03-28
+**Status**: Stable | **Last Updated**: 2026-03-30
 
 ---
 
@@ -44,8 +44,10 @@ Persisted per-user configuration for the `@zlinkcloudtech/skillkit` CLI. Written
 
 ```typescript
 interface CliConfig {
-  token?: string;     // Bearer token for upload auth
-  registry?: string;  // Custom registry base URL
+  token?: string;         // Bearer token for upload auth
+  registry?: string;      // Custom registry base URL
+  releaseToken?: string;  // Bearer token for authenticated GitHub Releases API access
+  checkUpdates?: boolean; // Enable/disable automatic update check (default: true)
 }
 ```
 
@@ -53,7 +55,9 @@ interface CliConfig {
 ```json
 {
   "token": "my-secret-token",
-  "registry": "https://registry.skills.example.com"
+  "registry": "https://registry.skills.example.com",
+  "releaseToken": "ghp_xxxxxxxxxxxxxxxxxxxx",
+  "checkUpdates": true
 }
 ```
 
@@ -65,6 +69,12 @@ skillkit config set-token <token>
 
 # Change the registry URL
 skillkit config set-registry <url>
+
+# Save a GitHub Releases bearer token (e.g. for private repositories)
+skillkit config set-release-token <token>
+
+# Enable or disable the automatic update check
+skillkit config set-update-check false
 ```
 
 ### Resolution Priority
@@ -72,16 +82,50 @@ skillkit config set-registry <url>
 Environment variables always take precedence over the config file:
 
 ```
-SKILLKIT_TOKEN    env var  >  ~/.skillkitrc.json  token    >  (error on upload)
-SKILLKIT_REGISTRY env var  >  ~/.skillkitrc.json  registry >  https://registry.skills.zlink.dev
+SKILLKIT_TOKEN          env var  >  ~/.skillkitrc.json  token         >  (error on upload)
+SKILLKIT_REGISTRY       env var  >  ~/.skillkitrc.json  registry      >  https://registry.skills.zlink.dev
+SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json  releaseToken  >  "" (unauthenticated)
 ```
 
 | Variable | Override | Description |
 |----------|----------|-------------|
 | `SKILLKIT_TOKEN` | `token` in config file | Upload token; env var wins |
 | `SKILLKIT_REGISTRY` | `registry` in config file | Registry base URL; env var wins |
+| `SKILLKIT_RELEASE_TOKEN` | `releaseToken` in config file | GitHub Releases API bearer token; env var wins |
 
 If no token is configured when `skillkit upload` is run, the CLI exits with a descriptive error and a hint to run `skillkit config set-token`.
+
+### Automatic Update Check
+
+After each command completes, the CLI checks GitHub Releases for a newer version of `@zlinkcloudtech/skillkit`. The behavior is controlled by two config fields:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `checkUpdates` | `boolean` | `true` | When `false`, the update check is skipped entirely |
+| `releaseToken` | `string` | `""` | Bearer token for GitHub Releases API (required if the repository is private) |
+
+**Private repository support:** If the GitHub repository hosting the CLI releases is private, unauthenticated requests return HTTP 404. Set `releaseToken` to a GitHub personal access token (or `SKILLKIT_RELEASE_TOKEN` env var) to authenticate these requests.
+
+**Failure backoff (Plan B):** To avoid blocking the terminal on network failures, the update check uses a failure-count backoff strategy:
+
+- The check times out after **3 seconds**.
+- Each consecutive failure increments a counter stored in `~/.skillkit-update-cache.json` (mode `600`).
+- Once **3 consecutive failures** have accumulated, a warning is printed — but at most once every **24 hours** to avoid spamming output.
+- On the first successful check, the failure counter is reset to `0`.
+
+**Skipped subcommands:** The update check is skipped automatically for all `skillkit config` subcommands to keep those commands instant.
+
+**Disable the update check:**
+
+```bash
+# Via config file
+skillkit config set-update-check false
+
+# Via env var (takes precedence)
+export SKILLKIT_UPDATE_CHECK=false
+```
+
+**Update cache file:** `~/.skillkit-update-cache.json` — stores `{ failureCount, lastFailureWarnAt }` between runs.
 
 ---
 

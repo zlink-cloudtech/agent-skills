@@ -81,6 +81,7 @@ fields:
   - field: repo_url
     files:
       - "cli/package.json"
+      - "cli/src/lib/update-notifier.ts"
       - "README.md"
       - "AGENTS.md"
       - "docs/quickstart.md"

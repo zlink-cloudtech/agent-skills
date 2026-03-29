@@ -9,6 +9,7 @@ import { registerSync } from "./commands/sync.js";
 import { registerInstalled } from "./commands/installed.js";
 import { registerAdd } from "./commands/add.js";
 import { registerCompletion } from "./commands/completion.js";
+import { checkForUpdates } from "./lib/update-notifier.js";
 
 const program = new Command();
 
@@ -25,4 +26,10 @@ registerInstalled(program);
 registerAdd(program);
 registerCompletion(program);
 
-program.parseAsync(process.argv);
+program.parseAsync(process.argv).then(() => {
+  // Skip update check when the user is managing config — avoids a noticeable
+  // delay on fast commands like `config set-release-token`.
+  const subcommand = process.argv[2];
+  if (subcommand === "config") return;
+  return checkForUpdates();
+});
