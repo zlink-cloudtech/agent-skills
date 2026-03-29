@@ -89,6 +89,23 @@ skillkit installed --agent claude
 skillkit installed --output ./path
 ```
 
+### Enable Shell Completion
+
+Enable tab-completion for all `skillkit` commands and options:
+
+```bash
+# Bash — system-wide
+skillkit completion bash > /etc/bash_completion.d/skillkit
+# or inline (add to ~/.bashrc):
+source <(skillkit completion bash)
+
+# Zsh
+skillkit completion zsh > "${fpath[1]}/_skillkit"
+
+# Fish
+skillkit completion fish > ~/.config/fish/completions/skillkit.fish
+```
+
 ## Skill Manifest (`skill.json`)
 
 ```jsonc
