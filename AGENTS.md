@@ -104,8 +104,13 @@ CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parse
 | `copilot` (default) | `.github/skills/<name>/` |
 | `claude` | `.claude/skills/<name>/` |
 | `roo` | `.roo/skills/<name>/` |
+| `costrict` | `.roo/skills/<name>/` _(alias for `roo`)_ |
 
 `--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveSkillsBase`).
+
+**Agent Aliases:** `costrict` is an alias for `roo` — they share the same install paths and
+all underlying behavior. New aliases are declared in `AGENT_ALIASES` in `agent-paths.ts`
+without duplicating path entries. Add future aliases there.
 
 Each skills base directory contains a `.skillkit-meta.json` that tracks installed skills:
 

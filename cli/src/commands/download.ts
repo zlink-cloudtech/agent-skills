@@ -30,12 +30,12 @@ type DownloadOpts = {
   global?: boolean;
 };
 
-/** skillkit download [author/name[@version]] [--agent copilot|claude|roo] [--output <path>] [--global] [--force] */
+/** skillkit download [author/name[@version]] [--agent copilot|claude|roo|costrict] [--output <path>] [--global] [--force] */
 export function registerDownload(program: Command): void {
   program
     .command("download [ref]")
     .description("Download and install a skill (interactive mode when no ref given)")
-    .option("--agent <name>", "target agent (copilot | claude | roo)")
+    .option("--agent <name>", "target agent (copilot | claude | roo | costrict)")
     .option("--output <path>", "custom install path (overrides --agent)")
     .option("--global", "install to global home-directory path instead of project-local")
     .option("--force", "overwrite existing installation")
