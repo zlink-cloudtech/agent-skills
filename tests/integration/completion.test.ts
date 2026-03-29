@@ -108,7 +108,18 @@ describe("skillkit completion", () => {
     // Verify fish completion uses deduplication
     expect(stdout).toContain("not __fish_option_seen --agent");
     expect(stdout).toContain("not __fish_option_seen --output");
+    expect(stdout).toContain("not __fish_option_seen --global");
     expect(stdout).toContain("not __fish_option_seen --force");
     expect(stdout).toContain("not __fish_option_seen --config");
+  });
+
+  it("AC10: --global flag is present for `download` in all three shell completion scripts", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("--global");
+    expect(zsh).toContain("--global");
+    expect(fish).toContain("--global");
   });
 });

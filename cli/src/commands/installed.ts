@@ -4,17 +4,22 @@ import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
 import { readMeta } from "../lib/meta-store.js";
 
-/** skillkit installed [--agent copilot|claude|roo] [--output <path>] */
+/** skillkit installed [--agent copilot|claude|roo] [--output <path>] [--global] */
 export function registerInstalled(program: Command): void {
   program
     .command("installed")
     .description("List locally installed skills")
     .option("--agent <name>", "target agent (copilot | claude | roo)", "copilot")
     .option("--output <path>", "custom skills path (overrides --agent)")
-    .action(async (opts: { agent: string; output?: string }) => {
+    .option("--global", "list globally installed skills (home directory)")
+    .action(async (opts: { agent: string; output?: string; global?: boolean }) => {
       try {
         const skillsBase = path.resolve(
-          resolveSkillsBase({ agent: opts.agent as AgentName, output: opts.output }),
+          resolveSkillsBase({
+            agent: opts.agent as AgentName,
+            output: opts.output,
+            global: opts.global,
+          }),
         );
         const store = await readMeta(skillsBase);
         const entries = Object.entries(store.skills);

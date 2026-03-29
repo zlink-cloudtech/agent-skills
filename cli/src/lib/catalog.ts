@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { SkillSummary } from "../../../backend/src/types/skill.js";
 import type { RegistryClient } from "./registry-client.js";
 import { getInstalledVersion } from "./meta-store.js";
@@ -72,7 +74,19 @@ export async function buildCatalogEntries(
         // fall through to summary description
       }
 
-      const installedVersion = await getInstalledVersion(skillsBase, name).catch(() => undefined);
+      // Check meta store first; fall back to filesystem existence for skills
+      // installed outside of skillkit (e.g. manually, or older versions that
+      // did not write meta entries).
+      let installedVersion = await getInstalledVersion(skillsBase, name).catch(() => undefined);
+      if (!installedVersion) {
+        const skillDir = path.join(skillsBase, name);
+        try {
+          await fs.promises.access(skillDir);
+          installedVersion = "(installed)";
+        } catch {
+          // not present on filesystem
+        }
+      }
 
       return buildCatalogEntry(
         { author, name, latestVersion: summary.latestVersion, description },
