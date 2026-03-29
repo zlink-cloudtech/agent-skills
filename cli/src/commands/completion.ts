@@ -79,7 +79,7 @@ _skillkit_completion() {
     download)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict" -- "\${cur}"))
           return 0
           ;;
         --output)
@@ -145,7 +145,7 @@ _skillkit_completion() {
     installed)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict" -- "\${cur}"))
           return 0
           ;;
         --output)
@@ -220,7 +220,7 @@ _skillkit() {
         download)
           _arguments \\
             '*:skill ref:_skillkit_complete_ref' \\
-            '--agent[target agent]:agent:(copilot claude roo)' \\
+            '--agent[target agent]:agent:(copilot claude roo costrict)' \\
             '--output[custom install path]:directory:_directories' \\
             '--global[install to global home-directory path]' \\
             '--force[overwrite existing installation]'
@@ -245,7 +245,7 @@ _skillkit() {
           ;;
         installed)
           _arguments \\
-            '--agent[target agent]:agent:(copilot claude roo)' \\
+            '--agent[target agent]:agent:(copilot claude roo costrict)' \\
             '--output[custom skills path]:directory:_directories' \\
             '--global[list globally installed skills]'
           ;;
@@ -303,7 +303,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from download; and not string ma
 complete -c skillkit -n "__fish_seen_subcommand_from show; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
 
 # download options (with deduplication)
-complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo"
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --output"  -l output -d "Custom install path" -F
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --global"  -l global -d "Install to global home-directory path"
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installation"
@@ -321,7 +321,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-token    -d 
 complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-registry -d "Save registry URL"
 
 # installed options (with deduplication)
-complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo"
+complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --output"  -l output -d "Custom skills path" -F
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --global"  -l global -d "List globally installed skills"
 

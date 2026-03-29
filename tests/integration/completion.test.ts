@@ -64,6 +64,7 @@ describe("skillkit completion", () => {
     expect(stdout).toContain("copilot");
     expect(stdout).toContain("claude");
     expect(stdout).toContain("roo");
+    expect(stdout).toContain("costrict");
   });
 
   it("AC4: `completion` with no argument defaults to bash", async () => {
@@ -135,5 +136,15 @@ describe("skillkit completion", () => {
     expect(zsh).toMatch(/show\)[\s\S]*?_skillkit_complete_ref/);
     // fish: show should have skill ref completion
     expect(fish).toContain("__fish_seen_subcommand_from show");
+  });
+
+  it("AC12: `costrict` agent is present in all three shell completion scripts for --agent option", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("costrict");
+    expect(zsh).toContain("costrict");
+    expect(fish).toContain("costrict");
   });
 });

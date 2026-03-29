@@ -247,8 +247,14 @@ The `--agent` flag (for `download`) and the top-level `agent` field (for `sync`)
 | `copilot` (default) | `.github/skills/<author>/<name>/` | `.github/skills/anthropics/mcp-builder/` |
 | `claude` | `.claude/skills/<author>/<name>/` | `.claude/skills/anthropics/mcp-builder/` |
 | `roo` | `.roo/skills/<author>/<name>/` | `.roo/skills/anthropics/mcp-builder/` |
+| `costrict` | `.roo/skills/<author>/<name>/` | `.roo/skills/anthropics/mcp-builder/` |
 
 `--output <path>` always overrides the agent-derived path for the `download` command. Resolved in `cli/src/lib/agent-paths.ts#resolveInstallPath`.
+
+> **Agent Aliases:** `costrict` is an alias for `roo` — it shares the same install paths and
+> all underlying behavior. Aliases are declared in `AGENT_ALIASES` in
+> `cli/src/lib/agent-paths.ts` and are automatically reflected in `AGENT_PATHS`,
+> `AGENT_GLOBAL_PATHS`, and all completion scripts.
 
 ### Interactive Mode: `--agent`, `--global`, and `--output` Pre-selection
 

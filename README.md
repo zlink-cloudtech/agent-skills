@@ -170,6 +170,7 @@ Skills already installed are marked with an `[installed]` badge. Use `--agent <t
 | GitHub Copilot (default) | `.github/skills/<author>/<name>/` |
 | Claude | `.claude/skills/<author>/<name>/` |
 | Roo | `.roo/skills/<author>/<name>/` |
+| Costrict _(alias for Roo)_ | `.roo/skills/<author>/<name>/` |
 | Custom | Use `--output <path>` to override |
 
 ### `@zlink-cloudtech/skills-registry` — Backend

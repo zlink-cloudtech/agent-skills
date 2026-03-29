@@ -150,4 +150,33 @@ describe("skillkit installed", () => {
     expect(output).toMatch(/4\.0\.0/);
     expect(output).toMatch(/org\/global-skill/);
   });
+
+  it("AC6: --agent costrict reads from .roo/skills (costrict is an alias for roo)", async () => {
+    const tmpDir = getPath();
+    // costrict reuses roo's path (.roo/skills)
+    const skillsBase = path.join(tmpDir, ".roo", "skills");
+    await writeMeta(skillsBase, {
+      version: 1,
+      skills: {
+        "costrict-skill": {
+          ref: "org/costrict-skill",
+          version: "1.0.0",
+          installedAt: "2026-03-29T08:00:00.000Z",
+        },
+      },
+    });
+
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+    let output: string;
+    try {
+      output = await runInstalled(["installed", "--agent", "costrict"]);
+    } finally {
+      process.chdir(originalCwd);
+    }
+
+    expect(output).toMatch(/costrict-skill/);
+    expect(output).toMatch(/1\.0\.0/);
+    expect(output).toMatch(/org\/costrict-skill/);
+  });
 });
