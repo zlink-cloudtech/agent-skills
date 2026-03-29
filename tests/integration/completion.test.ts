@@ -122,4 +122,18 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("--global");
     expect(fish).toContain("--global");
   });
+
+  it("AC11: `show` command completes skill refs from registry in all three shell completion scripts", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    // bash: show case should call _skillkit_list_skills
+    expect(bash).toMatch(/show\)[\s\S]*?_skillkit_list_skills/);
+    // zsh: show case should use _skillkit_complete_ref
+    expect(zsh).toContain("show)");
+    expect(zsh).toMatch(/show\)[\s\S]*?_skillkit_complete_ref/);
+    // fish: show should have skill ref completion
+    expect(fish).toContain("__fish_seen_subcommand_from show");
+  });
 });
