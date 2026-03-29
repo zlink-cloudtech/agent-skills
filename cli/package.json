@@ -1,6 +1,6 @@
 {
   "name": "@zlink-cloudtech/skillkit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "CLI tool for managing agent skills",
   "bin": {
     "skillkit": "./bin/skillkit.js"
