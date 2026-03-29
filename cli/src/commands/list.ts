@@ -23,8 +23,7 @@ export function registerList(program: Command): void {
         const verW = Math.max(7, ...skills.map((s) => s.latestVersion.length));
         const dlHeader = "DOWNLOADS";
 
-        const header =
-          "NAME".padEnd(nameW) + "  " + "VERSION".padEnd(verW) + "  " + dlHeader;
+        const header = "NAME".padEnd(nameW) + "  " + "VERSION".padEnd(verW) + "  " + dlHeader;
         const divider = "-".repeat(header.length);
 
         process.stdout.write(header + "\n");
