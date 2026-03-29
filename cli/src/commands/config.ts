@@ -1,5 +1,6 @@
 import type { Command } from "commander";
 import { writeConfig, CONFIG_PATH } from "../lib/config-file.js";
+import { listUpdateCheckerProtocols } from "../lib/update-checker-plugin.js";
 
 /** skillkit config set-token <token> | set-registry <url> */
 export function registerConfig(program: Command): void {
@@ -58,6 +59,27 @@ export function registerConfig(program: Command): void {
       try {
         await writeConfig({ checkUpdates });
         console.log(`Update check ${checkUpdates ? "enabled" : "disabled"} in ${CONFIG_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
+
+  config
+    .command("set-update-protocol <protocol>")
+    .description("Set the update-checker protocol (e.g. github-release)")
+    .action(async (protocol: string) => {
+      const known = listUpdateCheckerProtocols();
+      if (!known.includes(protocol.toLowerCase())) {
+        process.stderr.write(
+          `Warning: "${protocol}" is not a registered protocol. ` +
+            `Known protocols: ${known.join(", ")}.\n` +
+            `The value will be saved — register the protocol before the next update check.\n`,
+        );
+      }
+      try {
+        await writeConfig({ updateProtocol: protocol.toLowerCase() });
+        console.log(`Update protocol set to "${protocol.toLowerCase()}" in ${CONFIG_PATH}`);
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);
         process.exitCode = 1;

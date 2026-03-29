@@ -100,6 +100,7 @@ describe("skillkit upload", () => {
       registry: server.baseUrl,
       checkUpdates: false,
       releaseToken: "",
+      updateProtocol: "github-release",
     });
   });
 
@@ -130,6 +131,7 @@ describe("skillkit upload", () => {
       registry: server.baseUrl,
       checkUpdates: false,
       releaseToken: "",
+      updateProtocol: "github-release",
     });
 
     await runUpload(["upload", "--no-auth", MOCK_SKILL_DIR]);
