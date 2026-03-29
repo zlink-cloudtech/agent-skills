@@ -265,6 +265,21 @@ CI enforces the full suite regardless of local hooks.
 > | `pnpm lint:prettier` | Prettier format check |
 > | `pnpm lint:md` | Markdown lint (`markdownlint-cli2`) |
 
+> **IMPORTANT — Shell completion sync rule:** `cli/src/commands/completion.ts` contains
+> the embedded bash, zsh, and fish completion scripts. Whenever a CLI command or option
+> is **added, removed, or renamed**, the completion scripts **must be updated in the same
+> commit**. The three sources of truth are:
+>
+> | Change | What to update in `completion.ts` |
+> |--------|-----------------------------------|
+> | New subcommand added | Add to `commands` variable (bash), `_describe` list (zsh), `complete … -a <cmd>` lines (fish) |
+> | New option on a subcommand | Add to the `case` block for that subcommand (bash), `_arguments` list (zsh), `complete … -l <opt>` lines (fish); if the option takes a value, also handle `prev` matching (bash) |
+> | Option removed or renamed | Remove/rename in all three shell blocks and update `_filter_used_options` (bash) / `__fish_option_seen` guards (fish) |
+> | Subcommand removed | Remove its `case` entry (bash), `args` block (zsh), and all `complete … __fish_seen_subcommand_from` lines (fish) |
+>
+> Always add or update the corresponding test in `tests/integration/completion.test.ts`
+> to assert the new flag/command is present in all affected shell scripts.
+
 ---
 
 ## Common Commands

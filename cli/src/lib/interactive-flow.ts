@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
-import { downloadExtractRecord } from "./installer.js";
+import { downloadExtract } from "./installer.js";
+import { setInstalledEntry } from "./meta-store.js";
 import { select, checkbox, confirm } from "@inquirer/prompts";
 import type { AgentName } from "./agent-paths.js";
 import { AGENT_PATHS } from "./agent-paths.js";
@@ -58,6 +59,22 @@ export async function runInteractiveAgentSelect(opts: { agent?: AgentName }): Pr
       name,
       value: name,
     })),
+  });
+}
+
+/**
+ * Prompt the user to select the installation scope: project-local or global.
+ * Skips the prompt when opts.global is already set (--global flag was passed).
+ * Returns true for global (home directory), false for project-local.
+ */
+export async function runInstallTypeSelect(opts: { global?: boolean }): Promise<boolean> {
+  if (opts.global !== undefined) return opts.global;
+  return select<boolean>({
+    message: "Select installation scope:",
+    choices: [
+      { name: "Project-local  (installed under the current working directory)", value: false },
+      { name: "Global         (installed in your home directory)", value: true },
+    ],
   });
 }
 
@@ -122,7 +139,11 @@ export async function runConfirmStep(
   session: InteractiveDownloadSession,
   entries: SkillCatalogEntry[],
 ): Promise<boolean> {
-  process.stdout.write(`\nReady to install ${entries.length} skill(s) → agent: ${session.agent}\n`);
+  const scopeLabel =
+    session.global === true ? " (global)" : session.global === false ? " (project-local)" : "";
+  process.stdout.write(
+    `\nReady to install ${entries.length} skill(s) \u2192 agent: ${session.agent}${scopeLabel}\n`,
+  );
   for (const entry of entries) {
     const warning = entry.isInstalled ? "  ⚠ already installed" : "";
     process.stdout.write(`  • ${entry.ref}  v${entry.latestVersion}${warning}\n`);
@@ -132,44 +153,63 @@ export async function runConfirmStep(
 }
 
 /**
- * Install each skill in the confirmed selection using parallel execution.
- * Continues on per-skill failure (Promise.allSettled semantics, FR-013, FR-014).
+ * Install each skill in the confirmed selection.
+ *
+ * Phase 1 — parallel: download + extract all skills concurrently.
+ * Phase 2 — sequential: write each successful install to the meta store.
+ *
+ * Splitting the phases prevents the read-modify-write race condition that
+ * occurs when multiple concurrent calls to setInstalledEntry each read the
+ * same initial meta state and overwrite one another's entries (T041).
  */
 export async function installSelectedSkills(
   session: InteractiveDownloadSession,
   entries: SkillCatalogEntry[],
   opts: { client: RegistryClient; skillsBase: string; force?: boolean },
 ): Promise<InstallationOutcome[]> {
-  const results = await Promise.allSettled(
-    entries.map(async (entry): Promise<InstallationOutcome> => {
+  // Phase 1: parallel downloads (no meta writes)
+  type DownloadResult = { ref: string; name: string; version: string; installDir: string };
+  const downloadResults = await Promise.allSettled(
+    entries.map(async (entry): Promise<DownloadResult> => {
       const [author, name] = entry.ref.split("/");
       const version = entry.latestVersion;
       const installDir = path.join(opts.skillsBase, name);
 
       const meta = await opts.client.getVersion(author, name, version);
-      await downloadExtractRecord({
+      await downloadExtract({
         client: opts.client,
         author,
         name,
         version,
         sha256: (meta as { sha256: string }).sha256,
         installDir,
-        skillsBase: opts.skillsBase,
-        ref: entry.ref,
       });
-      return { ref: entry.ref, version, success: true, installDir };
+      return { ref: entry.ref, name, version, installDir };
     }),
   );
 
-  return results.map((result, i) => {
-    if (result.status === "fulfilled") return result.value;
-    return {
-      ref: entries[i].ref,
-      version: entries[i].latestVersion,
-      success: false,
-      error: (result.reason as Error).message,
-    };
-  });
+  // Phase 2: sequential meta writes to avoid race condition
+  const outcomes: InstallationOutcome[] = [];
+  for (let i = 0; i < downloadResults.length; i++) {
+    const result = downloadResults[i];
+    if (result.status === "fulfilled") {
+      const { ref, name, version, installDir } = result.value;
+      await setInstalledEntry(opts.skillsBase, name, {
+        ref,
+        version,
+        installedAt: new Date().toISOString(),
+      });
+      outcomes.push({ ref, version, success: true, installDir });
+    } else {
+      outcomes.push({
+        ref: entries[i].ref,
+        version: entries[i].latestVersion,
+        success: false,
+        error: (result.reason as Error).message,
+      });
+    }
+  }
+  return outcomes;
 }
 
 /**

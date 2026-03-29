@@ -3,7 +3,7 @@
 **Purpose**: Centralized index of all authoritative documentation for the project. Enables AI agents to quickly locate relevant context without scanning the entire codebase.
 
 **Template Version**: 2.0.0
-**Version**: 1.3.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-03-28
+**Version**: 1.3.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-03-29
 **Maintained By**: zlink-cloudtech
 **Review Frequency**: After each major feature completion
 
@@ -47,10 +47,10 @@ skill tarballs.
 |-----------|----------|------------|---------|
 | Skills Registry API | `backend/` | Express + TypeScript | REST API for storing and serving skill packages |
 | skillkit CLI | `cli/` | Commander.js + TypeScript | CLI for downloading, uploading, and managing skills; `download` supports interactive mode (no-arg) via `@inquirer/prompts` |
-| Interactive Flow Module | `cli/src/lib/interactive-flow.ts` | TypeScript | Orchestrates the full interactive download pipeline: agent-select → skill-select → review → confirm → install → report |
+| Interactive Flow Module | `cli/src/lib/interactive-flow.ts` | TypeScript | Orchestrates the full interactive download pipeline: agent-select → install-type-select → skill-select → review → confirm → install → report; exposes `runInstallTypeSelect` for project-local/global scope prompt |
 | Skill Catalog Builder | `cli/src/lib/catalog.ts` | TypeScript | Builds `SkillCatalogEntry[]` from registry + local metadata; resolves installed badges |
 | ASCII Header Renderer | `cli/src/lib/ascii-header.ts` | TypeScript | Renders figlet ASCII header with brand product name and CLI version |
-| Interactive Session Model | `cli/src/lib/interactive-session.ts` | TypeScript | Defines `InteractiveDownloadSession` interface and stateless state-transition helpers |
+| Interactive Session Model | `cli/src/lib/interactive-session.ts` | TypeScript | Defines `InteractiveDownloadSession` interface (incl. `global` field) and stateless state-transition helpers; steps: agent-select → install-type-select → skill-select → review → confirm → installing → completed/cancelled/failed |
 | Integration Tests | `tests/` | Vitest | End-to-end user-story verification |
 | Skill Packages | `skills/` | Markdown + JSON | Local skill packages (mcp-builder, skill-creator, readme-creator) |
 
@@ -80,7 +80,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 | Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-28 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
 | Architecture Document | `docs/architecture.md` | ✅ Active | 2026-03-22 | System context (C4 L1/L2), container responsibilities, data model, storage layout, security model |
 | API Reference | `docs/api-reference.md` | ✅ Active | 2026-03-22 | All 5 REST endpoints with request/response shapes, auth model, error codes, type definitions |
-| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-28 | Backend env vars, ~/.skillkitrc.json schema, .skillkit.yaml format, agent install paths |
+| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-29 | Backend env vars, ~/.skillkitrc.json schema, .skillkit.yaml format, agent install paths, interactive mode --agent/--global/--output pre-selection |
 | Brand Configuration Guide | `docs/brand-configuration.md` | ✅ Active | 2026-03-27 | User-facing guide: brand profile fields, visible effects, apply/preview/check workflow, step-by-step white-labeling |
 
 ### 📐 Configuration & Infrastructure
@@ -97,7 +97,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Integration Tests | `tests/integration/` | ✅ Active | 2026-03-28 | Vitest tests for all CLI user stories (download, upload, list, show, init, config, sync, interactive download) |
+| Integration Tests | `tests/integration/` | ✅ Active | 2026-03-29 | Vitest tests for all CLI user stories (download, upload, list, show, init, config, sync, interactive download including install-type-select step) |
 | Sync Integration Tests | `tests/integration/sync.test.ts` | ✅ Active | 2026-03-22 | US6: batch install, version pinning, partial failure, sync init (8 AC) |
 | Test Fixtures | `tests/fixtures/mock-skill/` | ✅ Active | 2026-03-21 | Mock skill package (skill.json + SKILL.md) used in test suite |
 | Vitest Config | `tests/vitest.config.ts` | ✅ Active | 2026-03-21 | Test runner configuration (include patterns, timeout, environment) |
@@ -122,7 +122,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 | Architecture Decision Records | `docs/adr/` | ✅ Active | 2026-03-28 | ADR-001 through ADR-012: filesystem storage, SHA256 integrity, semver sort, single token, type-only imports, YAML format, multer upload, node:crypto, Docker container image, brand config, @inquirer/prompts interactive select, figlet ASCII header |
 | ADR-011: @inquirer/prompts | `docs/adr/ADR-011-inquirer-prompts-interactive-select.md` | ✅ Active | 2026-03-28 | Decision to use @inquirer/prompts for interactive multi-select; review-step workaround; alternatives rejected |
 | ADR-012: figlet ASCII Header | `docs/adr/ADR-012-figlet-ascii-header.md` | ✅ Active | 2026-03-28 | Decision to use figlet for ASCII logo rendering; brand configurability integration; alternatives rejected |
-| Quickstart Guide | `docs/quickstart.md` | ✅ Active | 2026-03-28 | Getting started for consumers, skill authors, and teams using batch sync |
+| Quickstart Guide | `docs/quickstart.md` | ✅ Active | 2026-03-29 | Getting started for consumers, skill authors, and teams using batch sync; interactive flow includes install-scope selection step |
 
 ---
 

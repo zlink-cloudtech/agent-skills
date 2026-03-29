@@ -8,11 +8,39 @@ import { extractSkill } from "./packager.js";
 import { setInstalledEntry } from "./meta-store.js";
 
 /**
+ * Download a skill tarball, verify its SHA-256 checksum, and extract it to
+ * `installDir`. Does NOT write to the meta store.
+ *
+ * Use this in batch installs (e.g. `installSelectedSkills`) where meta writes
+ * must happen sequentially to avoid a read-modify-write race condition.
+ */
+export async function downloadExtract(params: {
+  client: RegistryClient;
+  author: string;
+  name: string;
+  version: string;
+  sha256: string;
+  installDir: string;
+}): Promise<void> {
+  const { client, author, name, version, sha256, installDir } = params;
+  const stream = await client.downloadTarball(author, name, version);
+  const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.tgz`);
+  try {
+    const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
+    await pipeline(nodeStream, fs.createWriteStream(tempPath));
+    await extractSkill(tempPath, installDir, sha256, ["skill.json"]);
+  } finally {
+    await fs.promises.rm(tempPath, { force: true });
+  }
+}
+
+/**
  * Download a skill tarball, verify its SHA-256 checksum, extract it to
  * `installDir`, and record the installation in the meta store.
  *
- * Shared by the non-interactive (`download <ref>`) and interactive
- * (`installSelectedSkills`) branches to avoid code duplication (T041).
+ * Shared by the non-interactive (`download <ref>`) branch.
+ * For batch interactive installs, use `downloadExtract` + `setInstalledEntry`
+ * sequentially to avoid meta write race conditions (T041).
  */
 export async function downloadExtractRecord(params: {
   client: RegistryClient;
@@ -24,19 +52,11 @@ export async function downloadExtractRecord(params: {
   skillsBase: string;
   ref: string;
 }): Promise<void> {
-  const { client, author, name, version, sha256, installDir, skillsBase, ref } = params;
-  const stream = await client.downloadTarball(author, name, version);
-  const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.tgz`);
-  try {
-    const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
-    await pipeline(nodeStream, fs.createWriteStream(tempPath));
-    await extractSkill(tempPath, installDir, sha256, ["skill.json"]);
-    await setInstalledEntry(skillsBase, name, {
-      ref,
-      version,
-      installedAt: new Date().toISOString(),
-    });
-  } finally {
-    await fs.promises.rm(tempPath, { force: true });
-  }
+  const { skillsBase, ref, name, version } = params;
+  await downloadExtract(params);
+  await setInstalledEntry(skillsBase, name, {
+    ref,
+    version,
+    installedAt: new Date().toISOString(),
+  });
 }
