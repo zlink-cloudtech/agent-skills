@@ -2,10 +2,10 @@
 
 ## `skillkit download <ref> [options]`
 
-Download and install a skill from the registry.
+Download and install a skill from the registry or a local path.
 
 **Arguments:**
-- `<ref>` — `<author>/<name>` or `<author>/<name>@<version>`
+- `<ref>` — `<author>/<name>`, `<author>/<name>@<version>`, or `file:///path/to/skill`
 
 **Options:**
 
@@ -21,6 +21,12 @@ Download and install a skill from the registry.
 skillkit download anthropics/mcp-builder
 skillkit download anthropics/mcp-builder@1.0.0 --agent claude
 skillkit download anthropics/mcp-builder --output /workspace/.skills/
+
+# Install from a local skill directory
+skillkit download file:///path/to/my-skill --agent copilot
+
+# Install from a pre-built .tgz tarball
+skillkit download file:///path/to/skill-package.tgz --output ./skills/
 ```
 
 ---

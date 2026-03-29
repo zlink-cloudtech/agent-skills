@@ -8,6 +8,7 @@ import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
 import { getInstalledVersion } from "../lib/meta-store.js";
 import { downloadExtractRecord } from "../lib/installer.js";
+import { resolveLocalPath, readLocalManifest, installFromLocalPath, skillShortName } from "../lib/local-install.js";
 import { renderHeader } from "../lib/ascii-header.js";
 import { buildCatalogEntries } from "../lib/catalog.js";
 import {
@@ -50,12 +51,41 @@ export function registerDownload(program: Command): void {
           ? (opts.agent as AgentName)
           : await runInteractiveAgentSelect({});
 
+        const agentOpts = { agent: agentName, output: opts.output, global: opts.global };
+        const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
+
+        // ── Local install branch: ref begins with "file://" ───────────────────
+        if (ref.startsWith("file://")) {
+          const localPath = resolveLocalPath(ref);
+          const manifest = await readLocalManifest(localPath);
+          const skillName = skillShortName(manifest.name);
+          const installDir = path.join(skillsBase, skillName);
+
+          if (!opts.force) {
+            const installedVersion = await getInstalledVersion(skillsBase, skillName);
+            if (installedVersion === manifest.version) {
+              try {
+                await fs.promises.access(installDir);
+                // Already at same version — skip (same behaviour as registry path)
+                return;
+              } catch {
+                // Directory gone — fall through and reinstall
+              }
+            }
+          }
+
+          await installFromLocalPath({ localPath, installDir, skillsBase, manifest });
+          process.stdout.write(
+            `✓ Installed ${manifest.name}@${manifest.version} → ${installDir}\n`,
+          );
+          return;
+        }
+
+        // ── Registry install branch ────────────────────────────────────────────
         const skillRef = parseRef(ref);
         const config = await readConfig();
         const client = new RegistryClient(config.registry, config.token || undefined);
 
-        const agentOpts = { agent: agentName, output: opts.output, global: opts.global };
-        const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
         const installDir = path.join(skillsBase, skillRef.name);
 
         // Resolve version: use specified or fetch latest
