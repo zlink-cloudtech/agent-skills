@@ -42,7 +42,17 @@ describe("skillkit completion", () => {
   it("AC2: bash completion script includes all top-level commands", async () => {
     const { stdout } = await runCompletion(["completion", "bash"]);
 
-    const commands = ["download", "upload", "list", "show", "init", "config", "sync", "installed", "completion"];
+    const commands = [
+      "download",
+      "upload",
+      "list",
+      "show",
+      "init",
+      "config",
+      "sync",
+      "installed",
+      "completion",
+    ];
     for (const cmd of commands) {
       expect(stdout).toContain(cmd);
     }
@@ -82,5 +92,23 @@ describe("skillkit completion", () => {
     expect(stderr).toContain("unsupported shell");
     expect(stderr).toContain("powershell");
     expect(process.exitCode).toBe(1);
+  });
+
+  it("AC8: bash completion filters out already-used options", async () => {
+    const { stdout } = await runCompletion(["completion", "bash"]);
+
+    // Verify the filter function exists
+    expect(stdout).toContain("_filter_used_options");
+    expect(stdout).toContain("used_opts+=");
+  });
+
+  it("AC9: fish completion excludes already-used options with __fish_option_seen", async () => {
+    const { stdout } = await runCompletion(["completion", "fish"]);
+
+    // Verify fish completion uses deduplication
+    expect(stdout).toContain("not __fish_option_seen --agent");
+    expect(stdout).toContain("not __fish_option_seen --output");
+    expect(stdout).toContain("not __fish_option_seen --force");
+    expect(stdout).toContain("not __fish_option_seen --config");
   });
 });
