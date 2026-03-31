@@ -11,9 +11,12 @@ import { registerAdd } from "./commands/add.js";
 import { registerCompletion } from "./commands/completion.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
 
+// Ensure built-in update-checker plugins are registered at startup.
+import "./lib/update-checker-plugin.js";
+
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("0.1.0");
+program.name("skillkit").description("Agent skills package manager").version("1.0.8");
 
 registerDownload(program);
 registerUpload(program);

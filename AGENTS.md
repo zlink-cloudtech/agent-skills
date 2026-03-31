@@ -206,6 +206,7 @@ SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json releaseToken  >  "" (unau
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
 | `skillkit config set-release-token <token>` | Persist GitHub Releases bearer token to `~/.skillkitrc.json` (for private repos) |
 | `skillkit config set-update-check <true\|false>` | Enable or disable the automatic update check |
+| `skillkit config set-update-protocol <protocol>` | Set the update-checker protocol plugin (default: `github-release`) |
 | `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
 | `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml` |
@@ -237,6 +238,7 @@ SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json releaseToken  >  "" (unau
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
 | `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, fish, default, error) |
+| `tests/integration/update-checker-plugin.test.ts` | update-checker plugin framework, protocol dispatch, config set-update-protocol |
 
 ---
 
@@ -287,6 +289,20 @@ CI enforces the full suite regardless of local hooks.
 >
 > Always add or update the corresponding test in `tests/integration/completion.test.ts`
 > to assert the new flag/command is present in all affected shell scripts.
+
+> **IMPORTANT — skillkit-guide skill sync rule:** `skills/zlink-cloudtech/skillkit-guide/`
+> contains user-facing documentation for the CLI in skill form. Whenever a CLI command,
+> subcommand option, config field, or environment variable is **added, removed, or renamed**,
+> the following files in that skill **must be updated in the same commit**:
+>
+> | Change | What to update in `skillkit-guide/` |
+> |--------|-------------------------------------|
+> | New subcommand added | Add to the workflow section in `SKILL.md` and add a full entry in `references/cli-commands.md` |
+> | New `config` subcommand | Add entry in `references/cli-commands.md` under the `config` section |
+> | New config field in `~/.skillkitrc.json` | Add to the config fields table in `references/configuration.md` |
+> | New environment variable | Add to the env vars table in `references/configuration.md` and the list in `SKILL.md` |
+> | Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
+> | New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
 
 ---
 

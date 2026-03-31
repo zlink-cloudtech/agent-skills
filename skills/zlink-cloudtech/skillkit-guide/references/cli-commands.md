@@ -223,3 +223,39 @@ skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 **Notes:**
 - If no shell is specified, the bash script is output (default).
 - Unsupported shell names print an error and exit with a non-zero status.
+
+---
+
+## `skillkit config set-release-token <token>`
+
+Persist a GitHub Releases bearer token to `~/.skillkitrc.json` (used for private repos).
+
+```bash
+skillkit config set-release-token ghp_xxxxxxxxxxxxx
+```
+
+Alternatively, set `SKILLKIT_RELEASE_TOKEN` as an environment variable.
+
+---
+
+## `skillkit config set-update-check <true|false>`
+
+Enable or disable the automatic update check that runs after each command.
+
+```bash
+skillkit config set-update-check false   # disable
+skillkit config set-update-check true    # re-enable
+```
+
+---
+
+## `skillkit config set-update-protocol <protocol>`
+
+Set the protocol plugin used by the update checker (default: `github-release`).
+
+```bash
+skillkit config set-update-protocol github-release   # built-in default
+skillkit config set-update-protocol my-custom-protocol
+```
+
+See the `zlink-cloudtech/update-checker-plugin-guide` skill for how to build custom protocol plugins.

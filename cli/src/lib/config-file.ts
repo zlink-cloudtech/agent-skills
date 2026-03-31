@@ -25,8 +25,9 @@ export async function readConfig(): Promise<Required<CliConfig>> {
   const registry = process.env.SKILLKIT_REGISTRY ?? fileConfig.registry ?? DEFAULT_REGISTRY;
   const checkUpdates = fileConfig.checkUpdates ?? true;
   const releaseToken = process.env.SKILLKIT_RELEASE_TOKEN ?? fileConfig.releaseToken ?? "";
+  const updateProtocol = fileConfig.updateProtocol ?? "github-release";
 
-  return { token, registry, checkUpdates, releaseToken };
+  return { token, registry, checkUpdates, releaseToken, updateProtocol };
 }
 
 /** Merges `patch` into the persisted config file and writes it with mode 600. FR-008/FR-009 */

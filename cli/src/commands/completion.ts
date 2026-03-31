@@ -121,9 +121,19 @@ _skillkit_completion() {
       ;;
     config)
       if [[ \${COMP_CWORD} -eq 2 ]]; then
-        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check" -- "\${cur}"))
+        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check set-update-protocol" -- "\${cur}"))
         return 0
       fi
+      case "\${prev}" in
+        set-update-check)
+          COMPREPLY=($(compgen -W "true false" -- "\${cur}"))
+          return 0
+          ;;
+        set-update-protocol)
+          COMPREPLY=($(compgen -W "github-release" -- "\${cur}"))
+          return 0
+          ;;
+      esac
       ;;
     sync)
       if [[ \${COMP_CWORD} -eq 2 && "\${cur}" != -* ]]; then
@@ -235,8 +245,14 @@ _skillkit() {
           _arguments '*:skill ref:_skillkit_complete_ref'
           ;;
         config)
-          local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL' 'set-release-token:Save GitHub Releases bearer token' 'set-update-check:Enable or disable automatic update checks')
-          _describe 'subcommand' subcommands
+          if [[ \${#words} -eq 3 ]]; then
+            local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL' 'set-release-token:Save GitHub Releases bearer token' 'set-update-check:Enable or disable automatic update checks' 'set-update-protocol:Set update-checker protocol')
+            _describe 'subcommand' subcommands
+          elif [[ \${words[2]} == 'set-update-check' ]]; then
+            _arguments '*:value:(true false)'
+          elif [[ \${words[2]} == 'set-update-protocol' ]]; then
+            _arguments '*:protocol:(github-release)'
+          fi
           ;;
         sync)
           _arguments \\
@@ -317,10 +333,15 @@ complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option
 complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installations"
 
 # config subcommands
-complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-token       -d "Save auth token"
-complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-registry    -d "Save registry URL"
-complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-release-token -d "Save GitHub Releases bearer token"
-complete -c skillkit -n "__fish_seen_subcommand_from config" -a set-update-check -d "Enable or disable automatic update checks"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-token           -d "Save auth token"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-registry        -d "Save registry URL"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-release-token   -d "Save GitHub Releases bearer token"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-update-check    -d "Enable or disable automatic update checks"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-update-protocol -d "Set update-checker protocol"
+# config set-update-check argument
+complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-check" -a "true false" -d "Enable or disable update checks"
+# config set-update-protocol argument
+complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-protocol" -a "github-release" -d "Built-in update-checker protocol"
 
 # installed options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"
