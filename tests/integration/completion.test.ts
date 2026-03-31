@@ -177,4 +177,14 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("github-release");
     expect(fish).toContain("github-release");
   });
+
+  it("AC16: config completion includes show subcommand in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("show");
+    expect(zsh).toContain("show");
+    expect(fish).toContain("show");
+  });
 });

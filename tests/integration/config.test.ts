@@ -202,6 +202,52 @@ describe("skillkit config", () => {
     expect(stderrOutput).toContain('"maybe"');
   });
 
+  it("AC10: config show prints file path and content when file exists", async () => {
+    const fileContent = JSON.stringify(
+      { token: "my-token", registry: "https://registry.example.com" },
+      null,
+      2,
+    );
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(fileContent as unknown as string);
+
+    let stdoutOutput = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      stdoutOutput += String(chunk);
+      return true;
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      stdoutOutput += args.join(" ") + "\n";
+    });
+    try {
+      await runConfig(["show"]);
+    } finally {
+      stdoutSpy.mockRestore();
+      logSpy.mockRestore();
+    }
+
+    expect(stdoutOutput).toContain(CONFIG_PATH);
+    expect(stdoutOutput).toContain(fileContent);
+  });
+
+  it("AC11: config show prints file path and no-file message when file does not exist", async () => {
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    let stdoutOutput = "";
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      stdoutOutput += args.join(" ") + "\n";
+    });
+    try {
+      await runConfig(["show"]);
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(stdoutOutput).toContain(CONFIG_PATH);
+    expect(stdoutOutput).toContain("no config file found");
+  });
+
   it("returns true when latest patch is higher", () => {
     expect(isNewerVersion("1.0.0", "1.0.1")).toBe(true);
   });
