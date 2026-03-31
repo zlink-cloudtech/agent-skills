@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadBrandConfig, resolveActiveProfile } from "./lib/brand-config.js";
-import { loadInventory, resolveFieldFiles } from "./lib/brand-inventory.js";
+import { loadInventory, resolveFieldFiles, resolveSymlinks } from "./lib/brand-inventory.js";
 import { rewriteFile, assertSafeTarget } from "./lib/brand-rewriter.js";
 import { validateProfile } from "./lib/brand-validators.js";
 import type { BrandProfile } from "./lib/brand-config.js";
@@ -127,43 +127,43 @@ export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
 
   // Process symlinks declared in inventory
   const symlinkResults: Array<{ link: string; target: string }> = [];
-  if (inventory.symlinks) {
-    const activeProfileName = profileOverride ?? config.active;
-    for (const entry of inventory.symlinks) {
-      const targetName = entry.target.replace(/\{profile\}/g, activeProfileName);
-      const linkPath = path.isAbsolute(entry.file)
-        ? entry.file
-        : path.join(repoRoot, entry.file);
-      const targetPath = path.isAbsolute(targetName) ? targetName : path.join(repoRoot, targetName);
+  const resolvedLinks = resolveSymlinks(inventory, profileOverride ?? config.active);
+  for (const entry of resolvedLinks) {
+    const linkPath = path.isAbsolute(entry.link)
+      ? entry.link
+      : path.join(repoRoot, entry.link);
+    const targetPath = path.isAbsolute(entry.target)
+      ? entry.target
+      : path.join(repoRoot, entry.target);
 
-      assertSafeTarget(linkPath, repoRoot);
-      assertSafeTarget(targetPath, repoRoot);
+    assertSafeTarget(linkPath, repoRoot);
+    assertSafeTarget(targetPath, repoRoot);
 
-      // Verify that the target file exists
-      try {
-        await fs.promises.access(targetPath);
-      } catch {
-        continue; // skip if the profile-specific target file does not exist
-      }
-
-      if (!dryRun) {
-        // Remove existing symlink or regular file at the link path
-        try {
-          const stat = await fs.promises.lstat(linkPath);
-          if (stat.isSymbolicLink() || stat.isFile()) {
-            await fs.promises.unlink(linkPath);
-          }
-        } catch {
-          // link doesn't exist yet — fine
-        }
-
-        // Create a relative symlink so the repo stays portable
-        const relTarget = path.relative(path.dirname(linkPath), targetPath);
-        await fs.promises.symlink(relTarget, linkPath);
-      }
-
-      symlinkResults.push({ link: entry.file, target: targetName });
+    // Verify that the target file exists
+    try {
+      await fs.promises.access(targetPath);
+    } catch {
+      continue; // skip if the profile-specific target file does not exist
     }
+
+    if (!dryRun) {
+      // Remove existing symlink or regular file at the link path
+      try {
+        const stat = await fs.promises.lstat(linkPath);
+        if (stat.isSymbolicLink() || stat.isFile()) {
+          await fs.promises.unlink(linkPath);
+        }
+      } catch {
+        // link doesn't exist yet — fine
+      }
+
+      // Create a relative symlink so the repo stays portable across machines
+      // and clones (absolute symlinks would break when the repo is moved).
+      const relTarget = path.relative(path.dirname(linkPath), targetPath);
+      await fs.promises.symlink(relTarget, linkPath);
+    }
+
+    symlinkResults.push({ link: entry.link, target: entry.target });
   }
 
   if (symlinkResults.length > 0) {

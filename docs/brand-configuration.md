@@ -177,6 +177,37 @@ The brand tooling rewrites brand-bearing *strings* in mapped files. The followin
 
 ---
 
+## Profile-Specific Symlinks (README.md)
+
+Some files are managed as **symlinks** rather than through text substitution. Each profile
+maintains its own version of the file, and `brand:apply` switches the symlink to point at the
+active profile's variant.
+
+**Convention:** for each entry in the `symlinks:` section of `brand-inventory.yaml`, the target
+name uses `{profile}` as a placeholder for the active profile name.
+
+| Symlink | Active profile | Target file |
+|---------|---------------|-------------|
+| `README.md` | `zlink-cloudtech` | `README.md.zlink-cloudtech` |
+| `README.md` | `my-company` | `README.md.my-company` |
+
+### Adding a Profile-Specific README
+
+1. Copy the current README variant to a new file named `README.md.<your-profile>`:
+
+   ```bash
+   cp README.md.zlink-cloudtech README.md.my-company
+   ```
+
+2. Edit `README.md.my-company` with your own branding, badges, and content.
+
+3. Run `pnpm brand:apply --profile my-company` — the tool creates a symlink from `README.md` to `README.md.my-company`.
+
+> **Note:** Because `README.md` is a symlink, it is **not** listed in the text-substitution
+> field mappings. Each profile maintains its own complete README file with its own branding.
+
+---
+
 ## Reference: Default Profile (`zlink-cloudtech`)
 
 The repository ships with one pre-configured profile that reflects the upstream project:

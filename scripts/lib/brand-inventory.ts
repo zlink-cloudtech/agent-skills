@@ -70,7 +70,7 @@ export async function loadInventory(inventoryPath: string): Promise<Inventory> {
           'brand-inventory.yaml: each symlinks entry must have "file" and "target" strings',
         );
       }
-      parsedSymlinks.push({ file: entry.file as string, target: entry.target as string });
+      parsedSymlinks.push({ file: entry.file, target: entry.target });
     }
   }
 
@@ -87,4 +87,26 @@ export async function loadInventory(inventoryPath: string): Promise<Inventory> {
  */
 export function resolveFieldFiles(inventory: Inventory, fieldName: string): InventoryEntry[] {
   return inventory.fields.filter((e) => e.field === fieldName);
+}
+
+export interface ResolvedSymlink {
+  /** The symlink path (relative to repo root). */
+  link: string;
+  /** The resolved target file name (profile placeholder expanded). */
+  target: string;
+}
+
+/**
+ * Expand `{profile}` placeholders in symlink entries and return the resolved
+ * link → target pairs for the given profile name.
+ */
+export function resolveSymlinks(
+  inventory: Inventory,
+  profileName: string,
+): ResolvedSymlink[] {
+  if (!inventory.symlinks) return [];
+  return inventory.symlinks.map((entry) => ({
+    link: entry.file,
+    target: entry.target.replace(/\{profile\}/g, profileName),
+  }));
 }

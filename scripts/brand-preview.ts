@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { loadBrandConfig, resolveActiveProfile, BrandProfile } from "./lib/brand-config.js";
-import { loadInventory, resolveFieldFiles } from "./lib/brand-inventory.js";
+import { loadInventory, resolveFieldFiles, resolveSymlinks } from "./lib/brand-inventory.js";
 import { rewriteFile, assertSafeTarget } from "./lib/brand-rewriter.js";
 import { validateProfile } from "./lib/brand-validators.js";
 import fs from "node:fs";
@@ -97,22 +97,19 @@ export async function previewBrand(opts: PreviewOptions): Promise<PreviewResult>
 
   // Preview symlink changes
   const symlinkResults: Array<{ link: string; target: string }> = [];
-  if (inventory.symlinks) {
-    const activeProfileName = profileOverride ?? config.active;
-    for (const entry of inventory.symlinks) {
-      const targetName = entry.target.replace(/\{profile\}/g, activeProfileName);
-      const targetPath = path.isAbsolute(targetName)
-        ? targetName
-        : path.join(repoRoot, targetName);
+  const resolvedLinks = resolveSymlinks(inventory, profileOverride ?? config.active);
+  for (const entry of resolvedLinks) {
+    const targetPath = path.isAbsolute(entry.target)
+      ? entry.target
+      : path.join(repoRoot, entry.target);
 
-      try {
-        await fs.promises.access(targetPath);
-      } catch {
-        continue;
-      }
-
-      symlinkResults.push({ link: entry.file, target: targetName });
+    try {
+      await fs.promises.access(targetPath);
+    } catch {
+      continue;
     }
+
+    symlinkResults.push({ link: entry.link, target: entry.target });
   }
 
   if (symlinkResults.length > 0) {
