@@ -167,4 +167,14 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("set-update-protocol");
     expect(fish).toContain("set-update-protocol");
   });
+
+  it("AC15: set-update-protocol completion includes github-release in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("github-release");
+    expect(zsh).toContain("github-release");
+    expect(fish).toContain("github-release");
+  });
 });
