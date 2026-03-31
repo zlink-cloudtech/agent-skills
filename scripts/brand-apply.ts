@@ -129,9 +129,7 @@ export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
   const symlinkResults: Array<{ link: string; target: string }> = [];
   const resolvedLinks = resolveSymlinks(inventory, profileOverride ?? config.active);
   for (const entry of resolvedLinks) {
-    const linkPath = path.isAbsolute(entry.link)
-      ? entry.link
-      : path.join(repoRoot, entry.link);
+    const linkPath = path.isAbsolute(entry.link) ? entry.link : path.join(repoRoot, entry.link);
     const targetPath = path.isAbsolute(entry.target)
       ? entry.target
       : path.join(repoRoot, entry.target);

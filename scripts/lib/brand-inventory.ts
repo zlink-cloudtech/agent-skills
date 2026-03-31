@@ -100,10 +100,7 @@ export interface ResolvedSymlink {
  * Expand `{profile}` placeholders in symlink entries and return the resolved
  * link → target pairs for the given profile name.
  */
-export function resolveSymlinks(
-  inventory: Inventory,
-  profileName: string,
-): ResolvedSymlink[] {
+export function resolveSymlinks(inventory: Inventory, profileName: string): ResolvedSymlink[] {
   if (!inventory.symlinks) return [];
   return inventory.symlinks.map((entry) => ({
     link: entry.file,
