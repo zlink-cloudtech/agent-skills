@@ -36,10 +36,26 @@ Provide a multi-stage `backend/Dockerfile` (build context: repo root) that produ
 - The server process runs as the built-in `node` user (UID 1000), not as root.
 - A `.dockerignore` at the repo root excludes `cli/`, `tests/`, `specs/`, `.env`, and `node_modules/` from the build context, keeping context transfer fast and preventing accidental secret leakage.
 
+**Build arguments:**
+
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `NODE_VERSION` | `20` | Node.js major version used as the Alpine base image tag |
+| `NPM_REGISTRY` | _(empty)_ | Optional npm/pnpm registry mirror URL (e.g. `http://npm-registry.home`). When set, `pnpm config set registry <URL>` is run in both build stages before `pnpm install`. When omitted, the default registry (`https://registry.npmjs.org`) is used. |
+
 **Build command (from repo root):**
 
 ```bash
 docker build -f backend/Dockerfile -t skills-registry:latest .
+```
+
+**Build with a custom npm registry mirror:**
+
+```bash
+docker build \
+  --build-arg NPM_REGISTRY=http://npm-registry.home \
+  -f backend/Dockerfile \
+  -t skills-registry:latest .
 ```
 
 **Minimal run example:**
