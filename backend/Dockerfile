@@ -1,12 +1,21 @@
 # ---- Stage 1: Build ----
 # Full workspace install + TypeScript compilation
 ARG NODE_VERSION=20
+# Optional: set a custom npm/pnpm registry mirror (e.g. http://npm-registry.home).
+# If empty, the default registry (https://registry.npmjs.org) is used.
+ARG NPM_REGISTRY
 FROM node:${NODE_VERSION}-alpine AS builder
+
+# Re-declare build-time ARGs that are used inside this stage
+ARG NPM_REGISTRY
 
 WORKDIR /workspace
 
 # Enable pnpm via corepack (avoids a separate npm install step)
 RUN corepack enable
+
+# Configure custom npm/pnpm registry if NPM_REGISTRY build-arg was supplied
+RUN if [ -n "${NPM_REGISTRY}" ]; then pnpm config set registry "${NPM_REGISTRY}"; fi
 
 # Copy workspace manifests first to maximise layer cache hits.
 # A change to source files will NOT invalidate the install layer.
@@ -28,9 +37,15 @@ RUN pnpm --filter @zlinkcloudtech/skills-registry build
 # Lean image with only production dependencies and compiled output
 FROM node:${NODE_VERSION}-alpine AS production
 
+# Re-declare build-time ARGs that are used inside this stage
+ARG NPM_REGISTRY
+
 WORKDIR /app
 
 RUN corepack enable
+
+# Configure custom npm/pnpm registry if NPM_REGISTRY build-arg was supplied
+RUN if [ -n "${NPM_REGISTRY}" ]; then pnpm config set registry "${NPM_REGISTRY}"; fi
 
 # Copy workspace manifests so pnpm can resolve production deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
