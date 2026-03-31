@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadBrandConfig, resolveActiveProfile } from "./lib/brand-config.js";
-import { loadInventory, resolveFieldFiles } from "./lib/brand-inventory.js";
+import { loadInventory, resolveFieldFiles, resolveSymlinks } from "./lib/brand-inventory.js";
 import { rewriteFile, assertSafeTarget } from "./lib/brand-rewriter.js";
 import { validateProfile } from "./lib/brand-validators.js";
 import type { BrandProfile } from "./lib/brand-config.js";
@@ -37,6 +37,8 @@ export interface ApplyResult {
   totalReplacements: number;
   /** Per-file results */
   files: Array<{ file: string; replacements: number; diff?: string }>;
+  /** Symlinks that were created or updated */
+  symlinks?: Array<{ link: string; target: string }>;
 }
 
 /** Apply the brand profile to all mapped repository files. */
@@ -123,6 +125,49 @@ export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
     }
   }
 
+  // Process symlinks declared in inventory
+  const symlinkResults: Array<{ link: string; target: string }> = [];
+  const resolvedLinks = resolveSymlinks(inventory, profileOverride ?? config.active);
+  for (const entry of resolvedLinks) {
+    const linkPath = path.isAbsolute(entry.link) ? entry.link : path.join(repoRoot, entry.link);
+    const targetPath = path.isAbsolute(entry.target)
+      ? entry.target
+      : path.join(repoRoot, entry.target);
+
+    assertSafeTarget(linkPath, repoRoot);
+    assertSafeTarget(targetPath, repoRoot);
+
+    // Verify that the target file exists
+    try {
+      await fs.promises.access(targetPath);
+    } catch {
+      continue; // skip if the profile-specific target file does not exist
+    }
+
+    if (!dryRun) {
+      // Remove existing symlink or regular file at the link path
+      try {
+        const stat = await fs.promises.lstat(linkPath);
+        if (stat.isSymbolicLink() || stat.isFile()) {
+          await fs.promises.unlink(linkPath);
+        }
+      } catch {
+        // link doesn't exist yet — fine
+      }
+
+      // Create a relative symlink so the repo stays portable across machines
+      // and clones (absolute symlinks would break when the repo is moved).
+      const relTarget = path.relative(path.dirname(linkPath), targetPath);
+      await fs.promises.symlink(relTarget, linkPath);
+    }
+
+    symlinkResults.push({ link: entry.link, target: entry.target });
+  }
+
+  if (symlinkResults.length > 0) {
+    result.symlinks = symlinkResults;
+  }
+
   // Activate: update the `active:` field in brand.config.yaml
   if (activate && profileOverride && profileOverride !== config.active && !dryRun) {
     const raw = await fs.promises.readFile(configPath, "utf-8");
@@ -166,6 +211,11 @@ if (process.argv[1] && process.argv[1].endsWith("brand-apply.ts")) {
       }
       for (const f of result.files) {
         process.stdout.write(`  ${f.file} (${f.replacements} replacement(s))\n`);
+      }
+      if (result.symlinks) {
+        for (const s of result.symlinks) {
+          process.stdout.write(`  🔗 ${s.link} → ${s.target}\n`);
+        }
       }
     })
     .catch((err) => {

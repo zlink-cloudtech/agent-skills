@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { loadBrandConfig, resolveActiveProfile, BrandProfile } from "./lib/brand-config.js";
-import { loadInventory, resolveFieldFiles } from "./lib/brand-inventory.js";
+import { loadInventory, resolveFieldFiles, resolveSymlinks } from "./lib/brand-inventory.js";
 import { rewriteFile, assertSafeTarget } from "./lib/brand-rewriter.js";
 import { validateProfile } from "./lib/brand-validators.js";
 import fs from "node:fs";
@@ -27,6 +27,8 @@ export interface PreviewResult {
   plannedChanges: number;
   /** Per-file results */
   files: Array<{ file: string; replacements: number; diff?: string }>;
+  /** Symlinks that would be created or updated */
+  symlinks?: Array<{ link: string; target: string }>;
 }
 
 /** Compute planned brand changes without writing to disk. */
@@ -93,6 +95,27 @@ export async function previewBrand(opts: PreviewOptions): Promise<PreviewResult>
     }
   }
 
+  // Preview symlink changes
+  const symlinkResults: Array<{ link: string; target: string }> = [];
+  const resolvedLinks = resolveSymlinks(inventory, profileOverride ?? config.active);
+  for (const entry of resolvedLinks) {
+    const targetPath = path.isAbsolute(entry.target)
+      ? entry.target
+      : path.join(repoRoot, entry.target);
+
+    try {
+      await fs.promises.access(targetPath);
+    } catch {
+      continue;
+    }
+
+    symlinkResults.push({ link: entry.link, target: entry.target });
+  }
+
+  if (symlinkResults.length > 0) {
+    result.symlinks = symlinkResults;
+  }
+
   return result;
 }
 
@@ -105,7 +128,7 @@ if (process.argv[1] && process.argv[1].endsWith("brand-preview.ts")) {
 
   previewBrand({ configPath, inventoryPath, repoRoot, profile: profileArg })
     .then((result) => {
-      if (result.plannedChanges === 0) {
+      if (result.plannedChanges === 0 && (!result.symlinks || result.symlinks.length === 0)) {
         process.stdout.write("No changes planned.\n");
         return;
       }
@@ -121,6 +144,11 @@ if (process.argv[1] && process.argv[1].endsWith("brand-preview.ts")) {
               .map((l) => `    ${l}`)
               .join("\n") + "\n",
           );
+        }
+      }
+      if (result.symlinks) {
+        for (const s of result.symlinks) {
+          process.stdout.write(`  🔗 ${s.link} → ${s.target}\n`);
         }
       }
     })

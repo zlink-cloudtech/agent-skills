@@ -54,6 +54,7 @@ export function buildBrandConfigYaml(
 /** Build a brand-inventory.yaml string. */
 export function buildInventoryYaml(
   fields: Array<{ field: string; files: string[]; pattern?: string }>,
+  symlinks?: Array<{ file: string; target: string }>,
 ): string {
   const fieldLines = fields
     .map((f) => {
@@ -62,7 +63,14 @@ export function buildInventoryYaml(
       return `  - field: ${f.field}\n    files:\n${fileList}${patternLine}`;
     })
     .join("\n");
-  return `version: 1\nfields:\n${fieldLines}\n`;
+  let yaml = `version: 1\nfields:\n${fieldLines}\n`;
+  if (symlinks && symlinks.length > 0) {
+    const symlinkLines = symlinks
+      .map((s) => `  - file: "${s.file}"\n    target: "${s.target}"`)
+      .join("\n");
+    yaml += `symlinks:\n${symlinkLines}\n`;
+  }
+  return yaml;
 }
 
 /** Write brand.config.yaml and brand-inventory.yaml into dir, and return their paths. */

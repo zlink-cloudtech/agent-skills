@@ -4,6 +4,7 @@
 # Reads the root VERSION file and writes the version string to:
 #   backend/package.json                    (version)
 #   cli/package.json                        (version)
+#   cli/src/index.ts                        (program.version())
 #   charts/skills-registry/Chart.yaml       (version + appVersion)
 #
 # Does NOT commit. Called automatically by version-bump.sh, or run manually
@@ -18,7 +19,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 VERSION_FILE="$REPO_ROOT/VERSION"
 BACKEND_PKG="$REPO_ROOT/backend/package.json"
-CLI_PKG="$REPO_ROOT/cli/package.json"CLI_INDEX="$REPO_ROOT/cli/src/index.ts"CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
+CLI_PKG="$REPO_ROOT/cli/package.json"
+CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
+CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 [[ -f "$VERSION_FILE" ]] || { echo "ERROR: $VERSION_FILE not found" >&2; exit 1; }
 

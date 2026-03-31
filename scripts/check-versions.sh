@@ -5,6 +5,7 @@
 # manifest field is identical to the value in VERSION:
 #   backend/package.json    version
 #   cli/package.json        version
+#   cli/src/index.ts        program.version()
 #   Chart.yaml              version
 #   Chart.yaml              appVersion
 #
