@@ -5,6 +5,7 @@
 # manifest field is identical to the value in VERSION:
 #   backend/package.json    version
 #   cli/package.json        version
+#   cli/src/index.ts        program.version()
 #   Chart.yaml              version
 #   Chart.yaml              appVersion
 #
@@ -22,6 +23,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION_FILE="$REPO_ROOT/VERSION"
 BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
+CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
 CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
@@ -57,14 +59,16 @@ check() {
 
 read_json_version() { node -p "JSON.parse(require('fs').readFileSync('$1','utf8')).version"; }
 read_yaml_field()   { grep "^${2}:" "$1" | awk '{print $2}' | tr -d '"'; }
+read_cli_src_version() { grep '\.version("' "$1" | sed 's/.*\.version("\([^"]*\)").*/\1/'; }
 
 # ── Consistency checks ─────────────────────────────────────────────────────────
 
 echo "── Consistency checks ────────────────────────────"
-check "backend/package.json"  "$(read_json_version "$BACKEND_PKG")"
-check "cli/package.json"      "$(read_json_version "$CLI_PKG")"
-check "Chart.yaml version"    "$(read_yaml_field   "$CHART_YAML" version)"
-check "Chart.yaml appVersion" "$(read_yaml_field   "$CHART_YAML" appVersion)"
+check "backend/package.json"     "$(read_json_version "$BACKEND_PKG")"
+check "cli/package.json"         "$(read_json_version "$CLI_PKG")"
+check "cli/src/index.ts version" "$(read_cli_src_version "$CLI_INDEX")"
+check "Chart.yaml version"       "$(read_yaml_field   "$CHART_YAML" version)"
+check "Chart.yaml appVersion"    "$(read_yaml_field   "$CHART_YAML" appVersion)"
 echo ""
 
 # ── Summary ───────────────────────────────────────────────────────────────────
