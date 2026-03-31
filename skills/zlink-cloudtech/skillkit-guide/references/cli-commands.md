@@ -96,6 +96,28 @@ skillkit init ./my-new-skill
 
 ---
 
+## `skillkit config show`
+
+Display the config file path and its current contents.
+
+```bash
+skillkit config show
+```
+
+**Output example:**
+```
+Config file: /home/alice/.skillkitrc.json
+{
+  "token": "ghp_...",
+  "registry": "https://registry.skills.zlink.dev",
+  "checkUpdates": true
+}
+```
+
+If the config file does not exist yet, the path is still printed with a `(no config file found)` message.
+
+---
+
 ## `skillkit config set-token <token>`
 
 Persist an auth token to `~/.skillkitrc.json`.

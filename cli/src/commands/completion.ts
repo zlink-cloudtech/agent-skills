@@ -121,7 +121,7 @@ _skillkit_completion() {
       ;;
     config)
       if [[ \${COMP_CWORD} -eq 2 ]]; then
-        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check set-update-protocol" -- "\${cur}"))
+        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check set-update-protocol show" -- "\${cur}"))
         return 0
       fi
       case "\${prev}" in
@@ -333,11 +333,12 @@ complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option
 complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installations"
 
 # config subcommands
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-token           -d "Save auth token"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-registry        -d "Save registry URL"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-release-token   -d "Save GitHub Releases bearer token"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-update-check    -d "Enable or disable automatic update checks"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol" -a set-update-protocol -d "Set update-checker protocol"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-token           -d "Save auth token"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-registry        -d "Save registry URL"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-release-token   -d "Save GitHub Releases bearer token"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-update-check    -d "Enable or disable automatic update checks"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-update-protocol -d "Set update-checker protocol"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a show                -d "Show config file location and contents"
 # config set-update-check argument
 complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-check" -a "true false" -d "Enable or disable update checks"
 # config set-update-protocol argument
