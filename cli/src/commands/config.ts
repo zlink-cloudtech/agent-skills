@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import type { Command } from "commander";
 import { writeConfig, CONFIG_PATH } from "../lib/config-file.js";
 import { listUpdateCheckerProtocols } from "../lib/update-checker-plugin.js";
@@ -83,6 +84,24 @@ export function registerConfig(program: Command): void {
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);
         process.exitCode = 1;
+      }
+    });
+
+  config
+    .command("show")
+    .description("Show config file location and its current contents")
+    .action(async () => {
+      console.log(`Config file: ${CONFIG_PATH}`);
+      try {
+        const content = await fs.promises.readFile(CONFIG_PATH, "utf8");
+        console.log(content);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+          console.log("\n(no config file found)");
+        } else {
+          process.stderr.write(`Error: ${(err as Error).message}\n`);
+          process.exitCode = 1;
+        }
       }
     });
 }
