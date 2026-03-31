@@ -30,7 +30,6 @@ fields:
 
   - field: project_name
     files:
-      - "README.md"
       - "AGENTS.md"
       - "docs/dev.md"
       - "docs/quickstart.md"
@@ -53,7 +52,6 @@ fields:
     files:
       - "package.json"
       - "cli/package.json"
-      - "README.md"
       - "AGENTS.md"
       - "docs/dev.md"
       - "docs/quickstart.md"
@@ -82,7 +80,6 @@ fields:
     files:
       - "cli/package.json"
       - "cli/src/lib/update-notifier.ts"
-      - "README.md"
       - "AGENTS.md"
       - "docs/quickstart.md"
       - "charts/skills-registry/Chart.yaml"
@@ -90,7 +87,6 @@ fields:
 
   - field: docker_image
     files:
-      - "README.md"
       - "docs/ci-cd.md"
       - "charts/skills-registry/values.yaml"
       - ".github/workflows/publish.yml"
@@ -107,3 +103,11 @@ fields:
   - field: maintainer_url
     files:
       - "charts/skills-registry/Chart.yaml"
+
+# Symlinks — files managed as profile-specific symlinks.
+# During `brand:apply`, each symlink is created (or updated) to point at the
+# target whose name is derived from the active profile.
+# Use {profile} as a placeholder for the active profile name.
+symlinks:
+  - file: "README.md"
+    target: "README.md.{profile}"

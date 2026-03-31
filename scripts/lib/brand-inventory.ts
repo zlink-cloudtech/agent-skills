@@ -12,9 +12,20 @@ export interface InventoryEntry {
   literal?: boolean;
 }
 
+export interface SymlinkEntry {
+  /** Symlink path (relative to repo root) that will point to a profile-specific target. */
+  file: string;
+  /**
+   * Template for the target file name. Use `{profile}` as placeholder for the
+   * active profile name.  Example: `"README.md.{profile}"`.
+   */
+  target: string;
+}
+
 export interface Inventory {
   version: number;
   fields: InventoryEntry[];
+  symlinks?: SymlinkEntry[];
 }
 
 /** Load and validate brand-inventory.yaml from the given path. */
@@ -41,9 +52,32 @@ export async function loadInventory(inventoryPath: string): Promise<Inventory> {
     throw new Error('brand-inventory.yaml: "fields" must be a non-empty array');
   }
 
+  // Optional symlinks section
+  const symlinks = doc["symlinks"];
+  const parsedSymlinks: SymlinkEntry[] = [];
+  if (symlinks != null) {
+    if (!Array.isArray(symlinks)) {
+      throw new Error('brand-inventory.yaml: "symlinks" must be an array');
+    }
+    for (const entry of symlinks) {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        typeof entry.file !== "string" ||
+        typeof entry.target !== "string"
+      ) {
+        throw new Error(
+          'brand-inventory.yaml: each symlinks entry must have "file" and "target" strings',
+        );
+      }
+      parsedSymlinks.push({ file: entry.file as string, target: entry.target as string });
+    }
+  }
+
   return {
     version: doc["version"] as number,
     fields: fields as InventoryEntry[],
+    symlinks: parsedSymlinks.length > 0 ? parsedSymlinks : undefined,
   };
 }
 

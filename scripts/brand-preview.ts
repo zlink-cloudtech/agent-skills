@@ -27,6 +27,8 @@ export interface PreviewResult {
   plannedChanges: number;
   /** Per-file results */
   files: Array<{ file: string; replacements: number; diff?: string }>;
+  /** Symlinks that would be created or updated */
+  symlinks?: Array<{ link: string; target: string }>;
 }
 
 /** Compute planned brand changes without writing to disk. */
@@ -93,6 +95,30 @@ export async function previewBrand(opts: PreviewOptions): Promise<PreviewResult>
     }
   }
 
+  // Preview symlink changes
+  const symlinkResults: Array<{ link: string; target: string }> = [];
+  if (inventory.symlinks) {
+    const activeProfileName = profileOverride ?? config.active;
+    for (const entry of inventory.symlinks) {
+      const targetName = entry.target.replace(/\{profile\}/g, activeProfileName);
+      const targetPath = path.isAbsolute(targetName)
+        ? targetName
+        : path.join(repoRoot, targetName);
+
+      try {
+        await fs.promises.access(targetPath);
+      } catch {
+        continue;
+      }
+
+      symlinkResults.push({ link: entry.file, target: targetName });
+    }
+  }
+
+  if (symlinkResults.length > 0) {
+    result.symlinks = symlinkResults;
+  }
+
   return result;
 }
 
@@ -105,7 +131,7 @@ if (process.argv[1] && process.argv[1].endsWith("brand-preview.ts")) {
 
   previewBrand({ configPath, inventoryPath, repoRoot, profile: profileArg })
     .then((result) => {
-      if (result.plannedChanges === 0) {
+      if (result.plannedChanges === 0 && (!result.symlinks || result.symlinks.length === 0)) {
         process.stdout.write("No changes planned.\n");
         return;
       }
@@ -121,6 +147,11 @@ if (process.argv[1] && process.argv[1].endsWith("brand-preview.ts")) {
               .map((l) => `    ${l}`)
               .join("\n") + "\n",
           );
+        }
+      }
+      if (result.symlinks) {
+        for (const s of result.symlinks) {
+          process.stdout.write(`  🔗 ${s.link} → ${s.target}\n`);
         }
       }
     })
