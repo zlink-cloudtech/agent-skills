@@ -176,8 +176,9 @@ describe("skillkit add (auto-install)", () => {
     const originalCwd = process.cwd();
     process.chdir(tmpDir);
     try {
-      const { stdout } = await runAdd(["add", "anthropics/mock-skill"]);
+      const { stdout, stderr } = await runAdd(["add", "anthropics/mock-skill"]);
       // Should resolve to highest semver (2.0.0)
+      expect(stderr, `install failed: ${stderr}`).toBe("");
       expect(stdout).toMatch(/Installed.*@2\.0\.0/);
     } finally {
       process.chdir(originalCwd);
