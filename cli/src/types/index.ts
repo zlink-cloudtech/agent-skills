@@ -29,4 +29,6 @@ export interface CliConfig {
   checkUpdates?: boolean;
   /** Bearer token for authenticated GitHub Release API access (private repo support) */
   releaseToken?: string;
+  /** Update-checker protocol plugin key (default: "github-release") */
+  updateProtocol?: string;
 }

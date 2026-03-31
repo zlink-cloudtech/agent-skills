@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import chalk from "chalk";
 import { readConfig } from "./config-file.js";
+import {
+  getUpdateChecker,
+  DEFAULT_UPDATE_PROTOCOL,
+  type UpdateCheckerContext,
+} from "./update-checker-plugin.js";
 
-/** Brand-managed: updated by `pnpm brand:apply` via brand-inventory.yaml (repo_url field). */
-const GITHUB_REPO_URL = "https://github.com/zlink-cloudtech/agent-skills";
-const GITHUB_RELEASES_API =
-  GITHUB_REPO_URL.replace("https://github.com/", "https://api.github.com/repos/") +
-  "/releases/latest";
 const UPDATE_CHECK_TIMEOUT_MS = 3000;
 
 /** Path to the local update-check state cache. */
@@ -80,32 +80,25 @@ export function isNewerVersion(current: string, latest: string): boolean {
   return lPat > cPat;
 }
 
-/** Fetches the latest release tag from GitHub, or returns null on any failure. */
-export async function fetchLatestVersion(releaseToken?: string): Promise<string | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPDATE_CHECK_TIMEOUT_MS);
-    try {
-      const headers: Record<string, string> = {
-        "User-Agent": "skillkit-cli",
-        Accept: "application/vnd.github.v3+json",
-      };
-      if (releaseToken) {
-        headers.Authorization = `Bearer ${releaseToken}`;
-      }
-      const res = await fetch(GITHUB_RELEASES_API, {
-        headers,
-        signal: controller.signal,
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { tag_name?: string };
-      return data.tag_name ? data.tag_name.replace(/^v/, "") : null;
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return null;
-  }
+/**
+ * Fetches the latest release tag using the configured update-checker plugin.
+ * Falls back to the built-in github-release protocol when no protocol is specified.
+ * Returns null on any failure.
+ */
+export async function fetchLatestVersion(
+  releaseToken?: string,
+  protocol?: string,
+): Promise<string | null> {
+  const key = protocol || DEFAULT_UPDATE_PROTOCOL;
+  const plugin = getUpdateChecker(key);
+  if (!plugin) return null;
+
+  const ctx: UpdateCheckerContext = {
+    currentVersion: getCurrentVersion(),
+    releaseToken,
+    timeoutMs: UPDATE_CHECK_TIMEOUT_MS,
+  };
+  return plugin.fetchLatestVersion(ctx);
 }
 
 /**
@@ -126,7 +119,7 @@ export async function checkForUpdates(): Promise<void> {
     if (!config.checkUpdates) return;
 
     const current = getCurrentVersion();
-    const latest = await fetchLatestVersion(config.releaseToken);
+    const latest = await fetchLatestVersion(config.releaseToken, config.updateProtocol);
 
     if (latest) {
       // Success — reset failure count.
