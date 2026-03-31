@@ -290,6 +290,20 @@ CI enforces the full suite regardless of local hooks.
 > Always add or update the corresponding test in `tests/integration/completion.test.ts`
 > to assert the new flag/command is present in all affected shell scripts.
 
+> **IMPORTANT — skillkit-guide skill sync rule:** `skills/zlink-cloudtech/skillkit-guide/`
+> contains user-facing documentation for the CLI in skill form. Whenever a CLI command,
+> subcommand option, config field, or environment variable is **added, removed, or renamed**,
+> the following files in that skill **must be updated in the same commit**:
+>
+> | Change | What to update in `skillkit-guide/` |
+> |--------|-------------------------------------|
+> | New subcommand added | Add to the workflow section in `SKILL.md` and add a full entry in `references/cli-commands.md` |
+> | New `config` subcommand | Add entry in `references/cli-commands.md` under the `config` section |
+> | New config field in `~/.skillkitrc.json` | Add to the config fields table in `references/configuration.md` |
+> | New environment variable | Add to the env vars table in `references/configuration.md` and the list in `SKILL.md` |
+> | Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
+> | New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
+
 ---
 
 ## Common Commands
