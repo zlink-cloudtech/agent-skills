@@ -18,7 +18,7 @@ skillkit config set-registry https://registry.skills.zlink.dev
 skillkit config set-token <your-token>
 ```
 
-Config is stored at `~/.skillkitrc.json` (mode 600). Environment variables override file config:
+Config is stored at `~/.skillkitrc.json` (mode 600). Use `skillkit config show` to inspect the current config. Environment variables override file config:
 - `SKILLKIT_REGISTRY` — registry URL
 - `SKILLKIT_TOKEN` — upload auth token
 - `SKILLKIT_RELEASE_TOKEN` — GitHub Releases API bearer token (for private repos)

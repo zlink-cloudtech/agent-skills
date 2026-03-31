@@ -53,6 +53,9 @@ The CLI stores persistent config at `~/.skillkitrc.json` with `600` permissions 
 ```bash
 skillkit config set-registry https://registry.skills.zlink.dev
 skillkit config set-token ghp_xxxxxxxxxxxxx
+
+# Inspect the current configuration
+skillkit config show
 ```
 
 ### Environment Variable Overrides
