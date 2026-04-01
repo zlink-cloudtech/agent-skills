@@ -17,7 +17,7 @@ import "./lib/update-checker-npm-registry.js";
 
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("1.0.11");
+program.name("skillkit").description("Agent skills package manager").version("1.0.12");
 
 registerDownload(program);
 registerUpload(program);
