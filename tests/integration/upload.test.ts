@@ -101,6 +101,7 @@ describe("skillkit upload", () => {
       checkUpdates: false,
       releaseToken: "",
       updateProtocol: "github-release",
+      env: {},
     });
   });
 
@@ -132,6 +133,7 @@ describe("skillkit upload", () => {
       checkUpdates: false,
       releaseToken: "",
       updateProtocol: "github-release",
+      env: {},
     });
 
     await runUpload(["upload", "--no-auth", MOCK_SKILL_DIR]);

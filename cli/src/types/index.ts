@@ -31,4 +31,6 @@ export interface CliConfig {
   releaseToken?: string;
   /** Update-checker protocol plugin key (default: "github-release") */
   updateProtocol?: string;
+  /** Environment variables to inject into process.env on startup (lower priority than shell env) */
+  env?: Record<string, string>;
 }

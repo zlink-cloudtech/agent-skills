@@ -493,7 +493,11 @@ describe("postinstall applyDefaults", () => {
 
   it("PI-1: writes default config with mode 600 when ~/.skillkitrc.json does not exist", async () => {
     const defaultContent = JSON.stringify(
-      { registry: "https://registry.skills.zlink.dev", checkUpdates: true, updateProtocol: "github-release" },
+      {
+        registry: "https://registry.skills.zlink.dev",
+        checkUpdates: true,
+        updateProtocol: "github-release",
+      },
       null,
       2,
     );
@@ -529,7 +533,74 @@ describe("postinstall applyDefaults", () => {
     vi.spyOn(fs.promises, "readFile").mockRejectedValue(new Error("disk full"));
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    await expect(applyDefaults("/home/testuser/.skillkitrc.json", "/pkg/skillkitrc.default.json")).resolves.toBeUndefined();
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("[skillkit] postinstall"), expect.stringContaining("disk full"));
+    await expect(
+      applyDefaults("/home/testuser/.skillkitrc.json", "/pkg/skillkitrc.default.json"),
+    ).resolves.toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[skillkit] postinstall"),
+      expect.stringContaining("disk full"),
+    );
+  });
+});
+
+describe("readConfig env injection", () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // restore env vars modified during tests
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, originalEnv);
+  });
+
+  it("ENV-1: injects env vars from config file into process.env", async () => {
+    delete process.env["SKILLKIT_NPM_REGISTRY"];
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({
+        updateProtocol: "npm-registry",
+        env: { SKILLKIT_NPM_REGISTRY: "http://npm.svc.home" },
+      }) as unknown as string,
+    );
+
+    await readConfig();
+
+    expect(process.env["SKILLKIT_NPM_REGISTRY"]).toBe("http://npm.svc.home");
+  });
+
+  it("ENV-2: does not overwrite env vars already set in the shell", async () => {
+    process.env["SKILLKIT_NPM_REGISTRY"] = "http://existing.registry";
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({
+        env: { SKILLKIT_NPM_REGISTRY: "http://npm.svc.home" },
+      }) as unknown as string,
+    );
+
+    await readConfig();
+
+    expect(process.env["SKILLKIT_NPM_REGISTRY"]).toBe("http://existing.registry");
+  });
+
+  it("ENV-3: returns env field in config result", async () => {
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({
+        env: { SKILLKIT_NPM_REGISTRY: "http://npm.svc.home" },
+      }) as unknown as string,
+    );
+
+    const config = await readConfig();
+
+    expect(config.env).toEqual({ SKILLKIT_NPM_REGISTRY: "http://npm.svc.home" });
+  });
+
+  it("ENV-4: returns empty env object when config has no env field", async () => {
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({ registry: "https://registry.skills.zlink.dev" }) as unknown as string,
+    );
+
+    const config = await readConfig();
+
+    expect(config.env).toEqual({});
   });
 });

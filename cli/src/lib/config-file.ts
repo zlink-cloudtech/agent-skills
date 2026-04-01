@@ -21,13 +21,23 @@ export async function readConfig(): Promise<Required<CliConfig>> {
     // file doesn't exist or is not valid JSON — use defaults
   }
 
+  // Inject env vars from config file — shell/system env takes priority (FR-010)
+  if (fileConfig.env) {
+    for (const [key, value] of Object.entries(fileConfig.env)) {
+      if (!process.env[key]) {
+        process.env[key] = value;
+      }
+    }
+  }
+
   const token = process.env.SKILLKIT_TOKEN ?? fileConfig.token ?? "";
   const registry = process.env.SKILLKIT_REGISTRY ?? fileConfig.registry ?? DEFAULT_REGISTRY;
   const checkUpdates = fileConfig.checkUpdates ?? true;
   const releaseToken = process.env.SKILLKIT_RELEASE_TOKEN ?? fileConfig.releaseToken ?? "";
   const updateProtocol = fileConfig.updateProtocol ?? "github-release";
+  const env = fileConfig.env ?? {};
 
-  return { token, registry, checkUpdates, releaseToken, updateProtocol };
+  return { token, registry, checkUpdates, releaseToken, updateProtocol, env };
 }
 
 /** Merges `patch` into the persisted config file and writes it with mode 600. FR-008/FR-009 */
