@@ -16,7 +16,7 @@
     "build": "tsc --build",
     "lint": "tsc --noEmit",
     "clean": "rm -rf dist",
-    "prepublishOnly": "cp ../README.md ./README.md && pnpm build",
+    "prepublishOnly": "cp -L ../README.md ./README.md && pnpm build",
     "postpublish": "rm -f ./README.md"
   },
   "dependencies": {
