@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter=@zlinkcloudtech/skills-registry build && pnpm --filter=@zlink-cloudtech/skillkit build && pnpm --filter=@zlinkcloudtech/skillkit-tests lint",
+    "build": "pnpm --filter=@zlink-cloudtech/skills-registry build && pnpm --filter=@zlink-cloudtech/skillkit build && pnpm --filter=@zlink-cloudtech/skillkit-tests lint",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "clean": "pnpm -r clean",
@@ -11,6 +11,7 @@
     "setup-hooks": "bash scripts/setup-hooks.sh",
     "push-skills": "node scripts/push-skills.js",
     "push-skills:dry-run": "node scripts/push-skills.js --dry-run",
+    "brand:active": "npx tsx scripts/brand-active.ts",
     "brand:apply": "npx tsx scripts/brand-apply.ts",
     "brand:preview": "npx tsx scripts/brand-preview.ts",
     "brand:check": "npx tsx scripts/brand-check.ts",

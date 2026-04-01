@@ -1,8 +1,8 @@
 # Brand / Product Configuration
 # ================================
 # 1. Add one or more named profiles under `profiles:`.
-# 2. Set `active:` to the profile name you want to apply.
-# 3. Run `pnpm brand:apply` to update all mapped files.
+# 2. Run `pnpm brand:active <profile>` to switch and apply a profile in one step.
+#    (Or set `active:` manually and run `pnpm brand:apply` to re-apply.)
 #
 # Required fields: org_name, project_name, npm_scope, npm_cli_package,
 #                  npm_registry_package, npm_tests_package, repo_url, docker_image
@@ -17,8 +17,8 @@ profiles:
     project_name: Agent Skills Platform
     npm_scope: "@zlink-cloudtech"
     npm_cli_package: "@zlink-cloudtech/skillkit"
-    npm_registry_package: "@zlinkcloudtech/skills-registry"
-    npm_tests_package: "@zlinkcloudtech/skillkit-tests"
+    npm_registry_package: "@zlink-cloudtech/skills-registry"
+    npm_tests_package: "@zlink-cloudtech/skillkit-tests"
     repo_url: https://github.com/zlink-cloudtech/agent-skills
     docker_image: ghcr.io/zlink-cloudtech/skills-registry
     helm_oci_registry: oci://ghcr.io/zlink-cloudtech/charts
@@ -37,3 +37,6 @@ profiles:
     npm_tests_package: "@example-org/skillkit-tests"
     repo_url: https://github.com/example-org/my-skills
     docker_image: ghcr.io/example-org/skills-registry
+    helm_oci_registry: oci://ghcr.io/example-org/charts
+    maintainer_name: example-org
+    maintainer_url: https://github.com/example-org

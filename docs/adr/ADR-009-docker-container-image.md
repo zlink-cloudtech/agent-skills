@@ -8,7 +8,7 @@
 
 ## Context
 
-The `@zlinkcloudtech/skills-registry` backend is a Node.js/Express HTTP server that must be deployable in self-hosted and cloud-hosted environments. Team members need a reproducible, distribution-ready artefact that:
+The `@zlink-cloudtech/skills-registry` backend is a Node.js/Express HTTP server that must be deployable in self-hosted and cloud-hosted environments. Team members need a reproducible, distribution-ready artefact that:
 
 - Includes all runtime dependencies without requiring Node.js or pnpm to be pre-installed on the host.
 - Isolates the server process from the host filesystem (except for an explicit skills storage volume).

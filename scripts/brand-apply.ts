@@ -180,23 +180,15 @@ export async function applyBrand(opts: ApplyOptions): Promise<ApplyResult> {
 
 // CLI entry point
 if (process.argv[1] && process.argv[1].endsWith("brand-apply.ts")) {
-  const { parseBrandCliOptions } = await import("./lib/brand-cli-options.js");
   const repoRoot = process.cwd();
   const configPath = path.join(repoRoot, "brand.config.yaml");
   const inventoryPath = path.join(repoRoot, "brand-inventory.yaml");
-
-  const {
-    profile: profileArg,
-    activate: activateFlag,
-    dryRun: dryRunFlag,
-  } = parseBrandCliOptions();
+  const dryRunFlag = process.argv.includes("--dry-run");
 
   applyBrand({
     configPath,
     inventoryPath,
     repoRoot,
-    profile: profileArg,
-    activate: activateFlag,
     dryRun: dryRunFlag,
   })
     .then((result) => {

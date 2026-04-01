@@ -107,6 +107,22 @@ if (process.argv[1] && process.argv[1].endsWith("brand-check.ts")) {
   const repoRoot = process.cwd();
   const inventoryPath = path.join(repoRoot, "brand-inventory.yaml");
 
+  // Files that are part of the brand tooling itself are excluded from the scan —
+  // they legitimately reference brand values as config sources or in comments/examples.
+  const EXCLUDED_FROM_SCAN = new Set([
+    "brand.config.yaml",
+    "brand-inventory.yaml",
+    "scripts/brand-check.ts",
+    "scripts/brand-apply.ts",
+    "scripts/brand-preview.ts",
+    "scripts/lib/brand-config.ts",
+    "scripts/lib/brand-rewriter.ts",
+    "scripts/lib/brand-inventory.ts",
+    "scripts/lib/brand-validators.ts",
+    "scripts/lib/brand-cli-options.ts",
+    "scripts/lib/brand-output.ts",
+  ]);
+
   // Get changed files from git diff
   let filesToScan: string[] = [];
   try {
@@ -114,7 +130,7 @@ if (process.argv[1] && process.argv[1].endsWith("brand-check.ts")) {
     filesToScan = diffOutput
       .trim()
       .split("\n")
-      .filter((f) => f.trim());
+      .filter((f) => f.trim() && !EXCLUDED_FROM_SCAN.has(f.trim()));
   } catch {
     // Not a git repo or no diff; scan nothing
     process.stderr.write("Warning: could not get git diff; skipping file scan\n");

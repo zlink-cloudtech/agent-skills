@@ -149,8 +149,7 @@ async function runInteractiveBranch(opts: DownloadOpts): Promise<void> {
     }
 
     // Render header only after a successful registry ping (FR-002)
-    const brandConfigPath = path.join(process.cwd(), "brand.config.yaml");
-    const brandName = await readBrandName(brandConfigPath);
+    const brandName = await readBrandName();
     const cliVersion = await readCliVersion();
     process.stdout.write(renderHeader(brandName, cliVersion));
 

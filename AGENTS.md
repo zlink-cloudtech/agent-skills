@@ -10,9 +10,9 @@ Technical reference for AI agents working on this monorepo.
 
 | Package | Name | Description |
 |---------|------|-------------|
-| `cli/` | `@zlinkcloudtech/skillkit` | CLI for downloading, uploading, and managing skills |
-| `backend/` | `@zlinkcloudtech/skills-registry` | REST API registry server for storing and serving skill packages |
-| `tests/` | `@zlinkcloudtech/skillkit-tests` | Integration tests (Vitest) for all user stories |
+| `cli/` | `@zlink-cloudtech/skillkit` | CLI for downloading, uploading, and managing skills |
+| `backend/` | `@zlink-cloudtech/skills-registry` | REST API registry server for storing and serving skill packages |
+| `tests/` | `@zlink-cloudtech/skillkit-tests` | Integration tests (Vitest) for all user stories |
 
 ---
 
@@ -43,7 +43,7 @@ agent-skills/
 ├── tsconfig.base.json         # shared: target ES2022, NodeNext modules, strict
 ├── .env.example               # env var reference for backend
 │
-├── backend/                   # @zlinkcloudtech/skills-registry
+├── backend/                   # @zlink-cloudtech/skills-registry
 │   └── src/
 │       ├── index.ts           # HTTP server bootstrap (port, SIGTERM)
 │       ├── app.ts             # Express app factory (routes, middleware)
@@ -53,7 +53,7 @@ agent-skills/
 │       ├── services/
 │       └── types/
 │
-├── cli/                       # @zlinkcloudtech/skillkit
+├── cli/                       # @zlink-cloudtech/skillkit
 │   ├── bin/skillkit.js        # shebang entry point
 │   └── src/
 │       ├── index.ts           # Commander root, version, command registration

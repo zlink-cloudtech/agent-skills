@@ -19,8 +19,7 @@ on:
         type: string
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/skills-registry
+  DOCKER_IMAGE: ghcr.io/zlink-cloudtech/skills-registry
 
 jobs:
   docker:
@@ -55,10 +54,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Derive Docker registry
+        run: echo "DOCKER_REGISTRY=$(echo "$DOCKER_IMAGE" | cut -d'/' -f1)" >> "$GITHUB_ENV"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ${{ env.DOCKER_REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -69,8 +71,8 @@ jobs:
           file: backend/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.PUBLISH_VERSION }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.DOCKER_IMAGE }}:${{ env.PUBLISH_VERSION }}
+            ${{ env.DOCKER_IMAGE }}:latest
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -124,7 +126,7 @@ jobs:
         run: bash scripts/check-versions.sh
 
       - name: Build CLI
-        run: pnpm --filter=@zlinkcloudtech/skillkit build
+        run: pnpm --filter=@zlink-cloudtech/skillkit build
 
       - name: Publish to GitHub Package Registry
         working-directory: cli
@@ -162,6 +164,8 @@ jobs:
     if: >
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion == 'success'
+    env:
+      HELM_OCI_REGISTRY: oci://ghcr.io/zlink-cloudtech/charts
     permissions:
       contents: read
       packages: write
@@ -184,18 +188,21 @@ jobs:
       - name: Package Helm chart
         run: helm package charts/skills-registry --destination /tmp/chart-output
 
+      - name: Derive Helm registry
+        run: echo "HELM_REGISTRY=$(echo "$HELM_OCI_REGISTRY" | sed 's|oci://||' | cut -d'/' -f1)" >> "$GITHUB_ENV"
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
+          registry: ${{ env.HELM_REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push Helm chart to OCI registry
         run: |
           helm push /tmp/chart-output/skills-registry-${{ steps.chart.outputs.version }}.tgz \
-            oci://ghcr.io/${{ github.repository_owner }}/charts
+            ${{ env.HELM_OCI_REGISTRY }}
 
       - name: Log out of registry
         if: always()
-        run: docker logout ghcr.io
+        run: docker logout ${{ env.HELM_REGISTRY }}

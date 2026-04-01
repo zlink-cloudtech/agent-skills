@@ -39,7 +39,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm
 
       - name: Build backend
-        run: pnpm --filter=@zlinkcloudtech/skills-registry build
+        run: pnpm --filter=@zlink-cloudtech/skills-registry build
 
       - name: Type-check
         run: pnpm lint

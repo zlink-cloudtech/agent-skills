@@ -12,9 +12,9 @@
 ## Project Identity
 
 **Project**: Agent Skills Platform
-**Description**: A pnpm monorepo providing a CLI tool (`@zlinkcloudtech/skillkit`) for
+**Description**: A pnpm monorepo providing a CLI tool (`@zlink-cloudtech/skillkit`) for
 downloading, uploading, and managing AI agent skill packages, backed by a REST API
-registry server (`@zlinkcloudtech/skills-registry`) that stores and serves versioned
+registry server (`@zlink-cloudtech/skills-registry`) that stores and serves versioned
 skill tarballs.
 
 ### Core Principles

@@ -47,7 +47,7 @@ agent-skills/
 ├── tsconfig.base.json         # shared: target ES2022, NodeNext modules, strict
 ├── .env.example               # env var reference for backend
 │
-├── backend/                   # @zlinkcloudtech/skills-registry
+├── backend/                   # @zlink-cloudtech/skills-registry
 │   └── src/
 │       ├── index.ts           # HTTP server bootstrap (port, SIGTERM)
 │       ├── app.ts             # Express app factory (routes, middleware)
@@ -57,14 +57,14 @@ agent-skills/
 │       ├── services/          # Business logic (storage)
 │       └── types/
 │
-├── cli/                       # @zlinkcloudtech/skillkit
+├── cli/                       # @zlink-cloudtech/skillkit
 │   ├── bin/skillkit.js        # Shebang entry point
 │   └── src/
 │       ├── index.ts           # Commander root, version, command registration
 │       ├── commands/          # One file per subcommand
 │       └── lib/               # Shared utilities (no Commander dependencies)
 │
-├── tests/                     # @zlinkcloudtech/skillkit-tests
+├── tests/                     # @zlink-cloudtech/skillkit-tests
 │   ├── vitest.config.ts
 │   ├── fixtures/mock-skill/   # skill.json + SKILL.md test fixture
 │   ├── helpers/               # Test utilities and mock server
@@ -102,9 +102,9 @@ The monorepo is organized into three publishable packages:
 
 | Package | Name | Description |
 |---------|------|-------------|
-| `backend/` | `@zlinkcloudtech/skills-registry` | REST API registry server |
-| `cli/` | `@zlinkcloudtech/skillkit` | CLI for managing skills |
-| `tests/` | `@zlinkcloudtech/skillkit-tests` | Integration tests (Vitest) |
+| `backend/` | `@zlink-cloudtech/skills-registry` | REST API registry server |
+| `cli/` | `@zlink-cloudtech/skillkit` | CLI for managing skills |
+| `tests/` | `@zlink-cloudtech/skillkit-tests` | Integration tests (Vitest) |
 
 See [architecture.md](./architecture.md) for system design and C4 diagrams.
 

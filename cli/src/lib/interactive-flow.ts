@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import yaml from "js-yaml";
 import { downloadExtract } from "./installer.js";
 import { setInstalledEntry } from "./meta-store.js";
 import { select, checkbox, confirm } from "@inquirer/prompts";
@@ -11,24 +10,15 @@ import type { SkillCatalogEntry } from "./catalog.js";
 import type { InteractiveDownloadSession } from "./interactive-session.js";
 import { RegistryClient } from "./registry-client.js";
 
-interface MinimalBrandConfig {
-  active: string;
-  profiles: Record<string, { project_name?: string }>;
-}
+/** Brand-managed: updated by `pnpm brand:apply` via brand-inventory.yaml (project_name field). */
+const BRAND_PROJECT_NAME = "Agent Skills Platform";
 
 /**
- * Read the product name from brand.config.yaml at the given path.
- * Falls back to "SkillKit" if the file is missing or unreadable.
+ * Returns the product name baked in at build time via `pnpm brand:apply`.
+ * The value is updated automatically when running `pnpm brand:apply`.
  */
-export async function readBrandName(configPath: string): Promise<string> {
-  try {
-    const raw = await fs.promises.readFile(configPath, "utf-8");
-    const doc = yaml.load(raw) as MinimalBrandConfig;
-    const profile = doc?.profiles?.[doc?.active];
-    return profile?.project_name?.trim() || "SkillKit";
-  } catch {
-    return "SkillKit";
-  }
+export async function readBrandName(): Promise<string> {
+  return BRAND_PROJECT_NAME;
 }
 
 /**

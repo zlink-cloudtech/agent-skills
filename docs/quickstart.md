@@ -9,9 +9,9 @@
 ### Install the CLI
 
 ```bash
-npm install -g @zlinkcloudtech/skillkit
+npm install -g @zlink-cloudtech/skillkit
 # or:
-pnpm add -g @zlinkcloudtech/skillkit
+pnpm add -g @zlink-cloudtech/skillkit
 ```
 
 Requires Node.js ≥ 20.0.0.

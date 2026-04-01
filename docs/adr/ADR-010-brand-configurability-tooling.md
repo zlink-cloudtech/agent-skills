@@ -34,8 +34,8 @@ profiles:
     project_name: Agent Skills Platform
     npm_scope: "@zlink-cloudtech"
     npm_cli_package: "@zlink-cloudtech/skillkit"
-    npm_registry_package: "@zlinkcloudtech/skills-registry"
-    npm_tests_package: "@zlinkcloudtech/skillkit-tests"
+    npm_registry_package: "@zlink-cloudtech/skills-registry"
+    npm_tests_package: "@zlink-cloudtech/skillkit-tests"
     repo_url: https://github.com/zlink-cloudtech/agent-skills
     docker_image: ghcr.io/zlink-cloudtech/skills-registry
     helm_oci_registry: oci://ghcr.io/zlink-cloudtech/charts

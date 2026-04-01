@@ -15,7 +15,7 @@ Configuration is split across three layers:
 
 ## Registry Server Environment Variables
 
-Set these in the environment running the `@zlinkcloudtech/skills-registry` server. Defaults are safe for local development but `REGISTRY_TOKEN` is required before the server will accept uploads.
+Set these in the environment running the `@zlink-cloudtech/skills-registry` server. Defaults are safe for local development but `REGISTRY_TOKEN` is required before the server will accept uploads.
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
@@ -36,7 +36,7 @@ PORT=3000
 
 ## CLI Config File — `~/.skillkitrc.json`
 
-Persisted per-user configuration for the `@zlinkcloudtech/skillkit` CLI. Written and read by `cli/src/lib/config-file.ts`.
+Persisted per-user configuration for the `@zlink-cloudtech/skillkit` CLI. Written and read by `cli/src/lib/config-file.ts`.
 
 **File permissions**: Always written at mode `0o600` to protect credentials.
 
@@ -97,7 +97,7 @@ If no token is configured when `skillkit upload` is run, the CLI exits with a de
 
 ### Automatic Update Check
 
-After each command completes, the CLI checks for a newer version of `@zlinkcloudtech/skillkit` using a pluggable update-checker protocol. The behavior is controlled by the following config fields:
+After each command completes, the CLI checks for a newer version of `@zlink-cloudtech/skillkit` using a pluggable update-checker protocol. The behavior is controlled by the following config fields:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
@@ -228,7 +228,7 @@ Sync is **idempotent**: skills already installed at the declared version are sil
 
 ## Container Deployment
 
-The `@zlinkcloudtech/skills-registry` backend ships with a multi-stage `backend/Dockerfile` (build context: **repo root**) that produces a lean production image based on `node:20-alpine`.
+The `@zlink-cloudtech/skills-registry` backend ships with a multi-stage `backend/Dockerfile` (build context: **repo root**) that produces a lean production image based on `node:20-alpine`.
 
 ### Building the Image
 

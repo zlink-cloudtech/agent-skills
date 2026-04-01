@@ -239,7 +239,7 @@ Automated build, test, and npm package publishing for the `@zlink-cloudtech/skil
 - ✅ Sets up Node.js 20 with pnpm cache
 - ✅ Installs dependencies (`--frozen-lockfile`)
 - ✅ Type-checks: `pnpm lint`
-- ✅ Builds CLI: `pnpm --filter=@zlinkcloudtech/skillkit build`
+- ✅ Builds CLI: `pnpm --filter=@zlink-cloudtech/skillkit build`
 - ✅ Runs integration tests: `pnpm test`
 
 **`publish-npm`** (Runs ONLY on version tags)
@@ -398,7 +398,7 @@ Automated build, test, and npm package publishing for the `@zlink-cloudtech/skil
 - ✅ Sets up Node.js 20 with pnpm cache
 - ✅ Installs dependencies (`--frozen-lockfile`)
 - ✅ Type-checks: `pnpm lint`
-- ✅ Builds CLI: `pnpm --filter=@zlinkcloudtech/skillkit build`
+- ✅ Builds CLI: `pnpm --filter=@zlink-cloudtech/skillkit build`
 - ✅ Runs integration tests: `pnpm test`
 
 **`publish-npm`** (Runs ONLY on version tags)

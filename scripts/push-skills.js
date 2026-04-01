@@ -275,7 +275,7 @@ async function main() {
   if (!fs.existsSync(cliDistDir)) {
     log("Building CLI...", colors.blue);
     try {
-      execSync("pnpm --filter=@zlinkcloudtech/skillkit build", {
+      execSync("pnpm --filter=@zlink-cloudtech/skillkit build", {
         cwd: rootDir,
         stdio: "inherit",
       });

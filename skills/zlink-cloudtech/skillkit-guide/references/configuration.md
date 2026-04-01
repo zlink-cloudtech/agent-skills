@@ -72,7 +72,7 @@ skillkit config show
 
 ## Automatic Update Check
 
-After each command completes, the CLI checks for a newer version of `@zlinkcloudtech/skillkit` using a pluggable update-checker protocol.
+After each command completes, the CLI checks for a newer version of `@zlink-cloudtech/skillkit` using a pluggable update-checker protocol.
 
 The following fields in `~/.skillkitrc.json` control this behavior:
 

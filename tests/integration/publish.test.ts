@@ -131,15 +131,15 @@ describe("publish.yml", () => {
     });
 
     it("pushes versioned and latest tags to ghcr.io", () => {
-      // Tags reference ${{ env.REGISTRY }} which is set to ghcr.io at workflow level
+      // DOCKER_IMAGE env var encodes the ghcr.io registry at workflow level
       const workflowEnv = (workflow.env ?? {}) as Record<string, string>;
-      expect(workflowEnv["REGISTRY"]).toBe("ghcr.io");
+      expect(workflowEnv["DOCKER_IMAGE"]).toMatch(/^ghcr\.io\//);
 
       const buildStep = steps.find((s) =>
         /build.*(push|image)|push.*image/i.test(String(s.name ?? "")),
       );
       const withParams = JSON.stringify(buildStep!.with ?? "");
-      expect(withParams).toContain("REGISTRY");
+      expect(withParams).toContain("DOCKER_IMAGE");
       expect(withParams).toContain("latest");
     });
   });
@@ -226,7 +226,7 @@ describe("publish.yml", () => {
       const pushStep = steps.find((s) => /push.*chart|chart.*push/i.test(String(s.name ?? "")));
       expect(pushStep).toBeDefined();
       expect(String(pushStep!.run ?? "")).toContain("helm push");
-      expect(String(pushStep!.run ?? "")).toContain("oci://ghcr.io");
+      expect(String(pushStep!.run ?? "")).toContain("HELM_OCI_REGISTRY");
     });
 
     it("logs out of the registry after push", () => {

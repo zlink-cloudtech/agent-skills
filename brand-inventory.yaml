@@ -34,6 +34,7 @@ fields:
       - "docs/dev.md"
       - "docs/quickstart.md"
       - "docs/configuration.md"
+      - "cli/src/lib/interactive-flow.ts"
       - ".specify/memory/system-map.md"
       - ".specify/memory/constitution.md"
 
@@ -58,6 +59,7 @@ fields:
       - "docs/ci-cd.md"
       - "docs/scripts/push-skills.md"
       - "scripts/push-skills.js"
+      - ".github/workflows/publish.yml"
       - ".specify/memory/constitution.md"
 
   - field: npm_registry_package

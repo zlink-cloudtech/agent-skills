@@ -33,7 +33,7 @@ COPY backend/tsconfig.json ./backend/
 COPY backend/src/ ./backend/src/
 
 # Compile TypeScript → backend/dist/
-RUN pnpm --filter @zlinkcloudtech/skills-registry build
+RUN pnpm --filter @zlink-cloudtech/skills-registry build
 
 # ---- Stage 2: Production ----
 # Lean image with only production dependencies and compiled output

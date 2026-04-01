@@ -9,13 +9,15 @@
   "type": "module",
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "README.md"
   ],
   "scripts": {
     "build": "tsc --build",
     "lint": "tsc --noEmit",
     "clean": "rm -rf dist",
-    "prepublishOnly": "pnpm build"
+    "prepublishOnly": "cp ../README.md ./README.md && pnpm build",
+    "postpublish": "rm -f ./README.md"
   },
   "dependencies": {
     "@inquirer/prompts": "^7.5.0",

@@ -10,9 +10,9 @@ The Agent Skills Platform is a pnpm monorepo with two independently publishable 
 
 | Package | npm Name | Role |
 |---------|----------|------|
-| `backend/` | `@zlinkcloudtech/skills-registry` | REST API registry server |
-| `cli/` | `@zlinkcloudtech/skillkit` | CLI for consuming and publishing skills |
-| `tests/` | `@zlinkcloudtech/skillkit-tests` | Vitest integration tests (not published) |
+| `backend/` | `@zlink-cloudtech/skills-registry` | REST API registry server |
+| `cli/` | `@zlink-cloudtech/skillkit` | CLI for consuming and publishing skills |
+| `tests/` | `@zlink-cloudtech/skillkit-tests` | Vitest integration tests (not published) |
 
 ---
 
@@ -35,7 +35,7 @@ The Agent Skills Platform is a pnpm monorepo with two independently publishable 
       │                                       │
       ▼                                       ▼
  npm install -g                     backend/storage/skills/
- @zlinkcloudtech/skillkit           (local filesystem)
+ @zlink-cloudtech/skillkit           (local filesystem)
       │
       ▼
  .github/skills/   .claude/skills/   .roo/skills/
@@ -48,7 +48,7 @@ The Agent Skills Platform is a pnpm monorepo with two independently publishable 
 |-------|------------|
 | Developer | Runs `skillkit download`, `list`, `show`, `sync` to install skills |
 | Skill Author | Runs `skillkit upload`, `init` to publish skills |
-| GitHub Packages | Source for global `npm install -g @zlinkcloudtech/skillkit` |
+| GitHub Packages | Source for global `npm install -g @zlink-cloudtech/skillkit` |
 | Agent Config Directories | Destination for extracted skill files per agent type |
 
 ---

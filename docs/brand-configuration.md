@@ -1,6 +1,6 @@
 # Brand Configuration Guide
 
-**Status**: Active | **Last Updated**: 2026-03-27
+**Status**: Active | **Last Updated**: 2026-04-01
 
 > This guide is written for **repository maintainers** who want to adapt this platform for their own organization or product. It focuses on *what you can configure* and *what visible effect each field has* — not on the underlying implementation.
 
@@ -13,7 +13,7 @@ The Agent Skills Platform ships with its own organisation name, package names, D
 Rather than doing a manual find-and-replace across dozens of files (risky and error-prone), the platform provides a **brand profile** system:
 
 1. You describe your brand in one file (`brand.config.yaml`).
-2. You run one command (`pnpm brand:apply`).
+2. You run one command (`pnpm brand:active <profile>`) to switch profiles and apply.
 3. Every mapped file is updated consistently and atomically.
 
 ---
@@ -61,9 +61,17 @@ Omitting these fields leaves any existing value in place (the tool only replaces
 
 ---
 
-## Three Workflows
+## Four Workflows
 
-### 1. Preview — See What Would Change
+### 1. Activate — Switch and Apply a Profile
+
+```bash
+pnpm brand:active <profile>
+```
+
+Sets `active:` in `brand.config.yaml` to the named profile, then immediately applies it. This is the primary command for switching brands. Run without arguments to list available profiles and which one is currently active.
+
+### 2. Preview — See What Would Change
 
 Before touching any file, run:
 
@@ -73,19 +81,13 @@ pnpm brand:preview
 
 The output shows a field-by-field diff of what the active profile would change across all mapped files — no files are written. Use this whenever you are unsure about the impact of switching profiles or editing a profile value.
 
-### 2. Apply — Write the Changes
+### 3. Apply — Re-apply the Active Profile
 
 ```bash
 pnpm brand:apply
 ```
 
-Reads the profile named in `active:`, validates all required fields, and safely rewrites every mapped file. If validation fails (e.g. a required field is missing, or `logo_path` does not exist on disk), no files are written and a clear error is reported.
-
-To apply a profile other than the active one without changing `brand.config.yaml`:
-
-```bash
-pnpm brand:apply --profile my-other-profile
-```
+Reads the profile named in `active:`, validates all required fields, and safely rewrites every mapped file. Use this when you have edited `brand.config.yaml` field values directly and want to re-apply without changing the active profile. If validation fails (e.g. a required field is missing, or `logo_path` does not exist on disk), no files are written and a clear error is reported.
 
 To do a dry-run (same output as `brand:preview`, accessible via this entry point):
 
@@ -93,7 +95,7 @@ To do a dry-run (same output as `brand:preview`, accessible via this entry point
 pnpm brand:apply --dry-run
 ```
 
-### 3. Check — CI Governance Gate
+### 4. Check — CI Governance Gate
 
 ```bash
 pnpm brand:check
@@ -134,35 +136,23 @@ This command runs automatically in CI on every push to `main` and on every pull 
        maintainer_url: https://github.com/my-company
    ```
 
-3. **Preview the impact** to verify the right files will be updated:
+3. **Activate the profile** — this updates `brand.config.yaml` and applies all changes in one step:
 
    ```bash
-   pnpm brand:preview --profile my-company
+   pnpm brand:active my-company
    ```
 
-4. **Switch the active profile** by changing the `active:` key:
+4. **Verify** by reviewing the git diff: every brand reference in the mapped files should now reflect your new values.
 
-   ```yaml
-   active: my-company
-   ```
-
-5. **Apply the profile**:
-
-   ```bash
-   pnpm brand:apply
-   ```
-
-6. **Verify** by reviewing the git diff: every brand reference in the mapped files should now reflect your new values.
-
-7. **Remove the original profile** block (`zlink-cloudtech`) if you no longer need it, then commit.
+5. **Remove the original profile** block (`zlink-cloudtech`) if you no longer need it, then commit.
 
 ---
 
 ## Working With Multiple Profiles
 
-You can maintain multiple named profiles in `brand.config.yaml` at the same time — for example, a production profile, a staging profile, or separate profiles for different white-label customers. Only the profile listed in `active:` is used by `brand:apply` unless you override it with `--profile`.
+You can maintain multiple named profiles in `brand.config.yaml` at the same time — for example, a production profile, a staging profile, or separate profiles for different white-label customers. The profile listed in `active:` is always the one used by `brand:apply`; use `brand:active <profile>` to switch.
 
-> **Tip**: Previewing two profiles back-to-back before applying is the safest way to confirm what is different between them.
+> **Tip**: Running `pnpm brand:preview` after switching the active profile (before applying) is the safest way to confirm exactly what will change.
 
 ---
 
@@ -201,7 +191,7 @@ name uses `{profile}` as a placeholder for the active profile name.
 
 2. Edit `README.md.my-company` with your own branding, badges, and content.
 
-3. Run `pnpm brand:apply --profile my-company` — the tool creates a symlink from `README.md` to `README.md.my-company`.
+3. Run `pnpm brand:active my-company` — the tool creates a symlink from `README.md` to `README.md.my-company`.
 
 > **Note:** Because `README.md` is a symlink, it is **not** listed in the text-substitution
 > field mappings. Each profile maintains its own complete README file with its own branding.
@@ -217,8 +207,8 @@ org_name: zlink-cloudtech
 project_name: Agent Skills Platform
 npm_scope: "@zlink-cloudtech"
 npm_cli_package: "@zlink-cloudtech/skillkit"
-npm_registry_package: "@zlinkcloudtech/skills-registry"
-npm_tests_package: "@zlinkcloudtech/skillkit-tests"
+npm_registry_package: "@zlink-cloudtech/skills-registry"
+npm_tests_package: "@zlink-cloudtech/skillkit-tests"
 repo_url: https://github.com/zlink-cloudtech/agent-skills
 docker_image: ghcr.io/zlink-cloudtech/skills-registry
 helm_oci_registry: oci://ghcr.io/zlink-cloudtech/charts
@@ -226,4 +216,4 @@ maintainer_name: zlink-cloudtech
 maintainer_url: https://github.com/zlink-cloudtech
 ```
 
-This profile is the revert target. If you need to reset the repository to its original upstream brand, run `pnpm brand:apply --profile zlink-cloudtech`.
+This profile is the revert target. If you need to reset the repository to its original upstream brand, run `pnpm brand:active zlink-cloudtech`.

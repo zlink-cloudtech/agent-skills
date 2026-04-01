@@ -26,7 +26,7 @@ MUST be explicit and minimal — the CLI MUST NOT import from `backend/` at runt
 New shared logic MUST live in a dedicated package rather than being duplicated.
 
 **Rationale**: Independent publishability enables consumers to install only what they need
-(`@zlinkcloudtech/skillkit` or `@zlinkcloudtech/skills-registry`) without pulling in
+(`@zlink-cloudtech/skillkit` or `@zlink-cloudtech/skills-registry`) without pulling in
 unrelated code.
 
 ### II. CLI Interface & Developer Experience
@@ -102,7 +102,7 @@ All product and brand identifiers in this repository MUST be configurable:
 - New contributions MUST NOT introduce hardcoded brand identifiers unless they are
   simultaneously registered in `brand-inventory.yaml`. Unregistered brand identifiers
   in changed files BLOCK merge via the CI governance check (`pnpm brand:check`).
-- Switching brand identity MUST be achievable by running `pnpm brand:apply --profile=<name>`
+- Switching brand identity MUST be achievable by running `pnpm brand:active <name>`
   followed by `pnpm brand:check` to validate compliance.
 - `logo_url` and `logo_path` are mutually exclusive for a given profile; providing both
   is a validation error.
