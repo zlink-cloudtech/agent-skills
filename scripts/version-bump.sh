@@ -88,6 +88,7 @@ git add \
   "$VERSION_FILE" \
   "$REPO_ROOT/backend/package.json" \
   "$REPO_ROOT/cli/package.json" \
+  "$REPO_ROOT/cli/src/index.ts" \
   "$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 git commit -m "chore: release $new_version [skip ci]"
