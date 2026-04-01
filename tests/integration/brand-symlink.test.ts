@@ -2,7 +2,7 @@
  * Integration tests: README.md symlink switching per brand profile.
  *
  * Validates that `brand:apply` creates / updates a symlink from README.md
- * to the profile-specific variant (e.g. README.md.profileA) and that
+ * to the profile-specific variant (e.g. README.profileA.md) and that
  * switching profiles updates the symlink target.
  */
 import { describe, it, expect } from "vitest";
@@ -33,7 +33,7 @@ function setupSymlinkWorkspace(
     inventoryPath,
     buildInventoryYaml(
       [{ field: "org_name", files: ["other.md"] }],
-      [{ file: "README.md", target: "README.md.{profile}" }],
+      [{ file: "README.md", target: "README.{profile}.md" }],
     ),
     "utf-8",
   );
@@ -50,8 +50,8 @@ describe("brand symlink — README.md profile switching", () => {
   it("creates a symlink from README.md to the active profile README", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# Platform A README",
-      "README.md.profileB": "# Platform B README",
+      "README.profileA.md": "# Platform A README",
+      "README.profileB.md": "# Platform B README",
     });
 
     await applyBrand({ configPath, inventoryPath, repoRoot: dir, profile: "profileA" });
@@ -61,7 +61,7 @@ describe("brand symlink — README.md profile switching", () => {
     expect(stat.isSymbolicLink()).toBe(true);
 
     const target = await fs.promises.readlink(linkPath);
-    expect(target).toBe("README.md.profileA");
+    expect(target).toBe("README.profileA.md");
 
     const content = fs.readFileSync(linkPath, "utf-8");
     expect(content).toBe("# Platform A README");
@@ -70,8 +70,8 @@ describe("brand symlink — README.md profile switching", () => {
   it("switches symlink target when applying a different profile", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# Platform A README",
-      "README.md.profileB": "# Platform B README",
+      "README.profileA.md": "# Platform A README",
+      "README.profileB.md": "# Platform B README",
     });
 
     // Apply profile A
@@ -91,14 +91,14 @@ describe("brand symlink — README.md profile switching", () => {
     expect(content).toBe("# Platform B README");
 
     const target = await fs.promises.readlink(path.join(dir, "README.md"));
-    expect(target).toBe("README.md.profileB");
+    expect(target).toBe("README.profileB.md");
   });
 
   it("replaces an existing regular file with a symlink", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# Platform A README",
-      "README.md.profileB": "# Platform B README",
+      "README.profileA.md": "# Platform A README",
+      "README.profileB.md": "# Platform B README",
     });
 
     // Write a regular file at README.md (simulating migration from non-symlink)
@@ -115,8 +115,8 @@ describe("brand symlink — README.md profile switching", () => {
   it("skips symlink when target file does not exist", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# Platform A README",
-      // NOTE: no README.md.profileB — missing on purpose
+      "README.profileA.md": "# Platform A README",
+      // NOTE: no README.profileB.md — missing on purpose
     });
 
     const result = await applyBrand({
@@ -134,8 +134,8 @@ describe("brand symlink — README.md profile switching", () => {
   it("reports symlinks in ApplyResult", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# A",
-      "README.md.profileB": "# B",
+      "README.profileA.md": "# A",
+      "README.profileB.md": "# B",
     });
 
     const result = await applyBrand({
@@ -148,13 +148,13 @@ describe("brand symlink — README.md profile switching", () => {
     expect(result.symlinks).toBeDefined();
     expect(result.symlinks).toHaveLength(1);
     expect(result.symlinks![0].link).toBe("README.md");
-    expect(result.symlinks![0].target).toBe("README.md.profileA");
+    expect(result.symlinks![0].target).toBe("README.profileA.md");
   });
 
   it("dry-run does NOT create a symlink", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# A",
+      "README.profileA.md": "# A",
     });
 
     const result = await applyBrand({
@@ -173,7 +173,7 @@ describe("brand symlink — README.md profile switching", () => {
   it("preview reports planned symlink changes", async () => {
     const dir = getPath();
     const { configPath, inventoryPath } = setupSymlinkWorkspace(dir, "profileA", TWO_PROFILES, {
-      "README.md.profileA": "# A",
+      "README.profileA.md": "# A",
     });
 
     const result = await previewBrand({
@@ -186,6 +186,6 @@ describe("brand symlink — README.md profile switching", () => {
     expect(result.symlinks).toBeDefined();
     expect(result.symlinks).toHaveLength(1);
     expect(result.symlinks![0].link).toBe("README.md");
-    expect(result.symlinks![0].target).toBe("README.md.profileA");
+    expect(result.symlinks![0].target).toBe("README.profileA.md");
   });
 });

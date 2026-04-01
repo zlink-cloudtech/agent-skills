@@ -113,4 +113,4 @@ fields:
 # Use {profile} as a placeholder for the active profile name.
 symlinks:
   - file: "README.md"
-    target: "README.md.{profile}"
+    target: "README.{profile}.md"

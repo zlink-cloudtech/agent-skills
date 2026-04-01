@@ -178,20 +178,20 @@ name uses `{profile}` as a placeholder for the active profile name.
 
 | Symlink | Active profile | Target file |
 |---------|---------------|-------------|
-| `README.md` | `zlink-cloudtech` | `README.md.zlink-cloudtech` |
-| `README.md` | `my-company` | `README.md.my-company` |
+| `README.md` | `zlink-cloudtech` | `README.zlink-cloudtech.md` |
+| `README.md` | `my-company` | `README.my-company.md` |
 
 ### Adding a Profile-Specific README
 
-1. Copy the current README variant to a new file named `README.md.<your-profile>`:
+1. Copy the current README variant to a new file named `README.<your-profile>.md`:
 
    ```bash
-   cp README.md.zlink-cloudtech README.md.my-company
+   cp README.zlink-cloudtech.md README.my-company.md
    ```
 
-2. Edit `README.md.my-company` with your own branding, badges, and content.
+2. Edit `README.my-company.md` with your own branding, badges, and content.
 
-3. Run `pnpm brand:active my-company` — the tool creates a symlink from `README.md` to `README.md.my-company`.
+3. Run `pnpm brand:active my-company` — the tool creates a symlink from `README.md` to `README.my-company.md`.
 
 > **Note:** Because `README.md` is a symlink, it is **not** listed in the text-substitution
 > field mappings. Each profile maintains its own complete README file with its own branding.

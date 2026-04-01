@@ -1,1 +1,1 @@
-README.md.zlink-cloudtech
+README.zlink-cloudtech.md

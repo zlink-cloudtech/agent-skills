@@ -17,7 +17,7 @@ export interface SymlinkEntry {
   file: string;
   /**
    * Template for the target file name. Use `{profile}` as placeholder for the
-   * active profile name.  Example: `"README.md.{profile}"`.
+   * active profile name.  Example: `"README.{profile}.md"`.
    */
   target: string;
 }
