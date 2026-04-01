@@ -7,6 +7,10 @@
   },
   "main": "dist/index.js",
   "type": "module",
+  "files": [
+    "bin",
+    "dist"
+  ],
   "scripts": {
     "build": "tsc --build",
     "lint": "tsc --noEmit",
