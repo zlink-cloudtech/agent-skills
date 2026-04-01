@@ -161,10 +161,31 @@ describe("gitea-release plugin", () => {
 });
 ```
 
-## Built-in Protocol Reference
+## Built-in Protocols
 
-See [references/github-release.md](references/github-release.md) for the built-in
-`github-release` protocol implementation details and configuration options.
+### `github-release` (default)
+
+See [references/github-release.md](references/github-release.md) for implementation details and configuration options.
+
+### `npm-registry`
+
+Queries any npm-compatible registry for the `dist-tags.latest` field of the `@zlink-cloudtech/skillkit` package. Supports Verdaccio and other self-hosted npm proxies.
+
+**Configuration:**
+
+| Env var | Default | Description |
+|---------|---------|-------------|
+| `SKILLKIT_NPM_REGISTRY` | `https://registry.npmjs.org` | Base URL of the npm registry to query |
+| `SKILLKIT_RELEASE_TOKEN` | — | Sent as `Authorization: Bearer <token>` (for authenticated registries) |
+
+**Usage:**
+
+```bash
+export SKILLKIT_NPM_REGISTRY=https://verdaccio.example.com
+skillkit config set-update-protocol npm-registry
+```
+
+This protocol is self-registered at CLI startup — no manual `registerUpdateChecker` call is needed.
 
 ## Key Design Rules
 

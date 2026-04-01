@@ -178,6 +178,16 @@ describe("skillkit completion", () => {
     expect(fish).toContain("github-release");
   });
 
+  it("AC15b: set-update-protocol completion includes npm-registry in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("npm-registry");
+    expect(zsh).toContain("npm-registry");
+    expect(fish).toContain("npm-registry");
+  });
+
   it("AC16: config completion includes show subcommand in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);

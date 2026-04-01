@@ -13,6 +13,7 @@ import { checkForUpdates } from "./lib/update-notifier.js";
 
 // Ensure built-in update-checker plugins are registered at startup.
 import "./lib/update-checker-plugin.js";
+import "./lib/update-checker-npm-registry.js";
 
 const program = new Command();
 

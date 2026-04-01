@@ -65,6 +65,7 @@ skillkit config show
 | `SKILLKIT_REGISTRY` | Registry URL | `~/.skillkitrc.json` registry |
 | `SKILLKIT_TOKEN` | Auth token | `~/.skillkitrc.json` token |
 | `SKILLKIT_RELEASE_TOKEN` | GitHub Releases API bearer token | `~/.skillkitrc.json` releaseToken |
+| `SKILLKIT_NPM_REGISTRY` | Base URL for `npm-registry` update-checker protocol | Plugin default (`https://registry.npmjs.org`) |
 
 **Priority order:** env vars > `~/.skillkitrc.json` > built-in defaults
 
@@ -82,7 +83,14 @@ The following fields in `~/.skillkitrc.json` control this behavior:
 | `releaseToken` | `string` | `""` | Bearer token for the release API (required if the repo is private) |
 | `updateProtocol` | `string` | `"github-release"` | Protocol plugin used to fetch the latest version |
 
-**Protocol plugins:** The built-in `github-release` protocol queries the GitHub Releases API. Custom protocols can be registered to support other sources (e.g. GitLab, Gitea, npm). See the `zlink-cloudtech/update-checker-plugin-guide` skill for development guidance.
+**Protocol plugins:** The built-in protocols shipped with skillkit are:
+
+| Protocol key | Source | Config |
+|---|---|---|
+| `github-release` | GitHub Releases API | `SKILLKIT_RELEASE_TOKEN` for private repos |
+| `npm-registry` | npm-compatible registry (Verdaccio, etc.) | `SKILLKIT_NPM_REGISTRY` base URL; `SKILLKIT_RELEASE_TOKEN` as Bearer token |
+
+Custom protocols can be registered to support other sources (e.g. GitLab, Gitea). See the `zlink-cloudtech/update-checker-plugin-guide` skill for development guidance.
 
 ```bash
 # Disable update check
@@ -91,7 +99,11 @@ skillkit config set-update-check false
 # Use a custom protocol plugin
 skillkit config set-update-protocol my-custom-protocol
 
-# Authenticate for a private repo
+# Switch to npm-registry protocol (e.g. local Verdaccio)
+export SKILLKIT_NPM_REGISTRY=https://verdaccio.example.com
+skillkit config set-update-protocol npm-registry
+
+# Authenticate for a private repo or authenticated Verdaccio
 skillkit config set-release-token ghp_xxxxxxxxxxxxx
 # or via env var (takes priority):
 export SKILLKIT_RELEASE_TOKEN=ghp_xxxxxxxxxxxxx

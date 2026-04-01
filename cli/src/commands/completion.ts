@@ -84,6 +84,7 @@ _skillkit_completion() {
           ;;
         --output)
           COMPREPLY=($(compgen -d -- "\${cur}"))
+          compopt -o filenames 2>/dev/null
           return 0
           ;;
         *)
@@ -101,6 +102,7 @@ _skillkit_completion() {
       ;;
     upload)
       COMPREPLY=($(compgen -d -- "\${cur}"))
+      compopt -o filenames 2>/dev/null
       return 0
       ;;
     list)
@@ -117,6 +119,7 @@ _skillkit_completion() {
       ;;
     init)
       COMPREPLY=($(compgen -d -- "\${cur}"))
+      compopt -o filenames 2>/dev/null
       return 0
       ;;
     config)
@@ -130,7 +133,7 @@ _skillkit_completion() {
           return 0
           ;;
         set-update-protocol)
-          COMPREPLY=($(compgen -W "github-release" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "github-release npm-registry" -- "\${cur}"))
           return 0
           ;;
       esac
@@ -160,6 +163,7 @@ _skillkit_completion() {
           ;;
         --output)
           COMPREPLY=($(compgen -d -- "\${cur}"))
+          compopt -o filenames 2>/dev/null
           return 0
           ;;
         *)
@@ -251,7 +255,7 @@ _skillkit() {
           elif [[ \${words[2]} == 'set-update-check' ]]; then
             _arguments '*:value:(true false)'
           elif [[ \${words[2]} == 'set-update-protocol' ]]; then
-            _arguments '*:protocol:(github-release)'
+            _arguments '*:protocol:(github-release npm-registry)'
           fi
           ;;
         sync)
@@ -342,7 +346,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen
 # config set-update-check argument
 complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-check" -a "true false" -d "Enable or disable update checks"
 # config set-update-protocol argument
-complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-protocol" -a "github-release" -d "Built-in update-checker protocol"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-protocol" -a "github-release npm-registry" -d "Update-checker protocol"
 
 # installed options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"

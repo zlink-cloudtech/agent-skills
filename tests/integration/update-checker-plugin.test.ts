@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { Command } from "commander";
 import { registerConfig } from "../../cli/src/commands/config.js";
 import { CONFIG_PATH, readConfig } from "../../cli/src/lib/config-file.js";
@@ -11,6 +11,8 @@ import {
   type UpdateCheckerPlugin,
   type UpdateCheckerContext,
 } from "../../cli/src/lib/update-checker-plugin.js";
+// Ensure npm-registry plugin is registered.
+import "../../cli/src/lib/update-checker-npm-registry.js";
 import { fetchLatestVersion, checkForUpdates } from "../../cli/src/lib/update-notifier.js";
 
 /**
@@ -259,5 +261,150 @@ describe("readConfig updateProtocol", () => {
 
     const config = await readConfig();
     expect(config.updateProtocol).toBe("custom-proto");
+  });
+});
+
+describe("npm-registry update-checker plugin", () => {
+  const npmPlugin = getUpdateChecker("npm-registry")!;
+
+  beforeEach(() => {
+    delete process.env.SKILLKIT_NPM_REGISTRY;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.SKILLKIT_NPM_REGISTRY;
+  });
+
+  it("npm-registry protocol is registered at startup", () => {
+    expect(npmPlugin).toBeDefined();
+    expect(npmPlugin.name).toBe("npm-registry");
+    expect(listUpdateCheckerProtocols()).toContain("npm-registry");
+  });
+
+  it("returns version from dist-tags.latest", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": { latest: "2.3.4" } }),
+    } as Response);
+
+    const result = await npmPlugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result).toBe("2.3.4");
+  });
+
+  it("returns null when dist-tags.latest is absent", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": {} }),
+    } as Response);
+
+    const result = await npmPlugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null on non-OK HTTP response", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+    } as Response);
+
+    const result = await npmPlugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null on network error", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("ECONNREFUSED"));
+
+    const result = await npmPlugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 100,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("sends Authorization header when releaseToken is provided", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": { latest: "1.5.0" } }),
+    } as Response);
+
+    await npmPlugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      releaseToken: "secret-token",
+      timeoutMs: 3000,
+    });
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["Authorization"]).toBe("Bearer secret-token");
+  });
+
+  it("omits Authorization header when releaseToken is absent", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": { latest: "1.0.0" } }),
+    } as Response);
+
+    await npmPlugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["Authorization"]).toBeUndefined();
+  });
+
+  it("uses SKILLKIT_NPM_REGISTRY env var as registry base URL", async () => {
+    process.env.SKILLKIT_NPM_REGISTRY = "https://verdaccio.example.com";
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": { latest: "3.0.0" } }),
+    } as Response);
+
+    await npmPlugin.fetchLatestVersion({ currentVersion: "1.0.0", timeoutMs: 3000 });
+
+    const [url] = fetchSpy.mock.calls[0] as [string];
+    expect(url).toContain("verdaccio.example.com");
+    expect(url).toContain("%40zlink-cloudtech%2Fskillkit");
+  });
+
+  it("strips trailing slash from SKILLKIT_NPM_REGISTRY", async () => {
+    process.env.SKILLKIT_NPM_REGISTRY = "https://verdaccio.example.com/";
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": { latest: "3.0.0" } }),
+    } as Response);
+
+    await npmPlugin.fetchLatestVersion({ currentVersion: "1.0.0", timeoutMs: 3000 });
+
+    const [url] = fetchSpy.mock.calls[0] as [string];
+    // Ensure no double-slash after the host (i.e. trailing slash was stripped).
+    expect(url).toMatch(/^https:\/\/verdaccio\.example\.com\//);
+    expect(url.replace("https://", "")).not.toContain("//");
+  });
+
+  it("fetchLatestVersion dispatches to npm-registry protocol", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ "dist-tags": { latest: "5.0.0" } }),
+    } as Response);
+
+    const result = await fetchLatestVersion("", "npm-registry");
+    expect(result).toBe("5.0.0");
   });
 });

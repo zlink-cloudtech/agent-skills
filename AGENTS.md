@@ -341,6 +341,7 @@ cd cli && npx tsx src/index.ts <command>
 | `SKILLKIT_TOKEN` | cli | — | Overrides `~/.skillkitrc.json` token |
 | `SKILLKIT_REGISTRY` | cli | — | Overrides `~/.skillkitrc.json` registry URL |
 | `SKILLKIT_RELEASE_TOKEN` | cli | — | GitHub Releases API bearer token; overrides `~/.skillkitrc.json` releaseToken (for private repos) |
+| `SKILLKIT_NPM_REGISTRY` | cli | `https://registry.npmjs.org` | Base URL for the `npm-registry` update-checker protocol (supports Verdaccio and other npm-compatible registries) |
 
 ---
 
