@@ -40,7 +40,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/zlink-cloudtech/agent-skills.git"
+    "url": "https://github.com/zlink-cloudtech/agent-skills"
   },
   "engines": {
     "node": ">=20.0.0"
