@@ -61,6 +61,7 @@ fields:
       - "scripts/push-skills.js"
       - ".github/workflows/publish.yml"
       - ".specify/memory/constitution.md"
+      - "cli/src/lib/update-checker-npm-registry.ts"
 
   - field: npm_registry_package
     files:
