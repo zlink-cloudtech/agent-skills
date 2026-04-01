@@ -14,8 +14,10 @@ WORKDIR /workspace
 # Enable pnpm via corepack (avoids a separate npm install step)
 RUN corepack enable
 
-# Configure custom npm/pnpm registry if NPM_REGISTRY build-arg was supplied
-RUN if [ -n "${NPM_REGISTRY}" ]; then pnpm config set registry "${NPM_REGISTRY}"; fi
+# Configure custom npm/pnpm registry if NPM_REGISTRY build-arg was supplied.
+# COREPACK_NPM_REGISTRY tells corepack to fetch the pnpm binary itself from the
+# custom registry, avoiding a failed lookup to registry.npmjs.org on air-gapped builds.
+RUN if [ -n "${NPM_REGISTRY}" ]; then COREPACK_NPM_REGISTRY="${NPM_REGISTRY}" pnpm config set registry "${NPM_REGISTRY}"; fi
 
 # Copy workspace manifests first to maximise layer cache hits.
 # A change to source files will NOT invalidate the install layer.
@@ -45,7 +47,7 @@ WORKDIR /app
 RUN corepack enable
 
 # Configure custom npm/pnpm registry if NPM_REGISTRY build-arg was supplied
-RUN if [ -n "${NPM_REGISTRY}" ]; then pnpm config set registry "${NPM_REGISTRY}"; fi
+RUN if [ -n "${NPM_REGISTRY}" ]; then COREPACK_NPM_REGISTRY="${NPM_REGISTRY}" pnpm config set registry "${NPM_REGISTRY}"; fi
 
 # Copy workspace manifests so pnpm can resolve production deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
