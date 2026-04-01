@@ -10,10 +10,15 @@ import {
   DEFAULT_UPDATE_PROTOCOL,
   type UpdateCheckerPlugin,
   type UpdateCheckerContext,
+  type PluginFetchResult,
 } from "../../cli/src/lib/update-checker-plugin.js";
 // Ensure npm-registry plugin is registered.
 import "../../cli/src/lib/update-checker-npm-registry.js";
-import { fetchLatestVersion, checkForUpdates } from "../../cli/src/lib/update-notifier.js";
+import {
+  fetchLatestVersion,
+  checkForUpdates,
+  type FailureCacheEntry,
+} from "../../cli/src/lib/update-notifier.js";
 
 /**
  * Update-checker plugin framework tests.
@@ -53,8 +58,8 @@ describe("update-checker plugin framework", () => {
   it("registerUpdateChecker registers a custom plugin", () => {
     const customPlugin: UpdateCheckerPlugin = {
       name: "custom-test",
-      async fetchLatestVersion() {
-        return "99.0.0";
+      async fetchLatestVersion(): Promise<PluginFetchResult> {
+        return { version: "99.0.0" };
       },
     };
     registerUpdateChecker("custom-test", customPlugin);
@@ -65,8 +70,8 @@ describe("update-checker plugin framework", () => {
   it("protocol keys are case-insensitive", () => {
     const plugin: UpdateCheckerPlugin = {
       name: "case-test",
-      async fetchLatestVersion() {
-        return "1.0.0";
+      async fetchLatestVersion(): Promise<PluginFetchResult> {
+        return { version: "1.0.0" };
       },
     };
     registerUpdateChecker("Case-Test", plugin);
@@ -83,34 +88,34 @@ describe("update-checker plugin framework", () => {
     const result = await fetchLatestVersion("token123");
 
     expect(fetchSpy).toHaveBeenCalled();
-    expect(result).toBe("3.2.1");
+    expect(result.version).toBe("3.2.1");
   });
 
   it("fetchLatestVersion dispatches to custom protocol when specified", async () => {
     const customPlugin: UpdateCheckerPlugin = {
       name: "dispatch-test",
-      async fetchLatestVersion(_ctx: UpdateCheckerContext) {
-        return "42.0.0";
+      async fetchLatestVersion(_ctx: UpdateCheckerContext): Promise<PluginFetchResult> {
+        return { version: "42.0.0" };
       },
     };
     registerUpdateChecker("dispatch-test", customPlugin);
 
     const result = await fetchLatestVersion("", "dispatch-test");
-    expect(result).toBe("42.0.0");
+    expect(result.version).toBe("42.0.0");
   });
 
   it("fetchLatestVersion returns null for unknown protocol", async () => {
     const result = await fetchLatestVersion("", "unknown-protocol-xyz");
-    expect(result).toBeNull();
+    expect(result.version).toBeNull();
   });
 
   it("fetchLatestVersion passes context to plugin", async () => {
     let receivedCtx: UpdateCheckerContext | undefined;
     const spyPlugin: UpdateCheckerPlugin = {
       name: "ctx-spy",
-      async fetchLatestVersion(ctx: UpdateCheckerContext) {
+      async fetchLatestVersion(ctx: UpdateCheckerContext): Promise<PluginFetchResult> {
         receivedCtx = ctx;
-        return "1.0.0";
+        return { version: "1.0.0" };
       },
     };
     registerUpdateChecker("ctx-spy", spyPlugin);
@@ -149,9 +154,9 @@ describe("checkForUpdates with custom protocol", () => {
     let pluginCalled = false;
     const testPlugin: UpdateCheckerPlugin = {
       name: "check-test",
-      async fetchLatestVersion() {
+      async fetchLatestVersion(): Promise<PluginFetchResult> {
         pluginCalled = true;
-        return "99.0.0";
+        return { version: "99.0.0" };
       },
     };
     registerUpdateChecker("check-test", testPlugin);
@@ -293,7 +298,7 @@ describe("npm-registry update-checker plugin", () => {
       timeoutMs: 3000,
     });
 
-    expect(result).toBe("2.3.4");
+    expect(result.version).toBe("2.3.4");
   });
 
   it("returns null when dist-tags.latest is absent", async () => {
@@ -307,12 +312,14 @@ describe("npm-registry update-checker plugin", () => {
       timeoutMs: 3000,
     });
 
-    expect(result).toBeNull();
+    expect(result.version).toBeNull();
   });
 
   it("returns null on non-OK HTTP response", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: false,
+      status: 404,
+      statusText: "Not Found",
     } as Response);
 
     const result = await npmPlugin.fetchLatestVersion({
@@ -320,7 +327,7 @@ describe("npm-registry update-checker plugin", () => {
       timeoutMs: 3000,
     });
 
-    expect(result).toBeNull();
+    expect(result.version).toBeNull();
   });
 
   it("returns null on network error", async () => {
@@ -331,7 +338,7 @@ describe("npm-registry update-checker plugin", () => {
       timeoutMs: 100,
     });
 
-    expect(result).toBeNull();
+    expect(result.version).toBeNull();
   });
 
   it("sends Authorization header when releaseToken is provided", async () => {
@@ -405,6 +412,185 @@ describe("npm-registry update-checker plugin", () => {
     } as Response);
 
     const result = await fetchLatestVersion("", "npm-registry");
-    expect(result).toBe("5.0.0");
+    expect(result.version).toBe("5.0.0");
+  });
+});
+
+describe("failure diagnostics cache", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function mockConfigWithProtocol(protocol: string) {
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({
+          checkUpdates: true,
+          token: "",
+          registry: "",
+          releaseToken: "",
+          updateProtocol: protocol,
+        });
+      // update cache not found
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+  }
+
+  it("fetchLatestVersion returns failure info for unknown protocol", async () => {
+    const result = await fetchLatestVersion("", "no-such-protocol-zzz");
+    expect(result.version).toBeNull();
+    expect(result.failure).toBeDefined();
+    expect(result.failure!.reason).toContain("no-such-protocol-zzz");
+  });
+
+  it("checkForUpdates writes lastFailure to cache when plugin returns failure", async () => {
+    const failPlugin: UpdateCheckerPlugin = {
+      name: "fail-diag",
+      async fetchLatestVersion(): Promise<PluginFetchResult> {
+        return {
+          version: null,
+          failure: {
+            request: "GET https://api.example.com/releases/latest",
+            reason: "HTTP 403 Forbidden",
+          },
+        };
+      },
+    };
+    registerUpdateChecker("fail-diag", failPlugin);
+    mockConfigWithProtocol("fail-diag");
+
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    await checkForUpdates();
+
+    const cacheCall = writeSpy.mock.calls.find(([p]) =>
+      String(p).includes("skillkit-update-cache"),
+    );
+    expect(cacheCall).toBeDefined();
+    const writtenCache = JSON.parse(cacheCall![1] as string) as {
+      lastFailure?: FailureCacheEntry;
+    };
+    expect(writtenCache.lastFailure).toBeDefined();
+    expect(writtenCache.lastFailure!.protocol).toBe("fail-diag");
+    expect(writtenCache.lastFailure!.request).toBe("GET https://api.example.com/releases/latest");
+    expect(writtenCache.lastFailure!.reason).toBe("HTTP 403 Forbidden");
+    expect(writtenCache.lastFailure!.currentVersion).toBeDefined();
+    expect(writtenCache.lastFailure!.at).toBeDefined();
+  });
+
+  it("checkForUpdates clears lastFailure from cache on success", async () => {
+    const successPlugin: UpdateCheckerPlugin = {
+      name: "success-diag",
+      async fetchLatestVersion(): Promise<PluginFetchResult> {
+        return { version: "99.0.0" };
+      },
+    };
+    registerUpdateChecker("success-diag", successPlugin);
+
+    // Simulate cache that already contains a lastFailure from a previous run.
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({
+          checkUpdates: true,
+          token: "",
+          registry: "",
+          releaseToken: "",
+          updateProtocol: "success-diag",
+        });
+      // update cache contains a stale lastFailure
+      return JSON.stringify({
+        failureCount: 2,
+        lastFailure: {
+          at: "2026-04-01T00:00:00.000Z",
+          protocol: "success-diag",
+          reason: "HTTP 503 Service Unavailable",
+          currentVersion: "0.9.0",
+        },
+      });
+    });
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    await checkForUpdates();
+
+    const cacheCall = writeSpy.mock.calls.find(([p]) =>
+      String(p).includes("skillkit-update-cache"),
+    );
+    expect(cacheCall).toBeDefined();
+    const writtenCache = JSON.parse(cacheCall![1] as string) as {
+      lastFailure?: FailureCacheEntry;
+      failureCount?: number;
+    };
+    expect(writtenCache.lastFailure).toBeUndefined();
+    expect(writtenCache.failureCount).toBe(0);
+  });
+
+  it("github-release plugin returns failure info on non-2xx response", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: "Forbidden",
+    } as Response);
+
+    const plugin = getUpdateChecker("github-release")!;
+    const result = await plugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result.version).toBeNull();
+    expect(result.failure).toBeDefined();
+    expect(result.failure!.reason).toContain("403");
+    expect(result.failure!.request).toContain("api.github.com");
+  });
+
+  it("github-release plugin returns failure info on network error", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("socket hang up"));
+
+    const plugin = getUpdateChecker("github-release")!;
+    const result = await plugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result.version).toBeNull();
+    expect(result.failure).toBeDefined();
+    expect(result.failure!.reason).toBe("socket hang up");
+    expect(result.failure!.request).toContain("api.github.com");
+  });
+
+  it("npm-registry plugin returns failure info on non-2xx response", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: "Unauthorized",
+    } as Response);
+
+    const plugin = getUpdateChecker("npm-registry")!;
+    const result = await plugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result.version).toBeNull();
+    expect(result.failure).toBeDefined();
+    expect(result.failure!.reason).toContain("401");
+    expect(result.failure!.request).toContain("registry.npmjs.org");
+  });
+
+  it("npm-registry plugin returns failure info on network error", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("ECONNREFUSED"));
+
+    const plugin = getUpdateChecker("npm-registry")!;
+    const result = await plugin.fetchLatestVersion({
+      currentVersion: "1.0.0",
+      timeoutMs: 3000,
+    });
+
+    expect(result.version).toBeNull();
+    expect(result.failure).toBeDefined();
+    expect(result.failure!.reason).toBe("ECONNREFUSED");
+    expect(result.failure!.request).toContain("registry.npmjs.org");
   });
 });

@@ -16,6 +16,7 @@ import {
   registerUpdateChecker,
   type UpdateCheckerPlugin,
   type UpdateCheckerContext,
+  type PluginFetchResult,
 } from "./update-checker-plugin.js";
 
 /** Package name published to the npm registry. */
@@ -34,14 +35,14 @@ interface NpmPackageMeta {
 const npmRegistryPlugin: UpdateCheckerPlugin = {
   name: "npm-registry",
 
-  async fetchLatestVersion(ctx: UpdateCheckerContext): Promise<string | null> {
+  async fetchLatestVersion(ctx: UpdateCheckerContext): Promise<PluginFetchResult> {
+    const registryBase = (process.env.SKILLKIT_NPM_REGISTRY ?? DEFAULT_REGISTRY).replace(
+      /\/+$/,
+      "",
+    );
+    const url = `${registryBase}/${encodeURIComponent(NPM_PACKAGE)}`;
+    const requestDesc = `GET ${url}`;
     try {
-      const registryBase = (process.env.SKILLKIT_NPM_REGISTRY ?? DEFAULT_REGISTRY).replace(
-        /\/+$/,
-        "",
-      );
-      const url = `${registryBase}/${encodeURIComponent(NPM_PACKAGE)}`;
-
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ctx.timeoutMs);
       try {
@@ -53,14 +54,20 @@ const npmRegistryPlugin: UpdateCheckerPlugin = {
           headers.Authorization = `Bearer ${ctx.releaseToken}`;
         }
         const res = await fetch(url, { headers, signal: controller.signal });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          return {
+            version: null,
+            failure: { request: requestDesc, reason: `HTTP ${res.status} ${res.statusText}` },
+          };
+        }
         const data = (await res.json()) as NpmPackageMeta;
-        return data["dist-tags"]?.latest ?? null;
+        return { version: data["dist-tags"]?.latest ?? null };
       } finally {
         clearTimeout(timer);
       }
-    } catch {
-      return null;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      return { version: null, failure: { request: requestDesc, reason } };
     }
   },
 };

@@ -18,21 +18,41 @@ export interface UpdateCheckerContext {
   timeoutMs: number;
 }
 
+/** Diagnostic information captured when a plugin fetch fails. */
+export interface PluginFailureInfo {
+  /** The request that was attempted (e.g. "GET https://api.github.com/..."). */
+  request?: string;
+  /** Human-readable failure reason (e.g. "HTTP 403 Forbidden", "The operation was aborted."). */
+  reason: string;
+}
+
+/**
+ * Result returned by `UpdateCheckerPlugin.fetchLatestVersion`.
+ * On success: `version` is a plain semver string, `failure` is absent.
+ * On failure: `version` is null, `failure` contains diagnostic details.
+ */
+export interface PluginFetchResult {
+  /** Latest version string (plain semver), or null when the fetch did not succeed. */
+  version: string | null;
+  /** Present on failure; absent on success. */
+  failure?: PluginFailureInfo;
+}
+
 /**
  * A single update-checker plugin.
  *
  * Implementations fetch the latest available version from an upstream
- * release source and return it as a plain semver string, or `null` on failure.
+ * release source and return a structured result with diagnostic details on failure.
  */
 export interface UpdateCheckerPlugin {
   /** Short human-readable name shown in diagnostic messages. */
   readonly name: string;
 
   /**
-   * Fetch the latest version string from the upstream source.
-   * Must return `null` (not throw) on any failure.
+   * Fetch the latest version from the upstream source.
+   * Must never throw. On failure, return `{ version: null, failure: { ... } }`.
    */
-  fetchLatestVersion(ctx: UpdateCheckerContext): Promise<string | null>;
+  fetchLatestVersion(ctx: UpdateCheckerContext): Promise<PluginFetchResult>;
 }
 
 /* ── Plugin registry ─────────────────────────────────────────────────── */
@@ -65,7 +85,8 @@ const GITHUB_RELEASES_API =
 const githubReleasePlugin: UpdateCheckerPlugin = {
   name: "github-release",
 
-  async fetchLatestVersion(ctx: UpdateCheckerContext): Promise<string | null> {
+  async fetchLatestVersion(ctx: UpdateCheckerContext): Promise<PluginFetchResult> {
+    const requestDesc = `GET ${GITHUB_RELEASES_API}`;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), ctx.timeoutMs);
@@ -81,14 +102,20 @@ const githubReleasePlugin: UpdateCheckerPlugin = {
           headers,
           signal: controller.signal,
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          return {
+            version: null,
+            failure: { request: requestDesc, reason: `HTTP ${res.status} ${res.statusText}` },
+          };
+        }
         const data = (await res.json()) as { tag_name?: string };
-        return data.tag_name ? data.tag_name.replace(/^v/, "") : null;
+        return { version: data.tag_name ? data.tag_name.replace(/^v/, "") : null };
       } finally {
         clearTimeout(timer);
       }
-    } catch {
-      return null;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      return { version: null, failure: { request: requestDesc, reason } };
     }
   },
 };

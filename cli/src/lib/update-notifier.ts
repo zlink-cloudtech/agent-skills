@@ -9,6 +9,7 @@ import {
   getUpdateChecker,
   DEFAULT_UPDATE_PROTOCOL,
   type UpdateCheckerContext,
+  type PluginFetchResult,
 } from "./update-checker-plugin.js";
 
 const UPDATE_CHECK_TIMEOUT_MS = 3000;
@@ -25,11 +26,27 @@ export const FAILURE_THRESHOLD = 3;
 /** After showing the failure warning, suppress further warnings for this many ms (24 h). */
 export const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+/** Diagnostic snapshot of a single plugin failure stored in the update cache. */
+export interface FailureCacheEntry {
+  /** ISO timestamp of the failure. */
+  at: string;
+  /** Update-checker protocol key that was in use (e.g. "github-release"). */
+  protocol: string;
+  /** Request description from the plugin (method + URL), if provided. */
+  request?: string;
+  /** Human-readable failure reason from the plugin. */
+  reason: string;
+  /** CLI version in use at the time of the failure. */
+  currentVersion: string;
+}
+
 export interface UpdateCache {
   /** ISO timestamp of the last time the failure warning was shown. */
   lastFailureWarnAt?: string;
   /** Consecutive failure count since last success. */
   failureCount?: number;
+  /** Diagnostic snapshot of the most recent plugin failure. Cleared on success. */
+  lastFailure?: FailureCacheEntry;
 }
 
 /** Read the update cache, returning an empty object on any error. */
@@ -42,10 +59,16 @@ export async function readUpdateCache(): Promise<UpdateCache> {
   }
 }
 
-/** Persist a partial patch to the update cache. */
+/** Persist a partial patch to the update cache. Keys set to `undefined` in the patch are removed. */
 export async function writeUpdateCache(patch: Partial<UpdateCache>): Promise<void> {
   const existing = await readUpdateCache();
   const merged = { ...existing, ...patch };
+  // Delete keys explicitly set to undefined in the patch (used to clear fields such as lastFailure).
+  for (const key of Object.keys(patch) as (keyof UpdateCache)[]) {
+    if (patch[key] === undefined) {
+      delete merged[key];
+    }
+  }
   try {
     await fs.promises.writeFile(UPDATE_CACHE_PATH, JSON.stringify(merged, null, 2), {
       mode: 0o600,
@@ -83,15 +106,17 @@ export function isNewerVersion(current: string, latest: string): boolean {
 /**
  * Fetches the latest release tag using the configured update-checker plugin.
  * Falls back to the built-in github-release protocol when no protocol is specified.
- * Returns null on any failure.
+ * Returns a PluginFetchResult with version null and a failure entry on any failure.
  */
 export async function fetchLatestVersion(
   releaseToken?: string,
   protocol?: string,
-): Promise<string | null> {
+): Promise<PluginFetchResult> {
   const key = protocol || DEFAULT_UPDATE_PROTOCOL;
   const plugin = getUpdateChecker(key);
-  if (!plugin) return null;
+  if (!plugin) {
+    return { version: null, failure: { reason: `No plugin registered for protocol "${key}"` } };
+  }
 
   const ctx: UpdateCheckerContext = {
     currentVersion: getCurrentVersion(),
@@ -119,11 +144,15 @@ export async function checkForUpdates(): Promise<void> {
     if (!config.checkUpdates) return;
 
     const current = getCurrentVersion();
-    const latest = await fetchLatestVersion(config.releaseToken, config.updateProtocol);
+    const resolvedProtocol = config.updateProtocol || DEFAULT_UPDATE_PROTOCOL;
+    const { version: latest, failure } = await fetchLatestVersion(
+      config.releaseToken,
+      resolvedProtocol,
+    );
 
     if (latest) {
-      // Success — reset failure count.
-      await writeUpdateCache({ failureCount: 0 });
+      // Success — reset failure count and clear last failure diagnostics.
+      await writeUpdateCache({ failureCount: 0, lastFailure: undefined });
 
       if (isNewerVersion(current, latest)) {
         process.stderr.write(
@@ -132,7 +161,7 @@ export async function checkForUpdates(): Promise<void> {
         );
       }
     } else {
-      // Failure — count up and conditionally warn.
+      // Failure — count up, persist diagnostics, and conditionally warn.
       const cache = await readUpdateCache();
       const newCount = (cache.failureCount ?? 0) + 1;
       const now = Date.now();
@@ -140,19 +169,33 @@ export async function checkForUpdates(): Promise<void> {
       const lastWarnAt = cache.lastFailureWarnAt ? new Date(cache.lastFailureWarnAt).getTime() : 0;
       const cooldownExpired = now - lastWarnAt > COOLDOWN_MS;
 
+      const failurePatch: Partial<UpdateCache> = {
+        failureCount: newCount,
+        lastFailure: failure
+          ? {
+              at: new Date().toISOString(),
+              protocol: resolvedProtocol,
+              request: failure.request,
+              reason: failure.reason,
+              currentVersion: current,
+            }
+          : cache.lastFailure,
+      };
+
       if (newCount >= FAILURE_THRESHOLD && cooldownExpired) {
+        const diag = failurePatch.lastFailure;
+        const diagLine = diag
+          ? `   ${chalk.dim(`[${diag.protocol}]`)} ${diag.request ? `${diag.request} → ` : ""}${diag.reason}\n`
+          : `   Protocol: ${resolvedProtocol}\n`;
         process.stderr.write(
-          `\n${chalk.yellow("⚠  Update check failed")} after ${UPDATE_CHECK_TIMEOUT_MS / 1000}s ` +
+          `\n${chalk.yellow("⚠  Update check failed")} ` +
             `(${newCount} consecutive failure${newCount > 1 ? "s" : ""}).\n` +
-            `   Network may be slow or GitHub unavailable.\n` +
+            diagLine +
             `   Tip: run ${chalk.bold("skillkit config set-update-check false")} to disable.\n\n`,
         );
-        await writeUpdateCache({
-          failureCount: newCount,
-          lastFailureWarnAt: new Date().toISOString(),
-        });
+        await writeUpdateCache({ ...failurePatch, lastFailureWarnAt: new Date().toISOString() });
       } else {
-        await writeUpdateCache({ failureCount: newCount });
+        await writeUpdateCache(failurePatch);
       }
     }
   } catch {
