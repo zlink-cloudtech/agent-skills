@@ -12,10 +12,18 @@ description: Guide for AI agents to fluently use the skillkit CLI tool. Use when
 ```bash
 # Install globally (requires GitHub Package Registry auth — see references/configuration.md)
 npm install -g @zlink-cloudtech/skillkit@latest
+```
 
-# Set registry + auth token
-skillkit config set-registry https://registry.skills.zlink.dev
+`~/.skillkitrc.json` is created automatically during install with the default registry pre-configured. No extra setup is required for read-only usage.
+
+To upload skills or authenticate with a private registry, run:
+
+```bash
+# Set auth token (upload)
 skillkit config set-token <your-token>
+
+# Override registry URL (optional)
+skillkit config set-registry https://registry.skills.zlink.dev
 ```
 
 Config is stored at `~/.skillkitrc.json` (mode 600). Use `skillkit config show` to inspect the current config. Environment variables override file config:

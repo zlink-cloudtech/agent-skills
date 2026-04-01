@@ -186,6 +186,13 @@ SKILLKIT_REGISTRY       env var  >  ~/.skillkitrc.json registry      >  default 
 SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json releaseToken  >  "" (unauthenticated)
 ```
 
+**Postinstall bootstrap:** When `@zlink-cloudtech/skillkit` is installed via `npm install`, the
+`postinstall` hook (`cli/scripts/postinstall.js`) automatically writes the bundled
+`cli/skillkitrc.default.json` to `~/.skillkitrc.json` with mode `600` — **only if the file does
+not already exist**. Developers configure `skillkitrc.default.json` (git-tracked) before
+publishing to pre-set the default `registry`, `checkUpdates`, and `updateProtocol` values.
+Subsequent `skillkit config` commands merge into this file as usual.
+
 `~/.skillkitrc.json` is written with mode `600`.
 
 ### Authentication Model

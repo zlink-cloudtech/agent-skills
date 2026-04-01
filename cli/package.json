@@ -10,12 +10,15 @@
   "files": [
     "bin",
     "dist",
+    "scripts",
+    "skillkitrc.default.json",
     "README.md"
   ],
   "scripts": {
     "build": "tsc --build",
     "lint": "tsc --noEmit",
     "clean": "rm -rf dist",
+    "postinstall": "node scripts/postinstall.js",
     "prepublishOnly": "cp -L ../README.md ./README.md && pnpm build",
     "postpublish": "rm -f ./README.md"
   },

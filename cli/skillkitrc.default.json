@@ -1,0 +1,5 @@
+{
+  "registry": "https://registry.skills.zlink.dev",
+  "checkUpdates": true,
+  "updateProtocol": "github-release"
+}

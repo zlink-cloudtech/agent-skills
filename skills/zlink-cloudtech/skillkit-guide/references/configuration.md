@@ -35,6 +35,8 @@ npm install -g @zlink-cloudtech/skillkit@latest
 pnpm install -g @zlink-cloudtech/skillkit@latest
 ```
 
+After installation, `~/.skillkitrc.json` is **automatically created** with default values from the bundled `skillkitrc.default.json` (if the file does not already exist). No manual setup is required to start using the CLI.
+
 ---
 
 ## CLI Configuration (`~/.skillkitrc.json`)
@@ -43,10 +45,13 @@ The CLI stores persistent config at `~/.skillkitrc.json` with `600` permissions 
 
 ```json
 {
-  "token": "ghp_...",
-  "registry": "https://registry.skills.zlink.dev"
+  "registry": "https://registry.skills.zlink.dev",
+  "checkUpdates": true,
+  "updateProtocol": "github-release"
 }
 ```
+
+The file above is created automatically on `npm install`. To add an auth token or override the registry, use `skillkit config`:
 
 ### Set via CLI
 

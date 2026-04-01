@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { Command } from "commander";
 import { registerConfig } from "../../cli/src/commands/config.js";
 import { readConfig, CONFIG_PATH } from "../../cli/src/lib/config-file.js";
+import { applyDefaults } from "../../cli/scripts/postinstall.js";
 import {
   fetchLatestVersion,
   isNewerVersion,
@@ -482,5 +483,53 @@ describe("checkForUpdates — Plan B failure backoff", () => {
     await checkForUpdates();
 
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("postinstall applyDefaults", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("PI-1: writes default config with mode 600 when ~/.skillkitrc.json does not exist", async () => {
+    const defaultContent = JSON.stringify(
+      { registry: "https://registry.skills.zlink.dev", checkUpdates: true, updateProtocol: "github-release" },
+      null,
+      2,
+    );
+    vi.spyOn(fs.promises, "access").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(defaultContent as unknown as string);
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+
+    await applyDefaults("/home/testuser/.skillkitrc.json", "/pkg/skillkitrc.default.json");
+
+    expect(writeSpy).toHaveBeenCalledOnce();
+    expect(writeSpy).toHaveBeenCalledWith(
+      "/home/testuser/.skillkitrc.json",
+      defaultContent,
+      expect.objectContaining({ mode: 0o600 }),
+    );
+  });
+
+  it("PI-2: skips writing when ~/.skillkitrc.json already exists", async () => {
+    vi.spyOn(fs.promises, "access").mockResolvedValue(undefined);
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+
+    await applyDefaults("/home/testuser/.skillkitrc.json", "/pkg/skillkitrc.default.json");
+
+    expect(writeSpy).not.toHaveBeenCalled();
+  });
+
+  it("PI-3: does not throw when writeFile fails — logs a warning instead", async () => {
+    vi.spyOn(fs.promises, "access").mockRejectedValue(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+    vi.spyOn(fs.promises, "readFile").mockRejectedValue(new Error("disk full"));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(applyDefaults("/home/testuser/.skillkitrc.json", "/pkg/skillkitrc.default.json")).resolves.toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("[skillkit] postinstall"), expect.stringContaining("disk full"));
   });
 });
