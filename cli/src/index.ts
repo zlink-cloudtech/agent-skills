@@ -16,7 +16,7 @@ import "./lib/update-checker-plugin.js";
 
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("1.0.8");
+program.name("skillkit").description("Agent skills package manager").version("1.0.9");
 
 registerDownload(program);
 registerUpload(program);
