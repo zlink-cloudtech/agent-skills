@@ -93,7 +93,7 @@ export async function runSkillSelect(catalogEntries: SkillCatalogEntry[]): Promi
   const choices = catalogEntries.map((entry) => {
     const badge = entry.isInstalled ? "  [installed]" : "";
     return {
-      name: `${entry.ref}  v${entry.latestVersion}  @${entry.author}  ↓—${badge}`,
+      name: `${entry.ref}  v${entry.latestVersion}  @${entry.author}  ↓${entry.downloadCountDisplay}${badge}`,
       value: entry.ref,
     };
   });
