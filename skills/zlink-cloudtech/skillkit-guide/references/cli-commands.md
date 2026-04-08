@@ -288,7 +288,7 @@ See the `zlink-cloudtech/skillkit-update-protocol-guide` skill for how to build 
 
 Upgrade skillkit to the latest version.
 
-Fetches the latest available version using the configured update-checker protocol, then runs `npm install -g @zlink-cloudtech/skillkit@<latest>` if a newer version is found.
+Fetches the latest available version using the configured update-checker protocol, then runs `pnpm add -g @zlink-cloudtech/skillkit@<latest>` if a newer version is found. Falls back to `npm install -g` when pnpm is not available on PATH.
 
 ```bash
 skillkit update
@@ -302,14 +302,15 @@ Current version: 1.0.16
 Checking for updates…
 ✓ Already up to date (1.0.16)
 
-# Update found and installed:
+# Update found and installed via pnpm:
 Current version: 1.0.15
 Checking for updates…
 ⚡ Update available! 1.0.15 → 1.0.16
-Installing @zlink-cloudtech/skillkit@1.0.16…
+Installing @zlink-cloudtech/skillkit@1.0.16 via pnpm…
 ✓ Successfully updated to 1.0.16
 ```
 
 **Notes:**
 - Uses the same update-checker protocol as the automatic update check (`github-release` by default).
+- `pnpm` is used when available on PATH; otherwise falls back to `npm`.
 - The update-check that normally runs after each command is skipped when `skillkit update` is the subcommand.
