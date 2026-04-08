@@ -281,3 +281,35 @@ skillkit config set-update-protocol my-custom-protocol
 ```
 
 See the `zlink-cloudtech/skillkit-update-protocol-guide` skill for how to build custom protocol plugins.
+
+---
+
+## `skillkit update`
+
+Upgrade skillkit to the latest version.
+
+Fetches the latest available version using the configured update-checker protocol, then runs `npm install -g @zlink-cloudtech/skillkit@<latest>` if a newer version is found.
+
+```bash
+skillkit update
+```
+
+**Output examples:**
+
+```
+# Already up to date:
+Current version: 1.0.16
+Checking for updates…
+✓ Already up to date (1.0.16)
+
+# Update found and installed:
+Current version: 1.0.15
+Checking for updates…
+⚡ Update available! 1.0.15 → 1.0.16
+Installing @zlink-cloudtech/skillkit@1.0.16…
+✓ Successfully updated to 1.0.16
+```
+
+**Notes:**
+- Uses the same update-checker protocol as the automatic update check (`github-release` by default).
+- The update-check that normally runs after each command is skipped when `skillkit update` is the subcommand.

@@ -197,4 +197,14 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("show");
     expect(fish).toContain("show");
   });
+
+  it("AC17: `update` command is present in all three shell completion scripts", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain("update");
+    expect(zsh).toContain("update");
+    expect(fish).toContain("update");
+  });
 });

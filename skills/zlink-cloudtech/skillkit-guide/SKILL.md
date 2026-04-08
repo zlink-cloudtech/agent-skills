@@ -98,6 +98,18 @@ skillkit installed --agent claude
 skillkit installed --output ./path
 ```
 
+### Upgrade skillkit
+
+```bash
+skillkit update
+```
+
+This fetches the latest version and installs it via npm. To check which version is currently installed:
+
+```bash
+skillkit --version
+```
+
 ### Enable Shell Completion
 
 Enable tab-completion for all `skillkit` commands and options:

@@ -14,7 +14,7 @@ _skillkit_completion() {
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
   }
 
-  local commands="download upload list show init config sync installed completion help"
+  local commands="download upload list show init config sync installed update completion help"
 
   # top-level command completion
   if [[ \${COMP_CWORD} -eq 1 ]]; then
@@ -224,6 +224,7 @@ _skillkit() {
         'config:Manage CLI configuration'
         'sync:Batch install skills from .skillkit.yaml'
         'installed:List locally installed skills'
+        'update:Upgrade skillkit to the latest version'
         'completion:Output shell completion script'
         'help:Display help for command'
       )
@@ -284,7 +285,7 @@ _skillkit "$@"
 const FISH_COMPLETION = `# fish completion for skillkit
 # Usage: skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 
-set -l commands download upload list show init config sync installed completion help
+set -l commands download upload list show init config sync installed update completion help
 
 function __skillkit_download_skills
   set -l registry ""
@@ -313,6 +314,7 @@ complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a init     
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a config     -d "Manage CLI configuration"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a sync       -d "Batch install skills from .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a installed  -d "List locally installed skills"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a update     -d "Upgrade skillkit to the latest version"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a completion -d "Output shell completion script"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a help       -d "Display help for command"
 

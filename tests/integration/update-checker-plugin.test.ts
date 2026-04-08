@@ -176,6 +176,28 @@ describe("checkForUpdates with custom protocol", () => {
     // Should not throw
     await checkForUpdates();
   });
+
+  it("update notification message says `skillkit update` not `npm install`", async () => {
+    const notifyPlugin: UpdateCheckerPlugin = {
+      name: "notify-test",
+      async fetchLatestVersion(): Promise<PluginFetchResult> {
+        return { version: "99.0.0" };
+      },
+    };
+    registerUpdateChecker("notify-test", notifyPlugin);
+    mockConfigWithProtocol("notify-test");
+
+    let stderrOutput = "";
+    vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
+
+    await checkForUpdates();
+
+    expect(stderrOutput).toContain("skillkit update");
+    expect(stderrOutput).not.toContain("npm install");
+  });
 });
 
 describe("config set-update-protocol", () => {
