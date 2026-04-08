@@ -48,12 +48,18 @@ describe("buildCatalogEntry()", () => {
     });
 
     it("returns the download count as a string when downloads is 0", () => {
-      const entry = buildCatalogEntry({ ...baseInput, downloads: 0 }, { installedVersion: undefined });
+      const entry = buildCatalogEntry(
+        { ...baseInput, downloads: 0 },
+        { installedVersion: undefined },
+      );
       expect(entry.downloadCountDisplay).toBe("0");
     });
 
     it("returns the download count as a string when downloads is a positive number", () => {
-      const entry = buildCatalogEntry({ ...baseInput, downloads: 42 }, { installedVersion: undefined });
+      const entry = buildCatalogEntry(
+        { ...baseInput, downloads: 42 },
+        { installedVersion: undefined },
+      );
       expect(entry.downloadCountDisplay).toBe("42");
     });
   });

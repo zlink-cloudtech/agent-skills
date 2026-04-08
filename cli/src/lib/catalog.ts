@@ -90,7 +90,13 @@ export async function buildCatalogEntries(
       }
 
       return buildCatalogEntry(
-        { author, name, latestVersion: summary.latestVersion, description, downloads: summary.downloads },
+        {
+          author,
+          name,
+          latestVersion: summary.latestVersion,
+          description,
+          downloads: summary.downloads,
+        },
         { installedVersion },
       );
     }),
