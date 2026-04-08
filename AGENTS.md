@@ -64,6 +64,9 @@ agent-skills/
 ├── skills/                    # Skills for external publishing (uploaded to registry)
 │   └── <author>/<name>/       # skill.json + SKILL.md + assets
 │
+├── skills.local/              # Project-internal skills (not published to the registry)
+│   └── <skill-name>/          # skill.json + SKILL.md + assets; used by agents working on this repo
+│
 ├── charts/                    # Kubernetes deployment
 │   └── skills-registry/       # Helm chart (see charts/skills-registry/README.md)
 │
@@ -310,6 +313,18 @@ CI enforces the full suite regardless of local hooks.
 > | New environment variable | Add to the env vars table in `references/configuration.md` and the list in `SKILL.md` |
 > | Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
 > | New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
+
+> **IMPORTANT — skillkit-update-protocol-guide skill sync rule:** `skills.local/skillkit-update-protocol-guide/`
+> contains developer-facing guidance for building custom update-checker protocol plugins. Update this skill
+> whenever the plugin API changes:
+>
+> | Change | What to update in `skillkit-update-protocol-guide/` |
+> |--------|------------------------------------------------------|
+> | `UpdateCheckerPlugin` or `UpdateCheckerContext` interface modified | Update the interface tables and code examples in `SKILL.md` |
+> | `registerUpdateChecker` / `getUpdateChecker` / `listUpdateCheckerProtocols` signature changed | Update the Registry API Reference table in `SKILL.md` |
+> | New built-in protocol added (e.g. `npm-registry`) | Add a reference file under `references/` and link from `SKILL.md` |
+> | Built-in `github-release` protocol behaviour changed | Update `references/github-release.md` |
+> | Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
 
 ---
 

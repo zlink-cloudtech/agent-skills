@@ -280,4 +280,4 @@ skillkit config set-update-protocol github-release   # built-in default
 skillkit config set-update-protocol my-custom-protocol
 ```
 
-See the `zlink-cloudtech/update-checker-plugin-guide` skill for how to build custom protocol plugins.
+See the `zlink-cloudtech/skillkit-update-protocol-guide` skill for how to build custom protocol plugins.

@@ -95,7 +95,7 @@ The following fields in `~/.skillkitrc.json` control this behavior:
 | `github-release` | GitHub Releases API | `SKILLKIT_RELEASE_TOKEN` for private repos |
 | `npm-registry` | npm-compatible registry (Verdaccio, etc.) | `SKILLKIT_NPM_REGISTRY` base URL; `SKILLKIT_RELEASE_TOKEN` as Bearer token |
 
-Custom protocols can be registered to support other sources (e.g. GitLab, Gitea). See the `zlink-cloudtech/update-checker-plugin-guide` skill for development guidance.
+Custom protocols can be registered to support other sources (e.g. GitLab, Gitea). See the `zlink-cloudtech/skillkit-update-protocol-guide` skill for development guidance.
 
 ```bash
 # Disable update check

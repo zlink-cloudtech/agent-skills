@@ -107,7 +107,7 @@ After each command completes, the CLI checks for a newer version of `@zlink-clou
 
 **Protocol plugins:** The update check is dispatched through a plugin framework. The built-in
 `github-release` protocol queries the GitHub Releases API. Custom protocols can be registered
-to support other upstream sources (e.g. GitLab, Gitea, npm). See the `zlink-cloudtech/update-checker-plugin-guide` skill for development guidance.
+to support other upstream sources (e.g. GitLab, Gitea, npm). See the `zlink-cloudtech/skillkit-update-protocol-guide` skill for development guidance.
 
 ```bash
 # Switch to a custom update-checker protocol
