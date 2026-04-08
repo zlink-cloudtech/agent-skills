@@ -58,29 +58,7 @@ export function registerDownload(program: Command): void {
         if (ref.startsWith("file://")) {
           const localPath = resolveLocalPath(ref);
           const manifest = await readLocalManifest(localPath);
-
-          // Validate manifest.name to prevent directory traversal and enforce expected format.
-          if (manifest.name === "." || manifest.name === "..") {
-            throw new Error(`Invalid manifest name "${manifest.name}" in local manifest.`);
-          }
-          try {
-            // Reuse existing <author>/<name> ref parser for validation.
-            const parsed = parseRef(manifest.name);
-            if (!parsed.author || !parsed.name) {
-              throw new Error();
-            }
-          } catch {
-            throw new Error(
-              `Invalid manifest name "${manifest.name}" in local manifest. Expected "<author>/<name>".`,
-            );
-          }
-
           const skillName = skillShortName(manifest.name);
-          if (skillName === "." || skillName === "..") {
-            throw new Error(
-              `Invalid derived skill name "${skillName}" from manifest "${manifest.name}".`,
-            );
-          }
           const installDir = path.join(skillsBase, skillName);
 
           if (!opts.force) {

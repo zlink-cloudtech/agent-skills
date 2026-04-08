@@ -399,6 +399,39 @@ describe("skillkit download file:// (local install)", () => {
     expect(process.exitCode).toBe(1);
     expect(stderr).toMatch(/directory or a \.tgz tarball/);
   });
+
+  it("local-error-invalid-uri: errors on a malformed file:// URI", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-uri");
+
+    // "file://host/path" with a non-empty, non-localhost host is invalid on Linux
+    const { stderr } = await runDownload([
+      "download",
+      "file://somehost/nonexistent-skill",
+      "--output",
+      outputPath,
+    ]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/Invalid file:\/\/ URI|does not exist/i);
+  });
+
+  it("local-error-invalid-manifest: errors when skill.json is missing required fields", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-manifest-err");
+
+    // Create a skill dir with an incomplete skill.json (missing 'version', 'license', etc.)
+    const badSkillDir = path.join(tmpDir, "bad-skill");
+    await fs.promises.mkdir(badSkillDir);
+    await fs.promises.writeFile(
+      path.join(badSkillDir, "skill.json"),
+      JSON.stringify({ name: "anthropics/bad-skill" }),
+    );
+
+    const ref = `file://${badSkillDir}`;
+    const { stderr } = await runDownload(["download", ref, "--output", outputPath]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/missing required field/);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

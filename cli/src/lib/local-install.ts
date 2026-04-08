@@ -1,21 +1,28 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import * as tar from "tar";
 import type { SkillManifest } from "../types/skill.js";
 import { extractSkill, packSkill } from "./packager.js";
 import { setInstalledEntry } from "./meta-store.js";
 
+/** Name format: <author>/<skill-name> (lowercase alphanumeric, hyphens, underscores) */
+const NAME_REGEX = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
+
 /**
  * Resolve a `file://` URI to an absolute filesystem path.
  *
- * Accepts both `file:///absolute/path` and `file://relative/path`.
+ * Uses the WHATWG URL parser so that percent-encoded characters (e.g. `%20`),
+ * Windows drive paths (`file:///C:/...`), and other URI forms are handled
+ * correctly.  Throws a clear error when the URI is not a valid `file:` URL.
  */
 export function resolveLocalPath(ref: string): string {
-  // Strip the "file://" scheme prefix
-  const withoutScheme = ref.slice("file://".length);
-  // An absolute path starts with '/' after stripping; relative paths don't
-  return path.resolve(withoutScheme);
+  try {
+    return fileURLToPath(new URL(ref));
+  } catch {
+    throw new Error(`Invalid file:// URI: "${ref}"`);
+  }
 }
 
 /**
@@ -28,8 +35,11 @@ export function skillShortName(fullName: string): string {
 }
 
 /**
- * Read skill.json from a local directory or .tgz tarball.
+ * Read skill.json from a local directory or .tgz tarball and validate required fields.
  * Exported so callers can inspect the manifest (e.g. to check --force).
+ *
+ * Validates the same required fields and name format that `packSkill` enforces,
+ * so a corrupt or untrusted manifest is caught early with a clear error message.
  */
 export async function readLocalManifest(localPath: string): Promise<SkillManifest> {
   let stat: fs.Stats;
@@ -39,13 +49,29 @@ export async function readLocalManifest(localPath: string): Promise<SkillManifes
     throw new Error(`Local path does not exist: ${localPath}`);
   }
 
+  let manifest: SkillManifest;
   if (stat.isDirectory()) {
-    return readManifestFromDir(localPath);
+    manifest = await readManifestFromDir(localPath);
+  } else if (localPath.endsWith(".tgz")) {
+    manifest = await readManifestFromTarball(localPath);
+  } else {
+    throw new Error(`Local path must be a directory or a .tgz tarball: ${localPath}`);
   }
-  if (localPath.endsWith(".tgz")) {
-    return readManifestFromTarball(localPath);
+
+  // Validate required fields (same set enforced by packSkill)
+  const required = ["name", "version", "description", "author", "tags", "license"] as const;
+  for (const field of required) {
+    if (manifest[field] == null) {
+      throw new Error(`skill.json is missing required field: ${field}`);
+    }
   }
-  throw new Error(`Local path must be a directory or a .tgz tarball: ${localPath}`);
+  if (!NAME_REGEX.test(manifest.name)) {
+    throw new Error(
+      `skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`,
+    );
+  }
+
+  return manifest;
 }
 
 /**
@@ -92,9 +118,6 @@ async function readManifestFromTarball(tarballPath: string): Promise<SkillManife
  *
  * The caller is responsible for resolving `installDir` and performing any
  * pre-install checks (e.g. `--force` guard) using {@link readLocalManifest}.
- *
- * @returns The short skill name (e.g. `"mock-skill"` from `"anthropics/mock-skill"`)
- *          derived from the manifest.
  */
 export async function installFromLocalPath(params: {
   /** Absolute path to the local skill (directory or .tgz file). */
