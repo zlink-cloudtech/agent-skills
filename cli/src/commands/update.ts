@@ -9,6 +9,32 @@ import {
 } from "../lib/update-notifier.js";
 import { DEFAULT_UPDATE_PROTOCOL } from "../lib/update-checker-plugin.js";
 
+/**
+ * Detects the preferred package manager for the global install.
+ * Returns "pnpm" when pnpm is available on PATH, otherwise "npm".
+ */
+export function detectPackageManager(): "pnpm" | "npm" {
+  try {
+    execSync("pnpm --version", { stdio: "pipe" });
+    return "pnpm";
+  } catch {
+    return "npm";
+  }
+}
+
+/**
+ * Builds the global-install command for the given package manager and version.
+ */
+export function buildInstallCommand(
+  packageManager: "pnpm" | "npm",
+  version: string,
+): string {
+  const pkg = `@zlink-cloudtech/skillkit@${version}`;
+  return packageManager === "pnpm"
+    ? `pnpm add -g ${pkg}`
+    : `npm install -g ${pkg}`;
+}
+
 /** skillkit update */
 export function registerUpdate(program: Command): void {
   program
@@ -43,11 +69,15 @@ export function registerUpdate(program: Command): void {
         process.stdout.write(
           `${chalk.yellow("⚡ Update available!")} ${chalk.dim(current)} → ${chalk.cyan(latest)}\n`,
         );
+
+        const pm = detectPackageManager();
+        const installCmd = buildInstallCommand(pm, latest);
+
         process.stdout.write(
-          `Installing ${chalk.bold(`@zlink-cloudtech/skillkit@${latest}`)}…\n`,
+          `Installing ${chalk.bold(`@zlink-cloudtech/skillkit@${latest}`)} via ${chalk.bold(pm)}…\n`,
         );
 
-        execSync(`npm install -g @zlink-cloudtech/skillkit@${latest}`, { stdio: "inherit" });
+        execSync(installCmd, { stdio: "inherit" });
 
         process.stdout.write(
           `${chalk.green("✓")} Successfully updated to ${chalk.cyan(latest)}\n`,
