@@ -13,8 +13,8 @@ export interface SkillCatalogEntry {
   latestVersion: string;
   /** Description text; guaranteed non-empty after fallback substitution */
   description: string;
-  /** Always "—" in this feature scope (no download count API) */
-  downloadCountDisplay: "—";
+  /** Formatted download count (e.g. "42") or "—" when no data is available */
+  downloadCountDisplay: string;
   /** True when any version of the skill is tracked in .skillkit-meta.json */
   isInstalled: boolean;
 }
@@ -31,6 +31,7 @@ export function buildCatalogEntry(
     name: string;
     latestVersion: string;
     description?: string;
+    downloads?: number;
   },
   opts: { installedVersion: string | undefined },
 ): SkillCatalogEntry {
@@ -40,7 +41,7 @@ export function buildCatalogEntry(
     author: summary.author,
     latestVersion: summary.latestVersion,
     description: summary.description?.trim() || DESCRIPTION_FALLBACK,
-    downloadCountDisplay: "—",
+    downloadCountDisplay: summary.downloads != null ? String(summary.downloads) : "—",
     isInstalled: !!opts.installedVersion,
   };
 }
@@ -89,7 +90,13 @@ export async function buildCatalogEntries(
       }
 
       return buildCatalogEntry(
-        { author, name, latestVersion: summary.latestVersion, description },
+        {
+          author,
+          name,
+          latestVersion: summary.latestVersion,
+          description,
+          downloads: summary.downloads,
+        },
         { installedVersion },
       );
     }),

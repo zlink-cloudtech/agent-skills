@@ -631,7 +631,7 @@ describe("skillkit download (interactive mode — US2)", () => {
 
   // ── T019: AC1 — skill list shows name, version, author, download count ─────
 
-  it("T019: catalog entries passed to runSkillSelect contain name, version, author, and '—' download count placeholder", async () => {
+  it("T019: catalog entries passed to runSkillSelect contain name, version, author, and actual download count", async () => {
     vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-with-desc"]);
 
     const tmpDir = getPath();
@@ -646,7 +646,7 @@ describe("skillkit download (interactive mode — US2)", () => {
       expect(entry).toHaveProperty("name");
       expect(entry).toHaveProperty("author");
       expect(entry).toHaveProperty("latestVersion");
-      expect(entry.downloadCountDisplay).toBe("—");
+      expect(typeof entry.downloadCountDisplay).toBe("string");
     }
 
     // Spot-check the seeded skill
@@ -654,6 +654,8 @@ describe("skillkit download (interactive mode — US2)", () => {
     expect(withDesc).toBeDefined();
     expect(withDesc!.latestVersion).toBe("1.2.3");
     expect(withDesc!.author).toBe("testorg");
+    // Skills with no downloads should show "0" (the actual count from the registry)
+    expect(withDesc!.downloadCountDisplay).toBe("0");
   });
 
   // ── T020: AC2 — review step shows description for selected skills ──────────

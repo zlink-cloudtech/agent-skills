@@ -4,7 +4,7 @@ import type { SkillCatalogEntry } from "../../cli/src/lib/catalog.js";
 
 /**
  * Phase 2 — Foundation tests for SkillCatalogEntry builder function
- * T004: isInstalled computation, downloadCountDisplay always "—", fallback description cases.
+ * T004: isInstalled computation, downloadCountDisplay from actual count, fallback description cases.
  */
 describe("buildCatalogEntry()", () => {
   const baseInput = {
@@ -36,15 +36,31 @@ describe("buildCatalogEntry()", () => {
     });
   });
 
-  describe("downloadCountDisplay — always placeholder", () => {
-    it("always returns — for downloadCountDisplay", () => {
+  describe("downloadCountDisplay", () => {
+    it("returns — for downloadCountDisplay when downloads is undefined", () => {
       const entry = buildCatalogEntry(baseInput, { installedVersion: undefined });
       expect(entry.downloadCountDisplay).toBe("—");
     });
 
-    it("returns — even when all fields are present", () => {
+    it("returns — when all fields are present but downloads is not provided", () => {
       const entry = buildCatalogEntry(baseInput, { installedVersion: "1.2.0" });
       expect(entry.downloadCountDisplay).toBe("—");
+    });
+
+    it("returns the download count as a string when downloads is 0", () => {
+      const entry = buildCatalogEntry(
+        { ...baseInput, downloads: 0 },
+        { installedVersion: undefined },
+      );
+      expect(entry.downloadCountDisplay).toBe("0");
+    });
+
+    it("returns the download count as a string when downloads is a positive number", () => {
+      const entry = buildCatalogEntry(
+        { ...baseInput, downloads: 42 },
+        { installedVersion: undefined },
+      );
+      expect(entry.downloadCountDisplay).toBe("42");
     });
   });
 
