@@ -157,7 +157,7 @@ export async function checkForUpdates(): Promise<void> {
       if (isNewerVersion(current, latest)) {
         process.stderr.write(
           `\n${chalk.yellow("⚡ Update available!")} ${chalk.dim(current)} → ${chalk.cyan(latest)}\n` +
-            `   Run: ${chalk.bold("npm install -g @zlink-cloudtech/skillkit")}\n\n`,
+            `   Run: ${chalk.bold("skillkit update")}\n\n`,
         );
       }
     } else {

@@ -9,6 +9,7 @@ import { registerSync } from "./commands/sync.js";
 import { registerInstalled } from "./commands/installed.js";
 import { registerAdd } from "./commands/add.js";
 import { registerCompletion } from "./commands/completion.js";
+import { registerUpdate } from "./commands/update.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
 
 // Ensure built-in update-checker plugins are registered at startup.
@@ -29,11 +30,12 @@ registerSync(program);
 registerInstalled(program);
 registerAdd(program);
 registerCompletion(program);
+registerUpdate(program);
 
 program.parseAsync(process.argv).then(() => {
   // Skip update check when the user is managing config — avoids a noticeable
   // delay on fast commands like `config set-release-token`.
   const subcommand = process.argv[2];
-  if (subcommand === "config") return;
+  if (subcommand === "config" || subcommand === "update") return;
   return checkForUpdates();
 });
