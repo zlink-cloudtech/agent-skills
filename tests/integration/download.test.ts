@@ -245,6 +245,194 @@ describe("skillkit download", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Local file install: file:// URI support
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Shape of the `.skillkit-meta.json` skills map as returned from disk. */
+type MetaSkillEntry = { version: string; ref: string };
+
+describe("skillkit download file:// (local install)", () => {
+  const { getPath } = useTempDir();
+
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(async () => {
+    envBackup = { ...process.env };
+    vi.clearAllMocks();
+  });
+
+  afterEach(async () => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+    vi.clearAllMocks();
+  });
+
+  async function runDownload(args: string[]): Promise<{ stdout: string; stderr: string }> {
+    let stdout = "";
+    let stderr = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      stdout += String(chunk);
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      stderr += String(chunk);
+      return true;
+    });
+    try {
+      const program = new Command().exitOverride();
+      registerDownload(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+    }
+    return { stdout, stderr };
+  }
+
+  it("local-dir: installs from a local skill directory using file:// URI", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-output");
+    const ref = `file://${MOCK_SKILL_DIR}`;
+
+    const { stdout } = await runDownload(["download", ref, "--output", outputPath]);
+
+    // Skill content extracted into <skillsBase>/mock-skill/
+    const installPath = path.join(outputPath, "mock-skill");
+    await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+
+    // skill.json must NOT be extracted into the install dir
+    await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
+
+    // SKILL.md (or other content files) should be present
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
+
+    // Meta store recorded
+    const metaRaw = await fs.promises.readFile(
+      path.join(outputPath, ".skillkit-meta.json"),
+      "utf8",
+    );
+    const meta = JSON.parse(metaRaw) as { skills: Record<string, MetaSkillEntry> };
+    expect(meta.skills["mock-skill"]?.version).toBe("0.1.0");
+    expect(meta.skills["mock-skill"]?.ref).toBe("anthropics/mock-skill");
+
+    // Success message on stdout
+    expect(stdout).toMatch(/✓ Installed anthropics\/mock-skill@0\.1\.0/);
+  });
+
+  it("local-tgz: installs from a pre-built .tgz tarball using file:// URI", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-tgz");
+
+    // Pack the mock skill into a tarball
+    const tarball = await packSkill(MOCK_SKILL_DIR);
+    try {
+      const ref = `file://${tarball}`;
+      const { stdout } = await runDownload(["download", ref, "--output", outputPath]);
+
+      const installPath = path.join(outputPath, "mock-skill");
+      await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+      await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
+      await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
+
+      const metaRaw = await fs.promises.readFile(
+        path.join(outputPath, ".skillkit-meta.json"),
+        "utf8",
+      );
+      const meta = JSON.parse(metaRaw) as { skills: Record<string, MetaSkillEntry> };
+      expect(meta.skills["mock-skill"]?.version).toBe("0.1.0");
+
+      expect(stdout).toMatch(/✓ Installed anthropics\/mock-skill@0\.1\.0/);
+    } finally {
+      await fs.promises.rm(tarball, { force: true });
+    }
+  });
+
+  it("local-force: --force reinstalls even when same version already installed", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-force");
+    const ref = `file://${MOCK_SKILL_DIR}`;
+
+    // First install — should succeed
+    const { stdout: stdout1 } = await runDownload(["download", ref, "--output", outputPath]);
+    expect(stdout1).toMatch(/✓ Installed/);
+
+    // Second install without --force — same version already present, skip silently
+    const { stdout: stdout2 } = await runDownload(["download", ref, "--output", outputPath]);
+    expect(stdout2).toBe(""); // no output because skipped
+
+    // Third install with --force — should re-run and print success even if same version
+    const { stdout: stdout3 } = await runDownload([
+      "download",
+      ref,
+      "--output",
+      outputPath,
+      "--force",
+    ]);
+    expect(stdout3).toMatch(/✓ Installed anthropics\/mock-skill@0\.1\.0/);
+  });
+
+  it("local-error-missing: errors when path does not exist", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-err");
+    const ref = "file:///nonexistent/path/to/skill";
+
+    const { stderr } = await runDownload(["download", ref, "--output", outputPath]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/does not exist|ENOENT/i);
+  });
+
+  it("local-error-not-dir-or-tgz: errors when path is a plain file (not .tgz)", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-bad");
+
+    // Create a plain text file (not a .tgz)
+    const plainFile = path.join(tmpDir, "not-a-skill.txt");
+    await fs.promises.writeFile(plainFile, "not a skill");
+
+    const ref = `file://${plainFile}`;
+    const { stderr } = await runDownload(["download", ref, "--output", outputPath]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/directory or a \.tgz tarball/);
+  });
+
+  it("local-error-invalid-uri: errors on a malformed file:// URI", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-uri");
+
+    // "file://host/path" with a non-empty, non-localhost host is invalid on Linux
+    const { stderr } = await runDownload([
+      "download",
+      "file://somehost/nonexistent-skill",
+      "--output",
+      outputPath,
+    ]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/Invalid file:\/\/ URI|does not exist/i);
+  });
+
+  it("local-error-invalid-manifest: errors when skill.json is missing required fields", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-manifest-err");
+
+    // Create a skill dir with an incomplete skill.json (missing 'version', 'license', etc.)
+    const badSkillDir = path.join(tmpDir, "bad-skill");
+    await fs.promises.mkdir(badSkillDir);
+    await fs.promises.writeFile(
+      path.join(badSkillDir, "skill.json"),
+      JSON.stringify({ name: "anthropics/bad-skill" }),
+    );
+
+    const ref = `file://${badSkillDir}`;
+    const { stderr } = await runDownload(["download", ref, "--output", outputPath]);
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/missing required field/);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Phase 3 — User Story 1: Browse And Select Skills Interactively
 // T009, T009b, T010, T011, T012, T013
 // ─────────────────────────────────────────────────────────────────────────────
