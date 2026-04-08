@@ -98,14 +98,23 @@ skillkit upload ./my-skill
 
 ## `skillkit init <dir>`
 
-Scaffold a new skill project with `skill.json` and `SKILL.md` templates.
+Scaffold a new skill project by creating a `skill.json` template in the target directory.
 
 **Arguments:**
-- `<dir>` — directory to create (will be created if it doesn't exist)
+- `<dir>` — directory to initialize (will be created if it doesn't exist)
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--force` | Overwrite an existing `skill.json` without prompting |
+
+If `skill.json` already exists in the target directory, the CLI will prompt for confirmation before overwriting (default: no). Pass `--force` to skip the prompt.
 
 **Example:**
 ```bash
 skillkit init ./my-new-skill
+skillkit init ./my-existing-skill --force
 ```
 
 ---

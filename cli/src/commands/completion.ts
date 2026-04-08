@@ -131,6 +131,11 @@ _skillkit_completion() {
       fi
       ;;
     init)
+      if [[ "\${cur}" == -* ]]; then
+        local opts=$(_filter_used_options "--force")
+        COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+        return 0
+      fi
       COMPREPLY=($(compgen -d -- "\${cur}"))
       compopt -o filenames 2>/dev/null
       return 0
@@ -290,8 +295,13 @@ _skillkit() {
             '--global[install to global home-directory path]' \\
             '--force[overwrite existing installation]'
           ;;
-        upload|init)
+        upload)
           _arguments '*:directory:_directories'
+          ;;
+        init)
+          _arguments \\
+            '*:directory:_directories' \\
+            '--force[overwrite existing skill.json without prompting]'
           ;;
         list)
           _arguments '--search[filter by name or tag]:term'
@@ -408,6 +418,9 @@ complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_op
 
 # list options
 complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter by name or tag"
+
+# init options
+complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option_seen --force" -l force -d "Overwrite existing skill.json without prompting"
 
 # sync options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from sync" -a init   -d "Create .skillkit.yaml template"
