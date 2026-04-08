@@ -66,9 +66,7 @@ export async function readLocalManifest(localPath: string): Promise<SkillManifes
     }
   }
   if (!NAME_REGEX.test(manifest.name)) {
-    throw new Error(
-      `skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`,
-    );
+    throw new Error(`skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`);
   }
 
   return manifest;

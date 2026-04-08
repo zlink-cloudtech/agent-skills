@@ -8,7 +8,12 @@ import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
 import { getInstalledVersion } from "../lib/meta-store.js";
 import { downloadExtractRecord } from "../lib/installer.js";
-import { resolveLocalPath, readLocalManifest, installFromLocalPath, skillShortName } from "../lib/local-install.js";
+import {
+  resolveLocalPath,
+  readLocalManifest,
+  installFromLocalPath,
+  skillShortName,
+} from "../lib/local-install.js";
 import { renderHeader } from "../lib/ascii-header.js";
 import { buildCatalogEntries } from "../lib/catalog.js";
 import {

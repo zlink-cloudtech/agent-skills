@@ -335,9 +335,7 @@ describe("skillkit download file:// (local install)", () => {
       const installPath = path.join(outputPath, "mock-skill");
       await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
       await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
-      await expect(
-        fs.promises.access(path.join(installPath, "SKILL.md")),
-      ).resolves.toBeUndefined();
+      await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
 
       const metaRaw = await fs.promises.readFile(
         path.join(outputPath, ".skillkit-meta.json"),
