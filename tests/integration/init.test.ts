@@ -84,4 +84,26 @@ describe("skillkit init", () => {
     // skill.json should NOT have been created (user declined)
     await expect(fs.promises.access(path.join(skillDir, "skill.json"))).rejects.toThrow();
   });
+
+  it("T032-AC1: scaffolded project contains skills.local/.gitkeep", async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, "my-skill-with-local");
+
+    await runInit(["init", skillDir]);
+
+    await expect(
+      fs.promises.access(path.join(skillDir, "skills.local", ".gitkeep")),
+    ).resolves.toBeUndefined();
+  });
+
+  it("T032-AC2: scaffolded README.md contains 'Project-local skills' section", async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, "my-skill-with-readme");
+
+    await runInit(["init", skillDir]);
+
+    const readme = await fs.promises.readFile(path.join(skillDir, "README.md"), "utf8");
+    expect(readme).toMatch(/Project-local skills/i);
+    expect(readme).toMatch(/skillkit add local:/i);
+  });
 });

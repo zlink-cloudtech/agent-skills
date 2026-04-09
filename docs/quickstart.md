@@ -125,6 +125,7 @@ skills:
   # - anthropics/mcp-builder@1.0.0
   # - ref: anthropics/skill-creator
   #   agent: claude    # per-skill agent override
+  # - local:my-tool   # project-local skill (no registry, no version key)
 ```
 
 ### Edit and sync
@@ -150,6 +151,92 @@ skillkit sync --force
 ```
 
 `sync` is **idempotent**: skills already installed at the pinned version are silently skipped.
+
+---
+
+## Working with Local Skills
+
+Projects can include a `skills.local/` directory for skills that are not published to the registry — useful for organization-private instructions, work-in-progress skills, or project-specific agent customizations.
+
+### Create a local skill
+
+```bash
+# Create the directory structure
+mkdir -p skills.local/my-tool
+
+# Create a minimal skill.json manifest
+cat > skills.local/my-tool/skill.json << 'EOF'
+{
+  "name": "my-org/my-tool",
+  "version": "0.1.0",
+  "description": "A project-local skill",
+  "author": "my-org",
+  "tags": ["local", "utility"],
+  "license": "MIT"
+}
+EOF
+
+# Add the main skill instructions file
+cat > skills.local/my-tool/SKILL.md << 'EOF'
+# My Tool
+...instructions for the agent...
+EOF
+```
+
+### Discover and install local skills
+
+```bash
+# List all skills — local skills appear first with [local] badge
+skillkit list
+skillkit list --search utility   # search includes local skills
+
+# Show detailed metadata for a local skill
+skillkit show my-tool
+
+# Install to default Copilot path (.github/skills/my-tool/)
+skillkit download my-tool
+
+# Install to a specific agent's path
+skillkit download my-tool --agent claude
+skillkit download my-tool --force   # force reinstall
+```
+
+When a local skill and a registry skill share the same name, **the local skill takes priority** and the CLI prints: `Using local version of "my-tool" from skills.local/my-tool`.
+
+### Add local skills to batch sync
+
+```bash
+# Add a local skill to .skillkit.yaml (validates skills.local/my-tool/ exists)
+skillkit add local:my-tool
+
+# Install all skills including local entries
+skillkit sync
+```
+
+In `.skillkit.yaml`, local skills use the `local:` prefix. The `version` key must not be used with `local:` entries:
+
+```yaml
+agent: copilot
+
+skills:
+  # Registry skill
+  - anthropics/mcp-builder@1.0.0
+
+  # Local skill (no network required)
+  - local:my-tool
+
+  # Local skill with per-skill agent override
+  - ref: local:my-tool
+    agent: claude
+```
+
+### View installed skills (including local sources)
+
+```bash
+skillkit installed
+```
+
+Local-source entries show a `[local]` badge and the path to the source directory. If the source directory has been removed since install, a `[missing]` annotation is shown.
 
 ---
 

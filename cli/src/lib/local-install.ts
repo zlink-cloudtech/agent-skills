@@ -163,3 +163,72 @@ export async function installFromLocalPath(params: {
     installedAt: new Date().toISOString(),
   });
 }
+
+/**
+ * Recursively copy files from a `skills.local/<dirName>/` directory to
+ * `destDir`, excluding `skill.json` (FR-007) and symlink files (FR-016a).
+ *
+ * @param srcDir    Absolute path to the source skill directory.
+ * @param destDir   Absolute path to the target install directory.
+ * @param force     When true, clears `destDir` first; otherwise merges.
+ */
+export async function copyLocalSkillFiles(srcDir: string, destDir: string): Promise<void> {
+  await fs.promises.mkdir(destDir, { recursive: true });
+  const entries = await fs.promises.readdir(srcDir, { withFileTypes: true });
+  for (const entry of entries) {
+    // Always skip skill.json (FR-007)
+    if (entry.name === "skill.json") continue;
+
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+
+    // Use lstat to detect symlinks (FR-016a)
+    const stat = await fs.promises.lstat(srcPath);
+    if (stat.isSymbolicLink()) {
+      // Skip symlink files silently in debug; don't copy
+      continue;
+    }
+    if (stat.isDirectory()) {
+      await copyLocalSkillFiles(srcPath, destPath);
+    } else {
+      await fs.promises.copyFile(srcPath, destPath);
+    }
+  }
+}
+
+/**
+ * Install a local skill from `skills.local/<dirName>/` into `destDir`.
+ *
+ * @param opts.skillDir    Absolute path to the source `skills.local/<dirName>/` dir.
+ * @param opts.destDir     Absolute path to the agent install target directory.
+ * @param opts.skillsBase  Absolute path to the skills base (for meta store).
+ * @param opts.dirName     The directory name key (e.g. "my-tool").
+ * @param opts.localPath   Relative `localPath` to record in meta (e.g. "skills.local/my-tool").
+ * @param opts.manifest    Parsed skill.json manifest.
+ * @param opts.force       When true, clears destDir first.
+ */
+export async function installFromLocalSkillsDir(opts: {
+  skillDir: string;
+  destDir: string;
+  skillsBase: string;
+  dirName: string;
+  localPath: string;
+  manifest: { name: string; version: string };
+  force?: boolean;
+}): Promise<void> {
+  const { skillDir, destDir, skillsBase, dirName, localPath, manifest, force } = opts;
+
+  if (force) {
+    await fs.promises.rm(destDir, { recursive: true, force: true });
+  }
+
+  await copyLocalSkillFiles(skillDir, destDir);
+
+  await setInstalledEntry(skillsBase, dirName, {
+    ref: dirName,
+    version: manifest.version,
+    installedAt: new Date().toISOString(),
+    source: "local",
+    localPath,
+  });
+}

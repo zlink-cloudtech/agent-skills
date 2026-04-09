@@ -1204,4 +1204,275 @@ describe("skillkit download (interactive mode — US3)", () => {
     const [, , installOpts] = vi.mocked(installSelectedSkills).mock.calls[0];
     expect(installOpts.skillsBase).toBe(customOutput);
   });
+
+  // ── T020: US3 — interactive mode includes local skills from skills.local/ ──
+
+  it("T020-AC1: local skills appear in runSkillSelect catalog with source=local", async () => {
+    vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-a"]);
+    vi.mocked(runConfirmStep).mockResolvedValueOnce(true);
+    vi.mocked(installSelectedSkills).mockResolvedValueOnce([
+      { ref: "testorg/skill-a", success: true, version: "1.0.0", installDir: "/fake/a" },
+    ]);
+
+    const tmpDir = getPath();
+    // Create skills.local/local-only-tool/ in tmpDir (the cwd for the run)
+    const localSkillDir = path.join(tmpDir, "skills.local", "local-only-tool");
+    await fs.promises.mkdir(localSkillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(localSkillDir, "skill.json"),
+      JSON.stringify({
+        name: "local-only-tool",
+        version: "1.0.0",
+        description: "A local tool",
+        author: "local",
+        tags: [],
+        license: "MIT",
+      }),
+    );
+    await fs.promises.writeFile(path.join(localSkillDir, "SKILL.md"), "# Local Only Tool\n");
+
+    await runInteractiveDownload([], tmpDir);
+
+    expect(vi.mocked(runSkillSelect)).toHaveBeenCalledOnce();
+    const [catalogEntries] = vi.mocked(runSkillSelect).mock.calls[0];
+
+    // Local skill must appear
+    const localEntry = catalogEntries.find((e) => e.name === "local-only-tool");
+    expect(localEntry).toBeDefined();
+    expect(localEntry!.source).toBe("local");
+    expect(localEntry!.localPath).toBe("skills.local/local-only-tool");
+  });
+
+  it("T020-AC3: same-name skill: only local entry shown, registry dedup works", async () => {
+    // skill-a is seeded in the registry as "testorg/skill-a"
+    // If we create skills.local/skill-a/, the registry "skill-a" should be deduped
+    vi.mocked(runSkillSelect).mockResolvedValueOnce(["testorg/skill-a"]);
+    vi.mocked(runConfirmStep).mockResolvedValueOnce(true);
+    vi.mocked(installSelectedSkills).mockResolvedValueOnce([
+      { ref: "testorg/skill-a", success: true, version: "1.0.0", installDir: "/fake/a" },
+    ]);
+
+    const tmpDir = getPath();
+    const localSkillDir = path.join(tmpDir, "skills.local", "skill-a");
+    await fs.promises.mkdir(localSkillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(localSkillDir, "skill.json"),
+      JSON.stringify({
+        name: "skill-a",
+        version: "0.9.0",
+        description: "Local version of skill-a",
+        author: "local",
+        tags: [],
+        license: "MIT",
+      }),
+    );
+
+    await runInteractiveDownload([], tmpDir);
+
+    const [catalogEntries] = vi.mocked(runSkillSelect).mock.calls[0];
+    // Local entry should be present with source=local
+    const localEntry = catalogEntries.find((e) => e.name === "skill-a" && e.source === "local");
+    expect(localEntry).toBeDefined();
+    // No registry entry for skill-a should remain (dedup)
+    const registryEntry = catalogEntries.find(
+      (e) => e.ref === "testorg/skill-a" && e.source === "registry",
+    );
+    expect(registryEntry).toBeUndefined();
+  });
+});
+
+// ── T015: User Story 2 — skillkit download <name> from skills.local/ ─────────
+
+describe("skillkit download — skills.local/ support (T015)", () => {
+  const { getPath } = useTempDir();
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    envBackup = { ...process.env };
+    process.env.SKILLKIT_REGISTRY = "http://localhost:1"; // unreachable registry
+    process.env.SKILLKIT_TOKEN = "test-token";
+  });
+
+  afterEach(async () => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+  });
+
+  async function runDownload(
+    args: string[],
+    cwd?: string,
+  ): Promise<{ stdout: string; stderr: string }> {
+    let stdout = "";
+    let stderr = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      stdout += String(chunk);
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      stderr += String(chunk);
+      return true;
+    });
+    const originalCwd = process.cwd();
+    if (cwd) process.chdir(cwd);
+    try {
+      const program = new Command().exitOverride();
+      registerDownload(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+      if (cwd) process.chdir(originalCwd);
+    }
+    return { stdout, stderr };
+  }
+
+  /**
+   * Set up a project dir with skills.local/<name>/ containing skill fixture files.
+   */
+  async function setupProjectWithLocalSkill(
+    tmpDir: string,
+    skillName: string,
+    extraFiles: Record<string, string> = { "SKILL.md": "# Local skill\n" },
+  ): Promise<string> {
+    const skillDir = path.join(tmpDir, "skills.local", skillName);
+    await fs.promises.mkdir(skillDir, { recursive: true });
+    // Write skill.json
+    const manifest = {
+      name: skillName,
+      version: "1.0.0",
+      description: `Local ${skillName} skill`,
+      author: "local",
+      tags: ["local"],
+      license: "MIT",
+    };
+    await fs.promises.writeFile(
+      path.join(skillDir, "skill.json"),
+      JSON.stringify(manifest, null, 2),
+    );
+    // Write extra content files
+    for (const [filename, content] of Object.entries(extraFiles)) {
+      await fs.promises.writeFile(path.join(skillDir, filename), content);
+    }
+    return skillDir;
+  }
+
+  it("T015-AC1: copies files to agent install path, skill.json NOT copied", async () => {
+    const tmpDir = getPath();
+    await setupProjectWithLocalSkill(tmpDir, "my-tool", {
+      "SKILL.md": "# My Tool\n",
+      "helper.sh": "#!/bin/bash\necho hi\n",
+    });
+
+    const { stdout } = await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
+
+    const installDir = path.join(tmpDir, ".github", "skills", "my-tool");
+    // Content files were copied
+    expect(stdout).toMatch(/Installed.*my-tool/i);
+    const skillMdExists = await fs.promises
+      .access(path.join(installDir, "SKILL.md"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillMdExists).toBe(true);
+    const helperExists = await fs.promises
+      .access(path.join(installDir, "helper.sh"))
+      .then(() => true)
+      .catch(() => false);
+    expect(helperExists).toBe(true);
+    // skill.json must NOT be in the install dir (FR-007)
+    const skillJsonExists = await fs.promises
+      .access(path.join(installDir, "skill.json"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillJsonExists).toBe(false);
+  });
+
+  it("T015-AC3: --agent claude installs to .claude/skills/<name>/", async () => {
+    const tmpDir = getPath();
+    await setupProjectWithLocalSkill(tmpDir, "my-tool");
+
+    await runDownload(["download", "my-tool", "--agent", "claude"], tmpDir);
+
+    const installDir = path.join(tmpDir, ".claude", "skills", "my-tool");
+    const skillMdExists = await fs.promises
+      .access(path.join(installDir, "SKILL.md"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillMdExists).toBe(true);
+  });
+
+  it("T015-AC4: already installed without --force → 'already installed' message, exit 0", async () => {
+    const tmpDir = getPath();
+    await setupProjectWithLocalSkill(tmpDir, "my-tool");
+
+    // First install
+    await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
+
+    // Second install without --force
+    const { stdout } = await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
+    expect(stdout).toMatch(/already installed/i);
+    expect(process.exitCode).toBeFalsy();
+  });
+
+  it("T015-AC4b: --force clears target dir before copy", async () => {
+    const tmpDir = getPath();
+    await setupProjectWithLocalSkill(tmpDir, "my-tool", { "SKILL.md": "v1 content\n" });
+
+    // First install
+    await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
+
+    // Modify local skill
+    await fs.promises.writeFile(
+      path.join(tmpDir, "skills.local", "my-tool", "SKILL.md"),
+      "v2 content\n",
+    );
+
+    // Reinstall with --force
+    await runDownload(["download", "my-tool", "--agent", "copilot", "--force"], tmpDir);
+
+    const content = await fs.promises.readFile(
+      path.join(tmpDir, ".github", "skills", "my-tool", "SKILL.md"),
+      "utf8",
+    );
+    expect(content).toBe("v2 content\n");
+  });
+
+  it("T015-AC5: skill not found locally or in registry → non-zero exit + error message", async () => {
+    const tmpDir = getPath();
+    // No skills.local/ at all
+    const { stderr } = await runDownload(["download", "nonexistent-skill"], tmpDir);
+    expect(stderr).toMatch(/not found/i);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("T015-AC1b: MetaEntry records source=local + localPath in .skillkit-meta.json (FR-009)", async () => {
+    const tmpDir = getPath();
+    await setupProjectWithLocalSkill(tmpDir, "my-tool");
+
+    await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
+
+    const metaPath = path.join(tmpDir, ".github", "skills", ".skillkit-meta.json");
+    const store = JSON.parse(await fs.promises.readFile(metaPath, "utf8")) as {
+      skills: Record<string, { source?: string; localPath?: string }>;
+    };
+    expect(store.skills["my-tool"]).toBeDefined();
+    expect(store.skills["my-tool"].source).toBe("local");
+    expect(store.skills["my-tool"].localPath).toBe("skills.local/my-tool");
+  });
+
+  it("T015-FR-007: explicit assertion that skill.json absent from install dir", async () => {
+    const tmpDir = getPath();
+    await setupProjectWithLocalSkill(tmpDir, "my-tool");
+
+    await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
+
+    const skillJsonPath = path.join(tmpDir, ".github", "skills", "my-tool", "skill.json");
+    const exists = await fs.promises
+      .access(skillJsonPath)
+      .then(() => true)
+      .catch(() => false);
+    expect(exists).toBe(false);
+  });
 });

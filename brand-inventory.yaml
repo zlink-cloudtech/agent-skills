@@ -27,6 +27,10 @@ fields:
       - "charts/skills-registry/values.yaml"
       - ".specify/memory/system-map.md"
       - ".specify/memory/constitution.md"
+      - "cli/src/commands/init.ts"
+      - "skills/zlink-cloudtech/skillkit-guide/SKILL.md"
+      - "skills/zlink-cloudtech/skillkit-guide/references/cli-commands.md"
+      - "skills/zlink-cloudtech/skillkit-guide/skill.json"
 
   - field: project_name
     files:

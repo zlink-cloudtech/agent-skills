@@ -197,4 +197,30 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("show");
     expect(fish).toContain("show");
   });
+
+  it("AC17: `add` command is present and completes skill refs + --agent + --config in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    // command listed in top-level commands
+    expect(bash).toContain("add");
+    expect(zsh).toContain("add:Add a skill dependency to .skillkit.yaml");
+    expect(fish).toContain("-a add");
+
+    // skill ref completion
+    expect(bash).toMatch(/add\)[\s\S]*?_skillkit_list_skills/);
+    expect(zsh).toMatch(/add\)[\s\S]*?_skillkit_complete_ref/);
+    expect(fish).toContain("__fish_seen_subcommand_from add");
+
+    // --agent option
+    expect(bash).toMatch(/add\)[\s\S]*?--agent/);
+    expect(zsh).toMatch(/add\)[\s\S]*?--agent/);
+    expect(fish).toContain("__fish_seen_subcommand_from add; and not __fish_option_seen --agent");
+
+    // --config option
+    expect(bash).toMatch(/add\)[\s\S]*?--config/);
+    expect(zsh).toMatch(/add\)[\s\S]*?--config/);
+    expect(fish).toContain("__fish_seen_subcommand_from add; and not __fish_option_seen --config");
+  });
 });

@@ -1,0 +1,8 @@
+{
+  "name": "another-skill",
+  "version": "0.2.0",
+  "description": "Another local skill for testing",
+  "author": "local",
+  "tags": ["local", "testing"],
+  "license": "MIT"
+}

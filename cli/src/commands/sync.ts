@@ -4,17 +4,21 @@ import type { Command } from "commander";
 import yaml from "js-yaml";
 import { type CliConfig } from "../types/index.js";
 import { readConfig } from "../lib/config-file.js";
-import { type AgentName } from "../lib/agent-paths.js";
+import { type AgentName, resolveSkillsBase } from "../lib/agent-paths.js";
 import { installSkill } from "../lib/install-skill.js";
+import { installFromLocalSkillsDir } from "../lib/local-install.js";
+import { scanLocalSkills } from "../lib/local-scanner.js";
 
 interface SkillkitYaml {
   agent?: string;
-  skills: Array<string | { ref: string; agent?: string }>;
+  skills: Array<string | { ref: string; agent?: string; version?: string }>;
 }
 
 interface NormalizedEntry {
   ref: string;
   agent: AgentName;
+  isLocal?: boolean;
+  localName?: string;
 }
 
 /** Parse and deduplicate .skillkit.yaml entries, normalizing each to { ref, agent }. */
@@ -26,6 +30,7 @@ function normalizeEntries(config: SkillkitYaml): NormalizedEntry[] {
   for (const item of config.skills ?? []) {
     let ref: string;
     let agent: AgentName;
+    let hasVersion = false;
 
     if (typeof item === "string") {
       ref = item;
@@ -33,11 +38,21 @@ function normalizeEntries(config: SkillkitYaml): NormalizedEntry[] {
     } else {
       ref = item.ref;
       agent = (item.agent as AgentName) ?? defaultAgent;
+      hasVersion = item.version !== undefined;
+    }
+
+    const isLocal = ref.startsWith("local:");
+    const localName = isLocal ? ref.slice("local:".length) : undefined;
+
+    if (isLocal && hasVersion) {
+      throw new Error(
+        `version key is not allowed for local: refs (${ref}). Local skills are always installed from the filesystem.`,
+      );
     }
 
     if (!seen.has(ref)) {
       seen.add(ref);
-      entries.push({ ref, agent });
+      entries.push({ ref, agent, isLocal, localName });
     }
   }
 
@@ -66,6 +81,7 @@ skills:
   # - anthropics/mcp-builder@1.0.0
   # - ref: anthropics/skill-creator
   #   agent: claude    # per-skill agent override
+  # - local:my-tool    # install from skills.local/my-tool/ (project-local skill)
 `;
 
 /** skillkit sync [--config <file>] [--force] */
@@ -98,21 +114,50 @@ export function registerSync(program: Command): void {
         return;
       }
 
-      const entries = normalizeEntries(parsedYaml);
+      let entries: NormalizedEntry[];
+      try {
+        entries = normalizeEntries(parsedYaml);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+        return;
+      }
       const cliConfig = await readConfig();
+      const cwd = process.cwd();
 
       const successes: string[] = [];
       const failures: Array<{ ref: string; error: string }> = [];
 
       for (const entry of entries) {
         try {
-          const resolvedVersion = await downloadSkill(
-            entry.ref,
-            entry.agent,
-            cliConfig,
-            opts.force,
-          );
-          process.stdout.write(`✓ ${entry.ref}@${resolvedVersion}\n`);
+          if (entry.isLocal && entry.localName) {
+            const localEntries = await scanLocalSkills(cwd);
+            const localEntry = localEntries.find((e) => e.dirName === entry.localName);
+            if (!localEntry) {
+              throw new Error(
+                `Local skill not found. Expected directory: skills.local/${entry.localName}/`,
+              );
+            }
+            const skillsBase = resolveSkillsBase({ agent: entry.agent });
+            await installFromLocalSkillsDir({
+              skillDir: path.resolve(cwd, localEntry.localPath),
+              destDir: path.join(skillsBase, entry.localName),
+              skillsBase,
+              dirName: entry.localName,
+              localPath: localEntry.localPath,
+              manifest: localEntry.manifest,
+              force: opts.force,
+            });
+            process.stdout.write(`✓ ${entry.ref}@${localEntry.manifest.version}\n`);
+          } else {
+            const resolvedVersion = await downloadSkill(
+              entry.ref,
+              entry.agent,
+              cliConfig,
+              opts.force,
+            );
+            process.stdout.write(`✓ ${entry.ref}@${resolvedVersion}\n`);
+          }
           successes.push(entry.ref);
         } catch (err) {
           const msg = (err as Error).message;

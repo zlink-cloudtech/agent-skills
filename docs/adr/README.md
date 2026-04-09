@@ -16,3 +16,6 @@ This directory contains Architecture Decision Records (ADRs) for the Agent Skill
 | [ADR-008](./ADR-008-node-crypto-sha256.md) | `node:crypto` and `node:fs` for Core I/O | Accepted |
 | [ADR-009](./ADR-009-docker-container-image.md) | Docker Container Image for the Skills Registry Server | Accepted |
 | [ADR-010](./ADR-010-brand-configurability-tooling.md) | YAML Profile + Inventory-Driven Brand Configurability Tooling | Accepted |
+| [ADR-011](./ADR-011-inquirer-prompts-interactive-select.md) | `@inquirer/prompts` for Interactive Multi-Select | Accepted |
+| [ADR-012](./ADR-012-figlet-ascii-header.md) | figlet for ASCII Logo Rendering | Accepted |
+| [ADR-013](./ADR-013-local-skill-dir-name-as-key.md) | Local Skill Directory Name as Identity Key | Accepted |

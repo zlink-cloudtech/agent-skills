@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import chalk from "chalk";
 import { downloadExtract } from "./installer.js";
 import { setInstalledEntry } from "./meta-store.js";
+import { installFromLocalSkillsDir } from "./local-install.js";
 import { select, checkbox, confirm } from "@inquirer/prompts";
 import type { AgentName } from "./agent-paths.js";
 import { AGENT_PATHS } from "./agent-paths.js";
@@ -91,7 +93,9 @@ export async function runReviewStep(selectedEntries: SkillCatalogEntry[]): Promi
  */
 export async function runSkillSelect(catalogEntries: SkillCatalogEntry[]): Promise<string[]> {
   const choices = catalogEntries.map((entry) => {
-    const badge = entry.isInstalled ? "  [installed]" : "";
+    const localBadge = entry.source === "local" ? "  " + chalk.cyan("[local]") : "";
+    const installedBadge = entry.isInstalled ? "  [installed]" : "";
+    const badge = localBadge + installedBadge;
     return {
       name: `${entry.ref}  v${entry.latestVersion}  @${entry.author}  ↓${entry.downloadCountDisplay}${badge}`,
       value: entry.ref,
@@ -145,6 +149,9 @@ export async function runConfirmStep(
 /**
  * Install each skill in the confirmed selection.
  *
+ * Routes local-source entries to `installFromLocalSkillsDir` (FR-008 / T021-T022).
+ * Routes registry-source entries to `downloadExtract` (registry path).
+ *
  * Phase 1 — parallel: download + extract all skills concurrently.
  * Phase 2 — sequential: write each successful install to the meta store.
  *
@@ -155,15 +162,48 @@ export async function runConfirmStep(
 export async function installSelectedSkills(
   session: InteractiveDownloadSession,
   entries: SkillCatalogEntry[],
-  opts: { client: RegistryClient; skillsBase: string; force?: boolean },
+  opts: { client: RegistryClient; skillsBase: string; force?: boolean; cwd?: string },
 ): Promise<InstallationOutcome[]> {
+  const cwd = opts.cwd ?? process.cwd();
+
   // Phase 1: parallel downloads (no meta writes)
-  type DownloadResult = { ref: string; name: string; version: string; installDir: string };
+  type DownloadResult = {
+    ref: string;
+    name: string;
+    version: string;
+    installDir: string;
+    source: "registry" | "local";
+    localPath?: string;
+  };
   const downloadResults = await Promise.allSettled(
     entries.map(async (entry): Promise<DownloadResult> => {
+      const installDir = path.join(opts.skillsBase, entry.name);
+
+      // Route local entries to local copy path (T021-T022)
+      if (entry.source === "local" && entry.localPath) {
+        const skillDir = path.join(cwd, entry.localPath);
+        await installFromLocalSkillsDir({
+          skillDir,
+          destDir: installDir,
+          skillsBase: opts.skillsBase,
+          dirName: entry.name,
+          localPath: entry.localPath,
+          manifest: { name: entry.name, version: entry.latestVersion },
+          force: opts.force,
+        });
+        return {
+          ref: entry.name,
+          name: entry.name,
+          version: entry.latestVersion,
+          installDir,
+          source: "local",
+          localPath: entry.localPath,
+        };
+      }
+
+      // Registry path
       const [author, name] = entry.ref.split("/");
       const version = entry.latestVersion;
-      const installDir = path.join(opts.skillsBase, name);
 
       const meta = await opts.client.getVersion(author, name, version);
       await downloadExtract({
@@ -174,7 +214,7 @@ export async function installSelectedSkills(
         sha256: (meta as { sha256: string }).sha256,
         installDir,
       });
-      return { ref: entry.ref, name, version, installDir };
+      return { ref: entry.ref, name, version, installDir, source: "registry" };
     }),
   );
 
@@ -183,12 +223,15 @@ export async function installSelectedSkills(
   for (let i = 0; i < downloadResults.length; i++) {
     const result = downloadResults[i];
     if (result.status === "fulfilled") {
-      const { ref, name, version, installDir } = result.value;
-      await setInstalledEntry(opts.skillsBase, name, {
-        ref,
-        version,
-        installedAt: new Date().toISOString(),
-      });
+      const { ref, name, version, installDir, source } = result.value;
+      // Local entries already wrote meta inside installFromLocalSkillsDir; registry entries need it here
+      if (source !== "local") {
+        await setInstalledEntry(opts.skillsBase, name, {
+          ref,
+          version,
+          installedAt: new Date().toISOString(),
+        });
+      }
       outcomes.push({ ref, version, success: true, installDir });
     } else {
       outcomes.push({
