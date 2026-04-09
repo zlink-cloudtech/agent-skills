@@ -1,5 +1,5 @@
 {
-  "registry": "https://registry.skills.zlink.dev",
+  "registry": "https://skills.ai.zlinkcloudtech.com",
   "checkUpdates": true,
   "updateProtocol": "github-release",
   "env": {}
