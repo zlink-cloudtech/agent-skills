@@ -21,7 +21,9 @@
     "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md",
     "lint:fix": "eslint . --fix && prettier --write .",
     "sandbox": "bash scripts/sandbox.sh",
-    "sandbox:nb": "bash scripts/sandbox.sh --no-build"
+    "sandbox:nb": "bash scripts/sandbox.sh --no-build",
+    "sandbox:kind": "bash scripts/sandbox.sh --kind",
+    "sandbox:kind:nb": "bash scripts/sandbox.sh --kind --no-build"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

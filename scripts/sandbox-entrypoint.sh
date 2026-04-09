@@ -19,7 +19,7 @@ VERSION=$(skillkit --version 2>/dev/null | head -1 || echo "unknown")
 
 cat <<EOF
 
-=== skillkit sandbox (Docker mode) ===
+=== skillkit sandbox (${SANDBOX_MODE:-docker}) ===
   version  : ${VERSION}
   registry : http://localhost:${SANDBOX_PORT:-3000}
   token    : sandbox-dev-token
