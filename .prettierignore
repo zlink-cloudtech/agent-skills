@@ -6,3 +6,5 @@ pnpm-lock.yaml
 *.tgz
 **/*.md
 charts/
+skills/
+skills.local/
