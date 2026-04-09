@@ -180,3 +180,92 @@ describe("skillkit installed", () => {
     expect(output).toMatch(/org\/costrict-skill/);
   });
 });
+
+describe("skillkit installed — local source support (T031)", () => {
+  const { getPath } = useTempDir();
+
+  async function runInstalled(args: string[], cwd?: string): Promise<string> {
+    let output = "";
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      output += String(chunk);
+      return true;
+    });
+    const originalCwd = process.cwd();
+    if (cwd) process.chdir(cwd);
+    const program = new Command().exitOverride();
+    registerInstalled(program);
+    try {
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      spy.mockRestore();
+      if (cwd) process.chdir(originalCwd);
+    }
+    return output;
+  }
+
+  it("T031-AC1: local-source entry shows [local] badge and localPath column", async () => {
+    const tmpDir = getPath();
+    const skillsBase = path.join(tmpDir, ".github", "skills");
+    await writeMeta(skillsBase, {
+      version: 1,
+      skills: {
+        "my-tool": {
+          ref: "my-tool",
+          version: "1.0.0",
+          installedAt: "2026-03-24T12:00:00.000Z",
+          source: "local",
+          localPath: "skills.local/my-tool",
+        },
+      },
+    });
+
+    process.chdir(tmpDir);
+    const output = await runInstalled(["installed", "--output", skillsBase]);
+    process.chdir("/");
+
+    expect(output).toMatch(/\[local\]/i);
+    expect(output).toMatch(/skills\.local\/my-tool/);
+  });
+
+  it("T031-AC2: localPath directory missing shows [missing] annotation and summary warning", async () => {
+    const tmpDir = getPath();
+    const skillsBase = path.join(tmpDir, ".github", "skills");
+    await writeMeta(skillsBase, {
+      version: 1,
+      skills: {
+        "gone-tool": {
+          ref: "gone-tool",
+          version: "1.0.0",
+          installedAt: "2026-03-24T12:00:00.000Z",
+          source: "local",
+          localPath: "skills.local/gone-tool",
+        },
+      },
+    });
+
+    let stderr = "";
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderr += String(chunk);
+      return true;
+    });
+
+    process.chdir(tmpDir);
+    let output = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      output += String(chunk);
+      return true;
+    });
+    const program = new Command().exitOverride();
+    registerInstalled(program);
+    try {
+      await program.parseAsync(["node", "skillkit", "installed", "--output", skillsBase]);
+    } finally {
+      stderrSpy.mockRestore();
+      stdoutSpy.mockRestore();
+      process.chdir("/");
+    }
+
+    expect(output).toMatch(/\[missing\]/i);
+    expect(stderr).toMatch(/missing|not found/i);
+  });
+});

@@ -125,10 +125,24 @@ Each skills base directory contains a `.skillkit-meta.json` that tracks installe
       "ref": "anthropics/mcp-builder",
       "version": "1.2.0",
       "installedAt": "2026-03-24T13:52:00Z"
+    },
+    "my-tool": {
+      "ref": "local:my-tool",
+      "version": "0.1.0",
+      "installedAt": "2026-04-09T10:00:00Z",
+      "source": "local",
+      "localPath": "skills.local/my-tool"
     }
   }
 }
 ```
+
+**Optional fields for local skills:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `source` | `"registry" \| "local"` | How the skill was installed. Omitted for registry skills (backwards-compatible); explicitly `"local"` for skills installed from `skills.local/`. |
+| `localPath` | `string` | Relative path from the project root to the local skill source directory (e.g. `"skills.local/my-tool"`). Only present when `source` is `"local"`. Used by `skillkit installed` to detect if the source directory still exists. |
 
 `skill.json` is **not** extracted into skill install directories — it remains only in the registry storage. Agent tools (Copilot, Claude, Roo) only see the content files (e.g. `SKILL.md`).
 
@@ -219,7 +233,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit config set-update-protocol <protocol>` | Set the update-checker protocol plugin (default: `github-release`) |
 | `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
-| `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml` |
+| `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml`; also accepts `local:<name>` prefix (`skillkit add local:my-tool`) to add a project-local skill — validates that `skills.local/<name>/` exists and has a valid `skill.json` before writing |
 | `skillkit installed [--agent] [--output]` | List locally installed skills from `.skillkit-meta.json` |
 | `skillkit completion [bash\|zsh\|fish]` | Output shell completion script (default: bash) |
 

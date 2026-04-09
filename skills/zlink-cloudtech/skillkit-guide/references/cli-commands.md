@@ -2,10 +2,10 @@
 
 ## `skillkit download <ref> [options]`
 
-Download and install a skill from the registry or a local path.
+Download and install a skill from the registry or from `skills.local/`.
 
 **Arguments:**
-- `<ref>` — `<author>/<name>`, `<author>/<name>@<version>`, or `file:///path/to/skill`
+- `<ref>` — `<author>/<name>`, `<author>/<name>@<version>`, `<name>` (local-only lookup), or `file:///path/to/skill`
 
 **Options:**
 
@@ -16,31 +16,36 @@ Download and install a skill from the registry or a local path.
 | `--force` | Overwrite existing installation |
 | `--registry <url>` | Override registry URL for this command |
 
+**Local skill resolution:** When `<ref>` matches a directory name in `skills.local/`, the skill is installed from the local filesystem — no registry request is made. Local skills take priority over registry skills when names conflict; the CLI prints `Using local version of "<name>" from skills.local/<name>`.
+
 **Examples:**
 ```bash
 skillkit download anthropics/mcp-builder
 skillkit download anthropics/mcp-builder@1.0.0 --agent claude
 skillkit download anthropics/mcp-builder --output /workspace/.skills/
 
+# Install a project-local skill (resolved from skills.local/my-tool/)
+skillkit download my-tool
+skillkit download my-tool --agent claude --force
+
 # Install from a local skill directory
 skillkit download file:///path/to/my-skill --agent copilot
-
-# Install from a pre-built .tgz tarball
-skillkit download file:///path/to/skill-package.tgz --output ./skills/
 ```
 
 ---
 
 ## `skillkit list [options]`
 
-List skills available in the registry.
+List skills available in the registry and in `skills.local/`.
 
 **Options:**
 
 | Flag | Description |
 |------|-------------|
-| `--search <query>` | Filter by name or tag |
+| `--search <query>` | Filter by name or tag (includes local skills) |
 | `--registry <url>` | Override registry URL |
+
+**Local skill display:** Skills found in `skills.local/` are merged with registry results, sorted before registry skills, and tagged with a `[local]` badge in the SOURCE column. Draft local skills (`"draft": true` in `skill.json`) also show a `[draft]` annotation. If the registry is unreachable, local skills are shown and a warning is printed to stderr (exit 0).
 
 **Example:**
 ```bash
@@ -51,14 +56,17 @@ skillkit list --search mcp
 
 ## `skillkit show <ref>`
 
-Display all versions and metadata for a skill.
+Display all versions and metadata for a skill. For local skills, shows `skill.json` metadata, a `Location:` line, and a `[local]` label.
 
 **Arguments:**
-- `<ref>` — `<author>/<name>` (version optional)
+- `<ref>` — `<author>/<name>` or `<name>` (for local-only skills)
+
+**Behavior:** If  the name exists both locally and in the registry, the local section is shown first (`[local]`), followed by the registry version list (`[registry]`).
 
 **Example:**
 ```bash
 skillkit show anthropics/mcp-builder
+skillkit show my-tool    # local skill lookup
 ```
 
 ---
@@ -146,10 +154,10 @@ skillkit config set-registry https://registry.skills.zlink.dev
 
 ## `skillkit add <ref> [options]`
 
-Add or update a skill dependency in `.skillkit.yaml`. If the skill already exists (same `<author>/<name>`), its entry is updated to the new ref/agent.
+Add or update a skill dependency in `.skillkit.yaml`. If the skill already exists (same `<author>/<name>` or `local:<name>`), its entry is updated to the new ref/agent.
 
 **Arguments:**
-- `<ref>` — `<author>/<name>` or `<author>/<name>@<version>`
+- `<ref>` — `<author>/<name>`, `<author>/<name>@<version>`, or `local:<name>`
 
 **Options:**
 
@@ -163,18 +171,24 @@ Add or update a skill dependency in `.skillkit.yaml`. If the skill already exist
 skillkit add anthropics/mcp-builder@1.2.0
 skillkit add anthropics/skill-creator --agent claude
 skillkit add zlink-cloudtech/readme-creator --config /workspace/.skillkit.yaml
+
+# Add a project-local skill (validates skills.local/my-tool/ exists with a valid skill.json)
+skillkit add local:my-tool
+skillkit add local:my-tool --agent claude
 ```
 
 **Notes:**
 - Creates `.skillkit.yaml` if it does not exist.
 - If the skill is already listed, the entry is updated; version/agent changes are reflected.
 - If the ref and agent are unchanged, outputs `ℹ already listed` and exits without modifying the file.
+- For `local:<name>` refs: validates that `skills.local/<name>/` exists as a real directory (not a symlink) and contains a parseable `skill.json` with required fields. If validation fails, exits non-zero with a user-friendly error message.
+- `version` is **not** allowed alongside a `local:` entry — use it only for registry refs.
 
 ---
 
 ## `skillkit sync [options]`
 
-Batch-install all skills listed in `.skillkit.yaml`.
+Batch-install all skills listed in `.skillkit.yaml`. Supports both registry skills and project-local (`local:<name>`) entries. Local entries are installed from `skills.local/<name>/` without any network requests.
 
 **Options:**
 
@@ -182,6 +196,11 @@ Batch-install all skills listed in `.skillkit.yaml`.
 |------|-------------|
 | `--config <path>` | Path to `.skillkit.yaml` (default: current dir) |
 | `--force` | Reinstall skills even if already present |
+
+**Local skill behavior:**
+- `local:<name>` entries are resolved to `skills.local/<name>/` on disk.
+- If `skills.local/<name>/` is missing, the skill is marked as failed (partial-failure isolation) — other skills continue; exit is non-zero if any failures occurred.
+- A `local:` entry with a `version` key is a validation error (non-zero exit, no installs).
 
 **Example:**
 ```bash
@@ -210,7 +229,7 @@ skillkit sync init
 
 ## `skillkit installed [options]`
 
-List skills installed locally (reads `.skillkit-meta.json`).
+List skills installed locally (reads `.skillkit-meta.json`). Shows a `[local]` badge and `localPath` column for skills installed from `skills.local/`. If the `localPath` directory no longer exists, appends `[missing]` to that row and prints a summary warning.
 
 **Options:**
 

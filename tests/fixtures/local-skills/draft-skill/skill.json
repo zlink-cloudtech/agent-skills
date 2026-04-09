@@ -1,0 +1,9 @@
+{
+  "name": "draft-skill",
+  "version": "0.1.0",
+  "description": "A draft local skill for testing",
+  "author": "local",
+  "tags": ["draft"],
+  "license": "MIT",
+  "draft": true
+}

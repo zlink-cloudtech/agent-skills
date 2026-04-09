@@ -1,0 +1,8 @@
+{
+  "name": "my-tool",
+  "version": "1.0.0",
+  "description": "A local tool skill for testing",
+  "author": "local",
+  "tags": ["local", "tool"],
+  "license": "MIT"
+}

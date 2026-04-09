@@ -260,3 +260,141 @@ describe("skillkit sync", () => {
     expect(content).toMatch(/agent: copilot/);
   });
 });
+
+// ── T024: User Story 4 — skillkit sync local: ref support ────────────────────
+
+describe("skillkit sync — local: ref support (T024)", () => {
+  const { getPath } = useTempDir();
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    envBackup = { ...process.env };
+    process.env.SKILLKIT_REGISTRY = "http://localhost:1"; // unreachable
+    process.env.SKILLKIT_TOKEN = "unused";
+  });
+
+  afterEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+  });
+
+  async function runSync(
+    args: string[],
+    cwd?: string,
+  ): Promise<{ stdout: string; stderr: string }> {
+    let stdout = "";
+    let stderr = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      stdout += String(chunk);
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      stderr += String(chunk);
+      return true;
+    });
+    const originalCwd = process.cwd();
+    if (cwd) process.chdir(cwd);
+    try {
+      const program = new Command().exitOverride();
+      registerSync(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+      if (cwd) process.chdir(originalCwd);
+    }
+    return { stdout, stderr };
+  }
+
+  async function setupLocalSkill(tmpDir: string, name: string): Promise<void> {
+    const skillDir = path.join(tmpDir, "skills.local", name);
+    await fs.promises.mkdir(skillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(skillDir, "skill.json"),
+      JSON.stringify({
+        name,
+        version: "1.0.0",
+        description: `Local ${name} skill`,
+        author: "local",
+        tags: [],
+        license: "MIT",
+      }),
+    );
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), `# ${name}\n`);
+  }
+
+  it("T024-AC1: local:my-tool installs from skills.local/, no registry call", async () => {
+    const tmpDir = getPath();
+    await setupLocalSkill(tmpDir, "my-tool");
+
+    const yamlContent = "agent: copilot\nskills:\n  - local:my-tool\n";
+    await fs.promises.writeFile(path.join(tmpDir, ".skillkit.yaml"), yamlContent);
+
+    const { stdout } = await runSync(["sync"], tmpDir);
+
+    // Should install successfully
+    expect(stdout).toMatch(/my-tool/);
+    expect(stdout).toMatch(/installed.*1|1.*installed/i);
+
+    // Skill content copied to install path
+    const installDir = path.join(tmpDir, ".github", "skills", "my-tool");
+    const skillMdExists = await fs.promises
+      .access(path.join(installDir, "SKILL.md"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillMdExists).toBe(true);
+
+    // skill.json NOT in install path (FR-007)
+    const skillJsonExists = await fs.promises
+      .access(path.join(installDir, "skill.json"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillJsonExists).toBe(false);
+  });
+
+  it("T024-AC3: missing skills.local/<name>/ → skill marked failed, non-zero exit", async () => {
+    const tmpDir = getPath();
+    // No skills.local/missing-skill/ created
+    const yamlContent = "agent: copilot\nskills:\n  - local:missing-skill\n";
+    await fs.promises.writeFile(path.join(tmpDir, ".skillkit.yaml"), yamlContent);
+
+    const { stdout, stderr } = await runSync(["sync"], tmpDir);
+
+    expect(process.exitCode).toBe(1);
+    // Should mention the failed skill
+    expect(stdout + stderr).toMatch(/missing-skill/);
+    expect(stdout + stderr).toMatch(/failed|not found/i);
+  });
+
+  it("T024-FR-010: local: + version key in YAML → validation error, non-zero exit", async () => {
+    const tmpDir = getPath();
+    await setupLocalSkill(tmpDir, "my-tool");
+
+    // version key alongside local: ref is forbidden (FR-010)
+    const yamlContent = "agent: copilot\nskills:\n  - ref: local:my-tool\n    version: '1.0.0'\n";
+    await fs.promises.writeFile(path.join(tmpDir, ".skillkit.yaml"), yamlContent);
+
+    const { stderr } = await runSync(["sync"], tmpDir);
+
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/version.*local|local.*version/i);
+  });
+
+  it("T024-FR-010: sync init template contains commented local: example", async () => {
+    const tmpDir = getPath();
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+    try {
+      const program = new Command().exitOverride();
+      registerSync(program);
+      await program.parseAsync(["node", "skillkit", "sync", "init"]);
+    } finally {
+      process.chdir(originalCwd);
+    }
+    const content = await fs.promises.readFile(path.join(tmpDir, ".skillkit.yaml"), "utf8");
+    expect(content).toMatch(/local:/);
+  });
+});

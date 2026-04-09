@@ -3,10 +3,11 @@ import path from "node:path";
 import type { SkillSummary } from "../types/skill.js";
 import type { RegistryClient } from "./registry-client.js";
 import { getInstalledVersion } from "./meta-store.js";
+import { scanLocalSkills } from "./local-scanner.js";
 
 /** One selectable item in the interactive skill list (latest version only) */
 export interface SkillCatalogEntry {
-  /** Format: "<author>/<name>" */
+  /** Format: "<author>/<name>" for registry; "<dirName>" for local */
   ref: string;
   name: string;
   author: string;
@@ -17,6 +18,12 @@ export interface SkillCatalogEntry {
   downloadCountDisplay: string;
   /** True when any version of the skill is tracked in .skillkit-meta.json */
   isInstalled: boolean;
+  /** Source of the skill: registry or local skills.local/ directory */
+  source: "registry" | "local";
+  /** For local skills: relative path from CWD to the skill dir (e.g. "skills.local/my-tool") */
+  localPath?: string;
+  /** True when the local skill.json has draft: true */
+  isDraft?: boolean;
 }
 
 const DESCRIPTION_FALLBACK = "No description available.";
@@ -43,6 +50,7 @@ export function buildCatalogEntry(
     description: summary.description?.trim() || DESCRIPTION_FALLBACK,
     downloadCountDisplay: summary.downloads != null ? String(summary.downloads) : "—",
     isInstalled: !!opts.installedVersion,
+    source: "registry",
   };
 }
 
@@ -50,19 +58,57 @@ export function buildCatalogEntry(
  * Fetch the full catalog from the registry, check local install state,
  * and return a sorted list of SkillCatalogEntry values.
  *
+ * Local skills from `skills.local/` (relative to `cwd`) are merged in, sorted
+ * first (FR-003), and deduplicated against registry entries by dirName (FR-006).
+ *
  * Uses parallel `Promise.allSettled` for per-skill version metadata.
  * Falls back gracefully when individual skill metadata is unavailable.
  */
 export async function buildCatalogEntries(
   client: RegistryClient,
   skillsBase: string,
+  cwd: string = process.cwd(),
 ): Promise<SkillCatalogEntry[]> {
-  const summaries: SkillSummary[] = await client.listSkills();
+  // Fetch local skills + registry list in parallel; registry errors surfaced to caller
+  const [localEntries, summaries] = await Promise.all([
+    scanLocalSkills(cwd).catch(() => []),
+    client.listSkills() as Promise<SkillSummary[]>,
+  ]);
 
-  // Fetch enriched description + check install state in parallel
+  // Build local catalog entries
+  const localCatalog: SkillCatalogEntry[] = await Promise.all(
+    localEntries.map(async (local): Promise<SkillCatalogEntry> => {
+      const installedVersion = await getInstalledVersion(skillsBase, local.dirName).catch(
+        () => undefined,
+      );
+      return {
+        ref: local.dirName,
+        name: local.dirName,
+        author: (local.manifest.author as string) || "local",
+        latestVersion: local.manifest.version,
+        description:
+          (local.manifest.description as string | undefined)?.trim() || DESCRIPTION_FALLBACK,
+        downloadCountDisplay: "—",
+        isInstalled: !!installedVersion,
+        source: "local",
+        localPath: local.localPath,
+        isDraft: (local.manifest.draft as boolean | undefined) === true,
+      };
+    }),
+  );
+
+  // Build set of local dirNames for dedup (FR-006)
+  const localDirNames = new Set(localEntries.map((l) => l.dirName));
+
+  // Fetch enriched description + check install state in parallel for registry skills
   const entries = await Promise.allSettled(
     summaries.map(async (summary): Promise<SkillCatalogEntry> => {
       const [author, name] = summary.name.split("/");
+
+      // Skip registry entries whose name matches a local dirName (FR-006)
+      if (localDirNames.has(name)) {
+        return null as unknown as SkillCatalogEntry;
+      }
 
       // Try to get richer description from version metadata
       let description = summary.description;
@@ -75,9 +121,6 @@ export async function buildCatalogEntries(
         // fall through to summary description
       }
 
-      // Check meta store first; fall back to filesystem existence for skills
-      // installed outside of skillkit (e.g. manually, or older versions that
-      // did not write meta entries).
       let installedVersion = await getInstalledVersion(skillsBase, name).catch(() => undefined);
       if (!installedVersion) {
         const skillDir = path.join(skillsBase, name);
@@ -102,13 +145,17 @@ export async function buildCatalogEntries(
     }),
   );
 
-  // Collect successful results; silently skip entries that errored
-  const result: SkillCatalogEntry[] = [];
+  // Collect successful non-null results
+  const registryCatalog: SkillCatalogEntry[] = [];
   for (const outcome of entries) {
-    if (outcome.status === "fulfilled") {
-      result.push(outcome.value);
+    if (outcome.status === "fulfilled" && outcome.value !== null) {
+      registryCatalog.push(outcome.value);
     }
   }
 
-  return result.sort((a, b) => a.ref.localeCompare(b.ref));
+  // Sort each group alphabetically, then concat local-first (FR-003/FR-004a)
+  localCatalog.sort((a, b) => a.name.localeCompare(b.name));
+  registryCatalog.sort((a, b) => a.ref.localeCompare(b.ref));
+
+  return [...localCatalog, ...registryCatalog];
 }

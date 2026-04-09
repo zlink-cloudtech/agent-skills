@@ -90,6 +90,35 @@ skillkit sync --force    # reinstall even if already present
 
 See references/sync-yaml.md for `.skillkit.yaml` format.
 
+### Working with Local Skills
+
+Projects can maintain a `skills.local/` directory for skills that should not be published to the registry — organization-private instructions, work-in-progress, or project-specific customizations.
+
+**Directory convention:**
+```
+skills.local/
+├── my-tool/
+│   ├── skill.json    ← required manifest (name, version, description, author, tags, license)
+│   └── SKILL.md      ← AI instructions
+└── another-skill/
+    ├── skill.json
+    └── SKILL.md
+```
+
+**`local:` ref format:** Use `local:<dirName>` wherever a skill ref is accepted. The `<dirName>` is the **directory name** under `skills.local/` — not the `name` field in `skill.json`.
+
+**Key behaviors:**
+- `skillkit list` — local skills appear first with a `[local]` badge; draft local skills (`"draft": true`) show `[draft]` annotation; registry unreachable → shows local skills + stderr warning (exit 0)
+- `skillkit download <name>` — local skills take priority over same-named registry skills; prints `Using local version of "<name>" from skills.local/<name>`; `skill.json` is **never** copied to the agent install path
+- `skillkit show <name>` — shows local metadata first (`[local]` label + `Location:` line), then registry versions if present
+- `skillkit installed` — shows `[local]` badge + `localPath` column for local-source entries; `[missing]` if source directory was removed
+- `skillkit add local:<name>` — validates `skills.local/<name>/` before writing to `.skillkit.yaml`; idempotent
+- `skillkit sync` — `local:` entries install from disk (no network); `version` key alongside `local:` is a validation error; partial failures are isolated
+
+**Symlinks:** Directories and files that are symlinks inside `skills.local/` are **skipped** with a warning to stderr — only real directories and real files are processed.
+
+**Environment variables:** No new env vars are required for local skill support. The standard `SKILLKIT_REGISTRY` and `SKILLKIT_TOKEN` variables remain relevant only for registry operations.
+
 ### View Installed Skills
 
 ```bash

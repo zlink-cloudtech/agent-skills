@@ -3,9 +3,11 @@ import path from "node:path";
 import type { Command } from "commander";
 import yaml from "js-yaml";
 import { parseRef } from "../types/index.js";
-import { AGENT_PATHS, type AgentName } from "../lib/agent-paths.js";
+import { AGENT_PATHS, type AgentName, resolveSkillsBase } from "../lib/agent-paths.js";
 import { readConfig } from "../lib/config-file.js";
 import { installSkill } from "../lib/install-skill.js";
+import { installFromLocalSkillsDir } from "../lib/local-install.js";
+import { scanLocalSkills } from "../lib/local-scanner.js";
 
 interface SkillkitYaml {
   agent?: string;
@@ -20,15 +22,20 @@ export function registerAdd(program: Command): void {
     .option("--agent <agent>", `per-skill agent override (${Object.keys(AGENT_PATHS).join(", ")})`)
     .option("--config <file>", "path to the config file", ".skillkit.yaml")
     .action(async (ref: string, opts: { agent?: string; config: string }) => {
+      const isLocal = ref.startsWith("local:");
+      const localName = isLocal ? ref.slice("local:".length) : undefined;
+
       // Validate ref
-      try {
-        parseRef(ref);
-      } catch {
-        process.stderr.write(
-          `Error: invalid skill ref "${ref}" — expected <author>/<name>[@version]\n`,
-        );
-        process.exitCode = 1;
-        return;
+      if (!isLocal) {
+        try {
+          parseRef(ref);
+        } catch {
+          process.stderr.write(
+            `Error: invalid skill ref "${ref}" — expected <author>/<name>[@version]\n`,
+          );
+          process.exitCode = 1;
+          return;
+        }
       }
 
       // Validate agent if provided
@@ -38,6 +45,20 @@ export function registerAdd(program: Command): void {
         );
         process.exitCode = 1;
         return;
+      }
+
+      // For local: refs, validate the skills.local/<name>/ directory exists
+      if (isLocal && localName) {
+        const cwd = process.cwd();
+        const localEntries = await scanLocalSkills(cwd);
+        const localEntry = localEntries.find((e) => e.dirName === localName);
+        if (!localEntry) {
+          process.stderr.write(
+            `Error: local skill not found. Expected directory: skills.local/${localName}/\n`,
+          );
+          process.exitCode = 1;
+          return;
+        }
       }
 
       const configPath = path.resolve(opts.config);
@@ -53,20 +74,29 @@ export function registerAdd(program: Command): void {
         fileExists = false;
       }
 
-      // Parse ref to get base identity (author/name, ignoring version)
-      const skillRef = parseRef(ref);
-      const baseName = `${skillRef.author}/${skillRef.name}`;
-
-      // Check if skill already exists by author/name (ignoring version)
-      const existingIndex = parsedYaml.skills.findIndex((item) => {
-        const itemRef = typeof item === "string" ? item : item.ref;
-        try {
-          const parsed = parseRef(itemRef);
-          return `${parsed.author}/${parsed.name}` === baseName;
-        } catch {
-          return false;
-        }
-      });
+      // Check if skill already exists (exact ref match for local:, author/name match for registry)
+      let existingIndex: number;
+      let baseName: string;
+      if (isLocal) {
+        // For local: refs, match by exact ref
+        existingIndex = parsedYaml.skills.findIndex((item) => {
+          const itemRef = typeof item === "string" ? item : item.ref;
+          return itemRef === ref;
+        });
+        baseName = ref;
+      } else {
+        const skillRef = parseRef(ref);
+        baseName = `${skillRef.author}/${skillRef.name}`;
+        existingIndex = parsedYaml.skills.findIndex((item) => {
+          const itemRef = typeof item === "string" ? item : item.ref;
+          try {
+            const parsed = parseRef(itemRef);
+            return `${parsed.author}/${parsed.name}` === baseName;
+          } catch {
+            return false;
+          }
+        });
+      }
 
       // Build new entry: plain string unless a per-skill agent override is given
       const newEntry: string | { ref: string; agent: AgentName } = opts.agent
@@ -97,19 +127,41 @@ export function registerAdd(program: Command): void {
       }
 
       // Auto-install the skill
-      try {
-        const cliConfig = await readConfig();
-        // Determine effective agent for install (per-skill override > yaml-level default > copilot)
-        const effectiveAgent = (opts.agent ?? parsedYaml.agent ?? "copilot") as AgentName;
-        const result = await installSkill(ref, effectiveAgent, cliConfig);
-        if (result.alreadyInstalled) {
-          process.stdout.write(`ℹ ${ref}@${result.version} is already installed — skipping\n`);
-        } else {
-          process.stdout.write(`✓ Installed ${ref}@${result.version}\n`);
+      if (isLocal && localName) {
+        try {
+          const cwd = process.cwd();
+          const localEntries = await scanLocalSkills(cwd);
+          const localEntry = localEntries.find((e) => e.dirName === localName)!;
+          const effectiveAgent = (opts.agent ?? parsedYaml.agent ?? "copilot") as AgentName;
+          const skillsBase = resolveSkillsBase({ agent: effectiveAgent });
+          await installFromLocalSkillsDir({
+            skillDir: path.resolve(cwd, localEntry.localPath),
+            destDir: path.join(skillsBase, localName),
+            skillsBase,
+            dirName: localName,
+            localPath: localEntry.localPath,
+            manifest: localEntry.manifest,
+          });
+          process.stdout.write(`✓ Installed ${ref}@${localEntry.manifest.version}\n`);
+        } catch (err) {
+          process.stderr.write(`Warning: could not install ${ref}: ${(err as Error).message}\n`);
+          process.exitCode = 1;
         }
-      } catch (err) {
-        process.stderr.write(`Warning: could not install ${ref}: ${(err as Error).message}\n`);
-        process.exitCode = 1;
+      } else {
+        try {
+          const cliConfig = await readConfig();
+          // Determine effective agent for install (per-skill override > yaml-level default > copilot)
+          const effectiveAgent = (opts.agent ?? parsedYaml.agent ?? "copilot") as AgentName;
+          const result = await installSkill(ref, effectiveAgent, cliConfig);
+          if (result.alreadyInstalled) {
+            process.stdout.write(`ℹ ${ref}@${result.version} is already installed — skipping\n`);
+          } else {
+            process.stdout.write(`✓ Installed ${ref}@${result.version}\n`);
+          }
+        } catch (err) {
+          process.stderr.write(`Warning: could not install ${ref}: ${(err as Error).message}\n`);
+          process.exitCode = 1;
+        }
       }
     });
 }

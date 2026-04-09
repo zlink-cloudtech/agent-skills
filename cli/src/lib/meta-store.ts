@@ -8,6 +8,11 @@ export interface MetaEntry {
   version: string;
   /** ISO 8601 timestamp of installation */
   installedAt: string;
+  /** "registry" (default when absent) | "local" */
+  source?: "registry" | "local";
+  /** Relative path from project root to local skill directory (e.g. "skills.local/my-tool").
+   *  Present only when source === "local". */
+  localPath?: string;
 }
 
 export interface MetaStore {

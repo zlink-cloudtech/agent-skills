@@ -1,0 +1,19 @@
+FROM node:20-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       bash-completion \
+       curl \
+       jq \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG TGZ_NAME
+COPY ${TGZ_NAME} /tmp/skillkit.tgz
+RUN npm install -g /tmp/skillkit.tgz && rm /tmp/skillkit.tgz
+
+COPY sandbox-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+WORKDIR /workspace
+
+ENTRYPOINT ["/entrypoint.sh"]

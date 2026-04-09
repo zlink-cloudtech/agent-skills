@@ -1,6 +1,6 @@
 # Configuration Reference — Agent Skills Platform
 
-**Status**: Stable | **Last Updated**: 2026-03-30
+**Status**: Stable | **Last Updated**: 2026-04-09
 
 ---
 
@@ -152,16 +152,40 @@ interface SkillkitYaml {
 }
 
 interface SkillkitEntry {
-  ref: string;                            // "<author>/<name>[@version]"
+  ref: string;                            // "<author>/<name>[@version]" or "local:<name>"
   agent?: 'copilot' | 'claude' | 'roo';  // per-entry agent override
+  // Note: "version" key is NOT supported for "local:" refs — validation error if used
 }
 ```
 
 ### Supported Formats
 
 Each entry in `skills` can be:
-- A plain string: `"<author>/<name>[@version]"`
-- An object: `{ ref: "<author>/<name>[@version]", agent?: "..." }`
+- A plain string: `"<author>/<name>[@version]"` — installs from the registry
+- An object: `{ ref: "<author>/<name>[@version]", agent?: "..." }` — registry ref with per-skill agent override
+- A local string: `"local:<name>"` — installs from `skills.local/<name>/` without network
+- A local object: `{ ref: "local:<name>", agent?: "..." }` — local ref with per-skill agent override
+
+### Local Skills (`local:` entries)
+
+Skills in the project-local `skills.local/` directory can be added using the `local:` prefix. No network connection is required — the skill files are copied directly from the filesystem.
+
+```yaml
+skills:
+  # Local skill — mapped to skills.local/my-tool/
+  - local:my-tool
+
+  # Local skill with per-skill agent override
+  - ref: local:my-tool
+    agent: claude
+```
+
+**Rules for `local:` entries:**
+- The `<name>` part maps to the directory name under `skills.local/`: `local:my-tool` → `skills.local/my-tool/`
+- `version` is **not supported** for `local:` entries — local skills always use their current directory contents. Adding a `version` key alongside a `local:` ref causes a validation error and non-zero exit.
+- The `agent` key is allowed and works the same way as for registry entries.
+- `skillkit sync` installs local skills without making any registry network requests.
+- If `skills.local/<name>/` does not exist, the skill is marked as failed in the summary; other skills continue to install (partial-failure isolation, non-zero exit if any failures).
 
 ### Example File
 
@@ -170,21 +194,28 @@ Each entry in `skills` can be:
 agent: copilot
 
 skills:
-  # Pin to a specific version
+  # Pin to a specific version (registry)
   - anthropics/mcp-builder@1.0.0
 
-  # Resolve to the latest published version
+  # Resolve to the latest published version (registry)
   - anthropics/skill-creator
 
-  # Per-skill agent override
+  # Per-skill agent override (registry)
   - ref: zlink-cloudtech/readme-creator
+    agent: claude
+
+  # Project-local skill (no network required)
+  - local:my-tool
+
+  # Local skill with per-skill agent override
+  - ref: local:my-tool
     agent: claude
 ```
 
 ### Adding Skills
 
 ```bash
-# Add a skill dependency (creates .skillkit.yaml if it doesn't exist)
+# Add a registry skill dependency (creates .skillkit.yaml if it doesn't exist)
 skillkit add anthropics/mcp-builder@1.0.0
 
 # Add with a per-skill agent override
@@ -193,11 +224,17 @@ skillkit add anthropics/skill-creator --agent claude
 # Update an existing entry (same author/name, different version or agent)
 skillkit add anthropics/mcp-builder@2.0.0
 
+# Add a project-local skill (validates that skills.local/my-tool/ exists)
+skillkit add local:my-tool
+
+# Add a local skill with per-skill agent override
+skillkit add local:my-tool --agent claude
+
 # Use a custom config file path
 skillkit add anthropics/mcp-builder --config ./team-skills.yaml
 ```
 
-`add` is **idempotent**: if the ref and agent are already present, it prints a notice and exits cleanly. If the same `author/name` exists with a different version or agent, the entry is **updated in place**.
+`add` is **idempotent**: if the ref and agent are already present, it prints a notice and exits cleanly. If the same `author/name` (or `local:<name>`) exists with a different version or agent, the entry is **updated in place**.
 
 ### Generating a Template
 

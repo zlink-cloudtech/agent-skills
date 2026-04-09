@@ -92,3 +92,136 @@ describe("skillkit show", () => {
     expect(output).toMatch(/Mock Skill|Mock skill used in integration tests/i);
   });
 });
+
+describe("skillkit show — local skill support (T030)", () => {
+  const { getPath } = useTempDir();
+  let envBackup: NodeJS.ProcessEnv;
+  let server: { baseUrl: string; close: () => Promise<void> };
+
+  beforeEach(async () => {
+    envBackup = { ...process.env };
+
+    const tmpDir = getPath();
+    const storageDir = path.join(tmpDir, "storage");
+
+    // Seed storage with a registry version of my-tool (for combined local+registry test)
+    const tarball = await packSkill(MOCK_SKILL_DIR);
+    const storage = new StorageService(storageDir);
+    const rawManifest = JSON.parse(
+      await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
+    ) as SkillManifest;
+    await storage.saveSkill(
+      { ...rawManifest, name: "anthropics/my-tool", version: "2.0.0" },
+      tarball,
+    );
+
+    process.env.STORAGE_DIR = storageDir;
+    process.env.REGISTRY_TOKEN = "test-token";
+    server = await startMockServer();
+    process.env.SKILLKIT_REGISTRY = server.baseUrl;
+    process.env.SKILLKIT_TOKEN = "test-token";
+  });
+
+  afterEach(async () => {
+    await server?.close();
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+  });
+
+  async function runShow(
+    args: string[],
+    cwd?: string,
+  ): Promise<{ output: string; stderr: string }> {
+    let output = "";
+    let stderr = "";
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => {
+      output += a.join(" ") + "\n";
+    });
+    const writeSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      output += String(chunk);
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+      stderr += String(chunk);
+      return true;
+    });
+    const originalCwd = process.cwd();
+    if (cwd) process.chdir(cwd);
+    try {
+      const program = new Command().exitOverride();
+      registerShow(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      logSpy.mockRestore();
+      writeSpy.mockRestore();
+      stderrSpy.mockRestore();
+      if (cwd) process.chdir(originalCwd);
+    }
+    return { output, stderr };
+  }
+
+  async function createLocalSkill(tmpDir: string, name: string): Promise<void> {
+    const skillDir = path.join(tmpDir, "skills.local", name);
+    await fs.promises.mkdir(skillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(skillDir, "skill.json"),
+      JSON.stringify({
+        name,
+        version: "1.0.0",
+        description: `Local ${name} skill`,
+        author: "local",
+        tags: ["local-tag"],
+        license: "MIT",
+      }),
+    );
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), `# ${name}\nLocal skill.\n`);
+  }
+
+  it("T030-AC1: local-only skill shows metadata, Location:, [local] label", async () => {
+    const tmpDir = getPath();
+    await createLocalSkill(tmpDir, "my-local-tool");
+    // Use unreachable registry so only local results possible
+    process.env.SKILLKIT_REGISTRY = "http://localhost:1";
+
+    const { output } = await runShow(["show", "my-local-tool"], tmpDir);
+
+    expect(output).toMatch(/\[local\]/i);
+    expect(output).toMatch(/my-local-tool/);
+    expect(output).toMatch(/1\.0\.0/);
+    expect(output).toMatch(/Location:/i);
+    expect(output).toMatch(/skills\.local/);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("T030-AC2: skill in both local and registry — local section shown first, then registry", async () => {
+    const tmpDir = getPath();
+    await createLocalSkill(tmpDir, "my-tool");
+
+    const { output } = await runShow(["show", "my-tool"], tmpDir);
+
+    // Local section must appear
+    expect(output).toMatch(/\[local\]/i);
+    // Registry section must also appear (version 2.0.0 from anthropics/my-tool)
+    expect(output).toMatch(/\[registry\]|registry/i);
+    expect(output).toMatch(/2\.0\.0/);
+    // Local section before registry section
+    const localIdx = output.indexOf("[local]");
+    const registryIdx = output.search(/\[registry\]|registry/i);
+    expect(localIdx).toBeLessThan(registryIdx);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("T030-AC3: name not found locally or in registry → error + non-zero exit", async () => {
+    const tmpDir = getPath();
+    // No local skill, no registry skill for this name
+    process.env.SKILLKIT_REGISTRY = "http://localhost:1";
+
+    const { stderr } = await runShow(["show", "totally-unknown"], tmpDir);
+
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/not found|unknown/i);
+  });
+});

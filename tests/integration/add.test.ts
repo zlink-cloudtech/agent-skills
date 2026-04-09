@@ -186,3 +186,127 @@ describe("skillkit add (auto-install)", () => {
     expect(process.exitCode).toBeUndefined();
   });
 });
+
+describe("skillkit add — local: ref support (T025)", () => {
+  const { getPath } = useTempDir();
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    envBackup = { ...process.env };
+    // Use unreachable registry — local: refs must NOT hit the network
+    process.env.SKILLKIT_REGISTRY = "http://localhost:1";
+  });
+
+  afterEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+  });
+
+  async function runAdd(args: string[], cwd?: string): Promise<{ stdout: string; stderr: string }> {
+    let stdout = "";
+    let stderr = "";
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      stdout += String(chunk);
+      return true;
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderr += String(chunk);
+      return true;
+    });
+    const originalCwd = process.cwd();
+    if (cwd) process.chdir(cwd);
+    try {
+      const program = new Command().exitOverride();
+      registerAdd(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      stdoutSpy.mockRestore();
+      stderrSpy.mockRestore();
+      if (cwd) process.chdir(originalCwd);
+    }
+    return { stdout, stderr };
+  }
+
+  async function setupLocalSkill(tmpDir: string, name: string): Promise<void> {
+    const skillDir = path.join(tmpDir, "skills.local", name);
+    await fs.promises.mkdir(skillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(skillDir, "skill.json"),
+      JSON.stringify({
+        name,
+        version: "1.0.0",
+        description: `Local ${name} skill`,
+        author: "local",
+        tags: [],
+        license: "MIT",
+      }),
+    );
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), `# ${name}\n`);
+  }
+
+  it("T025-AC1: local:my-tool adds to .skillkit.yaml and installs from skills.local/", async () => {
+    const tmpDir = getPath();
+    await setupLocalSkill(tmpDir, "my-tool");
+
+    const { stdout } = await runAdd(["add", "local:my-tool"], tmpDir);
+
+    // Should succeed with no error
+    expect(stdout).toMatch(/Added.*local:my-tool/i);
+    expect(stdout).toMatch(/my-tool/);
+
+    // .skillkit.yaml must contain the local: entry
+    const yamlContent = await fs.promises.readFile(path.join(tmpDir, ".skillkit.yaml"), "utf8");
+    expect(yamlContent).toContain("local:my-tool");
+
+    // Skill files must be installed
+    const installDir = path.join(tmpDir, ".github", "skills", "my-tool");
+    const skillMdExists = await fs.promises
+      .access(path.join(installDir, "SKILL.md"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillMdExists).toBe(true);
+
+    // skill.json NOT in install path (FR-007)
+    const skillJsonExists = await fs.promises
+      .access(path.join(installDir, "skill.json"))
+      .then(() => true)
+      .catch(() => false);
+    expect(skillJsonExists).toBe(false);
+
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("T025-AC2: local:my-tool already listed → idempotent (no duplicate entry)", async () => {
+    const tmpDir = getPath();
+    await setupLocalSkill(tmpDir, "my-tool");
+
+    // First add
+    await runAdd(["add", "local:my-tool"], tmpDir);
+    process.exitCode = undefined;
+
+    // Second add — should be idempotent
+    const { stdout } = await runAdd(["add", "local:my-tool"], tmpDir);
+    expect(stdout).toMatch(/already listed/i);
+
+    // Only one entry in yaml
+    const yamlContent = await fs.promises.readFile(path.join(tmpDir, ".skillkit.yaml"), "utf8");
+    const occurrences = (yamlContent.match(/local:my-tool/g) ?? []).length;
+    expect(occurrences).toBe(1);
+
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it("T025-AC3: missing skills.local/<name>/ → non-zero exit + error message", async () => {
+    const tmpDir = getPath();
+    // skills.local/missing-skill does NOT exist
+
+    const { stderr } = await runAdd(["add", "local:missing-skill"], tmpDir);
+
+    expect(process.exitCode).toBe(1);
+    expect(stderr).toMatch(/missing-skill/);
+    expect(stderr).toMatch(/not found|no such/i);
+  });
+});

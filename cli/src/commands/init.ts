@@ -37,6 +37,32 @@ async function confirm(prompt: string): Promise<boolean> {
   });
 }
 
+const README_TEMPLATE = `# Skill Project
+
+This project contains skills for AI agents.
+
+## Usage
+
+Install a skill using [skillkit](https://github.com/zlink-cloudtech/agent-skills):
+
+\`\`\`bash
+skillkit download <author>/<skill-name>
+\`\`\`
+
+## Project-local skills
+
+You can store project-specific skills in the \`skills.local/\` directory.
+These are not published to the registry and are only available within this project.
+
+\`\`\`bash
+# Add a local skill reference to .skillkit.yaml
+skillkit add local:<skill-name>
+
+# Install all skills defined in .skillkit.yaml
+skillkit sync
+\`\`\`
+`;
+
 /** skillkit init <dir> */
 export function registerInit(program: Command): void {
   program
@@ -68,9 +94,15 @@ export function registerInit(program: Command): void {
 
       const skillJsonPath = path.join(targetDir, "skill.json");
       const skillMdPath = path.join(targetDir, "SKILL.md");
+      const readmePath = path.join(targetDir, "README.md");
+      const localSkillsDir = path.join(targetDir, "skills.local");
+      const gitkeepPath = path.join(localSkillsDir, ".gitkeep");
 
       await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + "\n", "utf8");
       await fs.promises.writeFile(skillMdPath, SKILL_MD_TEMPLATE, "utf8");
+      await fs.promises.writeFile(readmePath, README_TEMPLATE, "utf8");
+      await fs.promises.mkdir(localSkillsDir, { recursive: true });
+      await fs.promises.writeFile(gitkeepPath, "", "utf8");
       console.log(`Initialized skill in ${targetDir}`);
     });
 }

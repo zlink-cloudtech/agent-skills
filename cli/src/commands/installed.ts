@@ -1,4 +1,6 @@
 import path from "node:path";
+import fs from "node:fs";
+import chalk from "chalk";
 import type { Command } from "commander";
 import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
@@ -40,13 +42,42 @@ export function registerInstalled(program: Command): void {
           "  " +
           "REF".padEnd(refW) +
           "  " +
-          "INSTALLED AT";
+          "INSTALLED AT" +
+          "  " +
+          "SOURCE";
         const divider = "-".repeat(header.length);
 
         process.stdout.write(header + "\n");
         process.stdout.write(divider + "\n");
 
+        const missingLocal: string[] = [];
+
         for (const [name, entry] of entries.sort(([a], [b]) => a.localeCompare(b))) {
+          let sourceCol = "";
+          if (entry.source === "local") {
+            // Check if the local path still exists
+            const localDir = path.resolve(process.cwd(), entry.localPath ?? "");
+            let exists = false;
+            try {
+              await fs.promises.access(localDir);
+              exists = true;
+            } catch {
+              exists = false;
+            }
+
+            if (exists) {
+              sourceCol = chalk.cyan("[local]") + " " + (entry.localPath ?? "");
+            } else {
+              sourceCol =
+                chalk.cyan("[local]") +
+                " " +
+                (entry.localPath ?? "") +
+                " " +
+                chalk.red("[missing]");
+              missingLocal.push(name);
+            }
+          }
+
           const row =
             name.padEnd(nameW) +
             "  " +
@@ -54,8 +85,15 @@ export function registerInstalled(program: Command): void {
             "  " +
             entry.ref.padEnd(refW) +
             "  " +
-            entry.installedAt;
+            entry.installedAt +
+            (sourceCol ? "  " + sourceCol : "");
           process.stdout.write(row + "\n");
+        }
+
+        if (missingLocal.length > 0) {
+          process.stderr.write(
+            `Warning: ${missingLocal.length} local skill(s) have missing source directories: ${missingLocal.join(", ")}\n`,
+          );
         }
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);

@@ -3,7 +3,7 @@
 **Purpose**: Centralized index of all authoritative documentation for the project. Enables AI agents to quickly locate relevant context without scanning the entire codebase.
 
 **Template Version**: 2.0.0
-**Version**: 1.4.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-03-30
+**Version**: 1.5.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-04-09
 **Maintained By**: zlink-cloudtech
 **Review Frequency**: After each major feature completion
 
@@ -47,11 +47,12 @@ skill tarballs.
 |-----------|----------|------------|---------|
 | Skills Registry API | `backend/` | Express + TypeScript | REST API for storing and serving skill packages |
 | skillkit CLI | `cli/` | Commander.js + TypeScript | CLI for downloading, uploading, and managing skills; `download` supports interactive mode (no-arg) via `@inquirer/prompts` |
-| Interactive Flow Module | `cli/src/lib/interactive-flow.ts` | TypeScript | Orchestrates the full interactive download pipeline: agent-select → install-type-select → skill-select → review → confirm → install → report; exposes `runInstallTypeSelect` for project-local/global scope prompt |
-| Skill Catalog Builder | `cli/src/lib/catalog.ts` | TypeScript | Builds `SkillCatalogEntry[]` from registry + local metadata; resolves installed badges |
+| Interactive Flow Module | `cli/src/lib/interactive-flow.ts` | TypeScript | Orchestrates the full interactive download pipeline: agent-select → install-type-select → skill-select → review → confirm → install → report; exposes `runInstallTypeSelect` for project-local/global scope prompt; merges `LocalSkillEntry[]` into catalog before skill-select prompt |
+| Skill Catalog Builder | `cli/src/lib/catalog.ts` | TypeScript | Builds `SkillCatalogEntry[]` from registry + local metadata; merges `LocalSkillEntry[]` from `skills.local/`, deduplicates by directory-name preference (local-first), sorts local entries before registry entries; resolves installed badges |
+| Local Skills Scanner | `cli/src/lib/local-scanner.ts` | TypeScript | Scans `skills.local/` directory: validates `skill.json` manifests, skips symlinks with stderr warning, handles permission errors gracefully; returns `LocalSkillEntry[]` |
 | ASCII Header Renderer | `cli/src/lib/ascii-header.ts` | TypeScript | Renders figlet ASCII header with brand product name and CLI version |
 | Interactive Session Model | `cli/src/lib/interactive-session.ts` | TypeScript | Defines `InteractiveDownloadSession` interface (incl. `global` field) and stateless state-transition helpers; steps: agent-select → install-type-select → skill-select → review → confirm → installing → completed/cancelled/failed |
-| Integration Tests | `tests/` | Vitest | End-to-end user-story verification |
+| Integration Tests | `tests/` | Vitest | End-to-end user-story verification, including local-skills scan, local download/install, local list badges, local sync entries, and installed command local-source display |
 | Skill Packages | `skills/` | Markdown + JSON | Local skill packages (mcp-builder, skill-creator, readme-creator) |
 
 ---
@@ -80,7 +81,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 | Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-30 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
 | Architecture Document | `docs/architecture.md` | ✅ Active | 2026-03-22 | System context (C4 L1/L2), container responsibilities, data model, storage layout, security model |
 | API Reference | `docs/api-reference.md` | ✅ Active | 2026-03-22 | All 5 REST endpoints with request/response shapes, auth model, error codes, type definitions |
-| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-03-30 | Backend env vars, ~/.skillkitrc.json schema (incl. releaseToken, checkUpdates), automatic update check behavior, .skillkit.yaml format, agent install paths |
+| Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-04-09 | Backend env vars, ~/.skillkitrc.json schema (incl. releaseToken, checkUpdates), automatic update check behavior, .skillkit.yaml format (incl. `local:<name>` entries and validation rules), agent install paths |
 | Brand Configuration Guide | `docs/brand-configuration.md` | ✅ Active | 2026-03-27 | User-facing guide: brand profile fields, visible effects, apply/preview/check workflow, step-by-step white-labeling |
 
 ### 📐 Configuration & Infrastructure

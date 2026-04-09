@@ -14,7 +14,7 @@ _skillkit_completion() {
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
   }
 
-  local commands="download upload list show init config sync installed completion help"
+  local commands="download upload list show init config add sync installed completion help"
 
   # top-level command completion
   if [[ \${COMP_CWORD} -eq 1 ]]; then
@@ -138,6 +138,29 @@ _skillkit_completion() {
           ;;
       esac
       ;;
+    add)
+      case "\${prev}" in
+        --agent)
+          COMPREPLY=($(compgen -W "copilot claude roo costrict" -- "\${cur}"))
+          return 0
+          ;;
+        --config)
+          COMPREPLY=($(compgen -f -- "\${cur}"))
+          return 0
+          ;;
+        *)
+          if [[ "\${cur}" != -* ]]; then
+            local skills
+            skills=$(_skillkit_list_skills)
+            COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
+            return 0
+          fi
+          local opts=$(_filter_used_options "--agent --config")
+          COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      ;;
     sync)
       if [[ \${COMP_CWORD} -eq 2 && "\${cur}" != -* ]]; then
         COMPREPLY=($(compgen -W "init" -- "\${cur}"))
@@ -222,6 +245,7 @@ _skillkit() {
         'show:Show skill versions and metadata'
         'init:Scaffold a new skill project'
         'config:Manage CLI configuration'
+        'add:Add a skill dependency to .skillkit.yaml'
         'sync:Batch install skills from .skillkit.yaml'
         'installed:List locally installed skills'
         'completion:Output shell completion script'
@@ -258,6 +282,12 @@ _skillkit() {
             _arguments '*:protocol:(github-release npm-registry)'
           fi
           ;;
+        add)
+          _arguments \\
+            '*:skill ref:_skillkit_complete_ref' \\
+            '--agent[per-skill agent override]:agent:(copilot claude roo costrict)' \\
+            '--config[path to config file]:file:_files'
+          ;;
         sync)
           _arguments \\
             '--config[path to .skillkit.yaml]:file:_files' \\
@@ -284,7 +314,7 @@ _skillkit "$@"
 const FISH_COMPLETION = `# fish completion for skillkit
 # Usage: skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 
-set -l commands download upload list show init config sync installed completion help
+set -l commands download upload list show init config add sync installed completion help
 
 function __skillkit_download_skills
   set -l registry ""
@@ -311,6 +341,7 @@ complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a list     
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a show       -d "Show skill versions and metadata"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a init       -d "Scaffold a new skill project"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a config     -d "Manage CLI configuration"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a add        -d "Add a skill dependency to .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a sync       -d "Batch install skills from .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a installed  -d "List locally installed skills"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a completion -d "Output shell completion script"
@@ -321,6 +352,13 @@ complete -c skillkit -n "__fish_seen_subcommand_from download; and not string ma
 
 # show: complete skill ref when current token does not start with '-'
 complete -c skillkit -n "__fish_seen_subcommand_from show; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+
+# add: complete skill ref when current token does not start with '-'
+complete -c skillkit -n "__fish_seen_subcommand_from add; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+
+# add options (with deduplication)
+complete -c skillkit -n "__fish_seen_subcommand_from add; and not __fish_option_seen --agent"   -l agent  -d "Per-skill agent override" -a "copilot claude roo costrict"
+complete -c skillkit -n "__fish_seen_subcommand_from add; and not __fish_option_seen --config"  -l config -d "Path to config file" -F
 
 # download options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"
