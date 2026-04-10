@@ -16,6 +16,7 @@ import {
   installFromLocalSkillsDir,
 } from "../lib/local-install.js";
 import { scanLocalSkills } from "../lib/local-scanner.js";
+import { parseLocalRef } from "../lib/local-ref.js";
 import { renderHeader } from "../lib/ascii-header.js";
 import { buildCatalogEntries } from "../lib/catalog.js";
 import {
@@ -63,10 +64,13 @@ export function registerDownload(program: Command): void {
         const cwd = process.cwd();
 
         // ── skills.local/<name> branch: detect by dirName (FR-005, FR-006) ────
-        if (!ref.startsWith("file://") && !ref.includes("/")) {
+        // Normalise "local:<name>" → bare name for the lookup below
+        const localParsed = parseLocalRef(ref);
+        const bareRef = localParsed ?? ref;
+        if (!ref.startsWith("file://") && (localParsed !== null || !ref.includes("/"))) {
           // Could be a local skill dirName — check skills.local/ first
           const localEntries = await scanLocalSkills(cwd);
-          const localEntry = localEntries.find((e) => e.dirName === ref);
+          const localEntry = localEntries.find((e) => e.dirName === bareRef);
           if (localEntry) {
             const skillDir = path.join(cwd, localEntry.localPath);
             const installDir = path.join(skillsBase, localEntry.dirName);
@@ -112,7 +116,7 @@ export function registerDownload(program: Command): void {
           // Fall through to registry path; let parseRef handle the error if needed
           // Since a plain name without "/" is not a valid registry ref, show "not found" error
           process.stderr.write(
-            `Local skill "${ref}" not found. Expected directory: skills.local/${ref}/\n`,
+            `Local skill "${bareRef}" not found. Expected directory: skills.local/${bareRef}/\n`,
           );
           process.exitCode = 1;
           return;

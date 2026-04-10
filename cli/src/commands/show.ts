@@ -10,6 +10,7 @@ import { parseRef } from "../types/index.js";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
 import { scanLocalSkills } from "../lib/local-scanner.js";
+import { parseLocalRef } from "../lib/local-ref.js";
 
 /** skillkit show <author/name[@version]> or show <name> (local lookup) */
 export function registerShow(program: Command): void {
@@ -21,8 +22,34 @@ export function registerShow(program: Command): void {
         const config = await readConfig();
         const client = new RegistryClient(config.registry, config.token || undefined);
 
-        // Determine if this is a bare name (no "/" separator) or a full author/name ref
-        const isBareName = !ref.includes("/") && !ref.includes("@");
+        // Determine if this is a local: ref, a bare name, or a full author/name ref
+        const localRefName = parseLocalRef(ref);
+        const isBareName = localRefName === null && !ref.includes("/") && !ref.includes("@");
+
+        // --- local: ref handling ---
+        if (localRefName !== null) {
+          const localName = localRefName;
+          const localSkills = await scanLocalSkills(process.cwd()).catch(() => []);
+          const localEntry = localSkills.find((e) => e.dirName === localName);
+          if (!localEntry) {
+            process.stderr.write(`Skill "${ref}" not found locally.\n`);
+            process.exitCode = 1;
+            return;
+          }
+          console.log(chalk.cyan("[local]") + " " + chalk.bold(localEntry.dirName));
+          console.log(`Version: ${localEntry.manifest.version}`);
+          if (localEntry.manifest.description) {
+            console.log(`Description: ${localEntry.manifest.description}`);
+          }
+          if (localEntry.manifest.author) {
+            console.log(`Author: ${localEntry.manifest.author}`);
+          }
+          if (localEntry.manifest.tags?.length) {
+            console.log(`Tags: ${localEntry.manifest.tags.join(", ")}`);
+          }
+          console.log(`Location: ${localEntry.localPath}`);
+          return;
+        }
 
         // --- Local skill lookup ---
         let localFound = false;

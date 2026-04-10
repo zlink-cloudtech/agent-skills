@@ -8,6 +8,7 @@ import { type AgentName, resolveSkillsBase } from "../lib/agent-paths.js";
 import { installSkill } from "../lib/install-skill.js";
 import { installFromLocalSkillsDir } from "../lib/local-install.js";
 import { scanLocalSkills } from "../lib/local-scanner.js";
+import { parseLocalRef } from "../lib/local-ref.js";
 
 interface SkillkitYaml {
   agent?: string;
@@ -41,8 +42,8 @@ function normalizeEntries(config: SkillkitYaml): NormalizedEntry[] {
       hasVersion = item.version !== undefined;
     }
 
-    const isLocal = ref.startsWith("local:");
-    const localName = isLocal ? ref.slice("local:".length) : undefined;
+    const localName = parseLocalRef(ref);
+    const isLocal = localName !== null;
 
     if (isLocal && hasVersion) {
       throw new Error(
@@ -52,7 +53,7 @@ function normalizeEntries(config: SkillkitYaml): NormalizedEntry[] {
 
     if (!seen.has(ref)) {
       seen.add(ref);
-      entries.push({ ref, agent, isLocal, localName });
+      entries.push({ ref, agent, isLocal, localName: localName ?? undefined });
     }
   }
 

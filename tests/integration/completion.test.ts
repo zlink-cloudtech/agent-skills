@@ -129,13 +129,15 @@ describe("skillkit completion", () => {
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
 
-    // bash: show case should call _skillkit_list_skills
+    // bash: show case should call the combined helper (registry + local)
     expect(bash).toMatch(/show\)[\s\S]*?_skillkit_list_skills/);
-    // zsh: show case should use _skillkit_complete_ref
+    expect(bash).toMatch(/show\)[\s\S]*?_skillkit_list_local_skills/);
+    // zsh: show case should use _skillkit_complete_all_refs (registry + local)
     expect(zsh).toContain("show)");
-    expect(zsh).toMatch(/show\)[\s\S]*?_skillkit_complete_ref/);
-    // fish: show should have skill ref completion
+    expect(zsh).toMatch(/show\)[\s\S]*?_skillkit_complete_all_refs/);
+    // fish: show should have skill ref completion (registry + local)
     expect(fish).toContain("__fish_seen_subcommand_from show");
+    expect(fish).toMatch(/__fish_seen_subcommand_from show[\s\S]*?__skillkit_all_refs/);
   });
 
   it("AC12: `costrict` agent is present in all three shell completion scripts for --agent option", async () => {
@@ -210,7 +212,7 @@ describe("skillkit completion", () => {
 
     // skill ref completion
     expect(bash).toMatch(/add\)[\s\S]*?_skillkit_list_skills/);
-    expect(zsh).toMatch(/add\)[\s\S]*?_skillkit_complete_ref/);
+    expect(zsh).toMatch(/add\)[\s\S]*?_skillkit_complete_all_refs/);
     expect(fish).toContain("__fish_seen_subcommand_from add");
 
     // --agent option
@@ -222,5 +224,31 @@ describe("skillkit completion", () => {
     expect(bash).toMatch(/add\)[\s\S]*?--config/);
     expect(zsh).toMatch(/add\)[\s\S]*?--config/);
     expect(fish).toContain("__fish_seen_subcommand_from add; and not __fish_option_seen --config");
+  });
+
+  it("AC18: `download`, `add`, and `show` complete local skill refs (local: prefix) in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    // bash: local skill helper exists and is called for download + add + show
+    expect(bash).toContain("_skillkit_list_local_skills");
+    expect(bash).toMatch(/download\)[\s\S]*?_skillkit_list_local_skills/);
+    expect(bash).toMatch(/add\)[\s\S]*?_skillkit_list_local_skills/);
+    expect(bash).toMatch(/show\)[\s\S]*?_skillkit_list_local_skills/);
+
+    // zsh: local ref helper and all-refs combiner exist and are used for download + add + show
+    expect(zsh).toContain("_skillkit_complete_local_ref");
+    expect(zsh).toContain("_skillkit_complete_all_refs");
+    expect(zsh).toMatch(/download\)[\s\S]*?_skillkit_complete_all_refs/);
+    expect(zsh).toMatch(/add\)[\s\S]*?_skillkit_complete_all_refs/);
+    expect(zsh).toMatch(/show\)[\s\S]*?_skillkit_complete_all_refs/);
+
+    // fish: local skills helper and all-refs combiner exist and are used for download + add + show
+    expect(fish).toContain("__skillkit_local_skills");
+    expect(fish).toContain("__skillkit_all_refs");
+    expect(fish).toMatch(/__fish_seen_subcommand_from download[\s\S]*?__skillkit_all_refs/);
+    expect(fish).toMatch(/__fish_seen_subcommand_from add[\s\S]*?__skillkit_all_refs/);
+    expect(fish).toMatch(/__fish_seen_subcommand_from show[\s\S]*?__skillkit_all_refs/);
   });
 });

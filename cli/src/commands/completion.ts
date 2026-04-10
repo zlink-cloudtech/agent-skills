@@ -75,6 +75,19 @@ _skillkit_completion() {
     fi
   }
 
+  _skillkit_list_local_skills() {
+    local dir="./skills.local"
+    if [[ -d "\${dir}" ]]; then
+      local name
+      for name in "\${dir}"/*/; do
+        [[ -d "\${name}" ]] || continue
+        name="\${name%/}"
+        name="\${name##*/}"
+        echo "local:\${name}"
+      done
+    fi
+  }
+
   case "\${command}" in
     download)
       case "\${prev}" in
@@ -90,7 +103,7 @@ _skillkit_completion() {
         *)
           if [[ "\${cur}" != -* ]]; then
             local skills
-            skills=$(_skillkit_list_skills)
+            skills=$( { _skillkit_list_skills; _skillkit_list_local_skills; } 2>/dev/null )
             COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
             return 0
           fi
@@ -112,7 +125,7 @@ _skillkit_completion() {
     show)
       if [[ "\${cur}" != -* ]]; then
         local skills
-        skills=$(_skillkit_list_skills)
+        skills=$( { _skillkit_list_skills; _skillkit_list_local_skills; } 2>/dev/null )
         COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
         return 0
       fi
@@ -151,7 +164,7 @@ _skillkit_completion() {
         *)
           if [[ "\${cur}" != -* ]]; then
             local skills
-            skills=$(_skillkit_list_skills)
+            skills=$( { _skillkit_list_skills; _skillkit_list_local_skills; } 2>/dev/null )
             COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
             return 0
           fi
@@ -229,6 +242,20 @@ _skillkit_complete_ref() {
   [[ \${#skills[@]} -gt 0 ]] && compadd -a skills
 }
 
+_skillkit_complete_local_ref() {
+  local dir="./skills.local"
+  if [[ -d "$dir" ]]; then
+    local -a local_skills
+    local_skills=(\${(f)"$(command ls -1 "$dir" 2>/dev/null | sed 's|^|local:|')"})
+    [[ \${#local_skills[@]} -gt 0 ]] && compadd -a local_skills
+  fi
+}
+
+_skillkit_complete_all_refs() {
+  _skillkit_complete_ref
+  _skillkit_complete_local_ref
+}
+
 _skillkit() {
   local state
 
@@ -257,7 +284,7 @@ _skillkit() {
       case $words[2] in
         download)
           _arguments \\
-            '*:skill ref:_skillkit_complete_ref' \\
+            '*:skill ref:_skillkit_complete_all_refs' \\
             '--agent[target agent]:agent:(copilot claude roo costrict)' \\
             '--output[custom install path]:directory:_directories' \\
             '--global[install to global home-directory path]' \\
@@ -270,7 +297,7 @@ _skillkit() {
           _arguments '--search[filter by name or tag]:term'
           ;;
         show)
-          _arguments '*:skill ref:_skillkit_complete_ref'
+          _arguments '*:skill ref:_skillkit_complete_all_refs'
           ;;
         config)
           if [[ \${#words} -eq 3 ]]; then
@@ -284,7 +311,7 @@ _skillkit() {
           ;;
         add)
           _arguments \\
-            '*:skill ref:_skillkit_complete_ref' \\
+            '*:skill ref:_skillkit_complete_all_refs' \\
             '--agent[per-skill agent override]:agent:(copilot claude roo costrict)' \\
             '--config[path to config file]:file:_files'
           ;;
@@ -331,6 +358,19 @@ function __skillkit_download_skills
   end
 end
 
+function __skillkit_local_skills
+  if test -d ./skills.local
+    for dir in ./skills.local/*/
+      echo "local:"(basename $dir)
+    end
+  end
+end
+
+function __skillkit_all_refs
+  __skillkit_download_skills
+  __skillkit_local_skills
+end
+
 # disable file completion for the main command
 complete -c skillkit -f
 
@@ -347,14 +387,14 @@ complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a installed
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a completion -d "Output shell completion script"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a help       -d "Display help for command"
 
-# download: complete skill ref when current token does not start with '-'
-complete -c skillkit -n "__fish_seen_subcommand_from download; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+# download: complete skill ref (registry + local) when current token does not start with '-'
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_all_refs)" -d "Skill ref" -f
 
-# show: complete skill ref when current token does not start with '-'
-complete -c skillkit -n "__fish_seen_subcommand_from show; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+# show: complete skill ref (registry + local) when current token does not start with '-'
+complete -c skillkit -n "__fish_seen_subcommand_from show; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_all_refs)" -d "Skill ref" -f
 
-# add: complete skill ref when current token does not start with '-'
-complete -c skillkit -n "__fish_seen_subcommand_from add; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+# add: complete skill ref (registry + local) when current token does not start with '-'
+complete -c skillkit -n "__fish_seen_subcommand_from add; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_all_refs)" -d "Skill ref" -f
 
 # add options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from add; and not __fish_option_seen --agent"   -l agent  -d "Per-skill agent override" -a "copilot claude roo costrict"

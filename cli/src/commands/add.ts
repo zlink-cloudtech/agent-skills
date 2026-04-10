@@ -8,6 +8,7 @@ import { readConfig } from "../lib/config-file.js";
 import { installSkill } from "../lib/install-skill.js";
 import { installFromLocalSkillsDir } from "../lib/local-install.js";
 import { scanLocalSkills } from "../lib/local-scanner.js";
+import { parseLocalRef } from "../lib/local-ref.js";
 
 interface SkillkitYaml {
   agent?: string;
@@ -22,8 +23,8 @@ export function registerAdd(program: Command): void {
     .option("--agent <agent>", `per-skill agent override (${Object.keys(AGENT_PATHS).join(", ")})`)
     .option("--config <file>", "path to the config file", ".skillkit.yaml")
     .action(async (ref: string, opts: { agent?: string; config: string }) => {
-      const isLocal = ref.startsWith("local:");
-      const localName = isLocal ? ref.slice("local:".length) : undefined;
+      const localName = parseLocalRef(ref);
+      const isLocal = localName !== null;
 
       // Validate ref
       if (!isLocal) {
