@@ -31,6 +31,7 @@ fields:
       - "skills/zlink-cloudtech/skillkit-guide/SKILL.md"
       - "skills/zlink-cloudtech/skillkit-guide/references/cli-commands.md"
       - "skills/zlink-cloudtech/skillkit-guide/skill.json"
+      - "AGENTS.md"
 
   - field: project_name
     files:
@@ -52,6 +53,10 @@ fields:
       - "docs/ci-cd.md"
       - "docs/scripts/push-skills.md"
       - ".specify/memory/constitution.md"
+      - "AGENTS.md"
+      - "cli/.npmrc"
+      - "scripts/sandbox.sh"
+      - "docs/dev.md"
 
   - field: npm_cli_package
     files:
@@ -66,6 +71,8 @@ fields:
       - ".github/workflows/publish.yml"
       - ".specify/memory/constitution.md"
       - "cli/src/lib/update-checker-npm-registry.ts"
+      - "cli/src/lib/update-notifier.ts"
+      - "cli/src/lib/update-checker-plugin.ts"
 
   - field: npm_registry_package
     files:
