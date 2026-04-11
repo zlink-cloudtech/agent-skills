@@ -110,23 +110,57 @@ writeFileSync(path, content, { mode: 0o600 });
 
 ## Postinstall Bootstrap
 
-Design: **idempotent + silent failure + first-write only**
+Design: **idempotent + silent failure + first-write only + CJS (not ESM)**
+
+> **Rule:** postinstall scripts MUST use CJS (`require()`, `"use strict"`, no `export`).
+> Even when the rest of the project uses `"type": "module"`, npm runs postinstall as a plain
+> Node.js script before the package is compiled, so CJS is required.
+
+Step 1 — register in `cli/package.json` `scripts`:
+
+```json
+{
+  "scripts": {
+    "build": "tsc",
+    "postinstall": "node scripts/postinstall.js"
+  },
+  "files": [
+    "dist/",
+    "bin/",
+    "scripts/postinstall.js",
+    "scripts/postinstall.d.ts",
+    "mytoolrc.default.json"
+  ]
+}
+```
+
+Step 2 — implement `cli/scripts/postinstall.js` (CJS, self-invoking):
 
 ```javascript
-// cli/scripts/postinstall.js
-export async function applyDefaults(configPath, defaultConfigPath) {
-  try {
-    await fs.promises.access(configPath);
-    return; // already exists — skip
-  } catch { /* doesn't exist — continue */ }
+"use strict";
+const fs   = require("fs");
+const os   = require("os");
+const path = require("path");
+
+function applyDefaults(configPath, defaultConfigPath) {
+  if (fs.existsSync(configPath)) return; // already exists — skip
 
   try {
-    const content = await fs.promises.readFile(defaultConfigPath, "utf8");
-    await fs.promises.writeFile(configPath, content, { mode: 0o600 });
+    const content = fs.readFileSync(defaultConfigPath, "utf8");
+    fs.writeFileSync(configPath, content, { mode: 0o600 });
   } catch (err) {
-    console.warn("[mytool] postinstall:", err.message);
+    console.warn("[mytool] postinstall: could not write default config:", err.message);
     // Silent failure — never block npm install
   }
+}
+
+// Script entry point — always runs when `node scripts/postinstall.js` is invoked
+try {
+  const configPath        = path.join(os.homedir(), ".mytoolrc.json");
+  const defaultConfigPath = path.resolve(__dirname, "..", "mytoolrc.default.json");
+  applyDefaults(configPath, defaultConfigPath);
+} catch (err) {
+  console.warn("[mytool] postinstall:", err.message);
 }
 ```
 
