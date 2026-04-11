@@ -340,6 +340,18 @@ CI enforces the full suite regardless of local hooks.
 > | Built-in `github-release` protocol behaviour changed | Update `references/github-release.md` |
 > | Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
 
+> **IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
+> modified, its `version` field in `skill.json` **must be incremented in the same commit** according
+> to the following policy:
+>
+> | Change type | Version segment to bump |
+> |-------------|------------------------|
+> | Bug fix, typo, wording correction, minor clarification | **patch** (e.g. `1.0.0` → `1.0.1`) |
+> | New content, new section, new reference file, new capability | **minor** (e.g. `1.0.1` → `1.1.0`) |
+> | Breaking restructure or removal of content | **major** — bump manually by the author |
+>
+> Use semantic versioning (`x.y.z`). Never leave `version` unchanged when the skill content changes.
+
 ---
 
 ## Common Commands
