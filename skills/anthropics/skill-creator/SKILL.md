@@ -44,6 +44,27 @@ Match the level of specificity to the task's fragility and variability:
 
 Think of Agents as exploring a path: a narrow bridge with cliffs needs specific guardrails (low freedom), while an open field allows many routes (high freedom).
 
+### Context Budget Optimization
+
+The goal is to **maximize behavioral controllability while minimizing context consumption**. Apply these three strategies in order of priority:
+
+**1. Template-First:** When output has a highly fixed structure with only a few variable parts, extract it into an `assets/` template file. Agents copies and fills the template instead of regenerating from instructions each time.
+
+- *Signal:* Across multiple invocations, the majority of the output structure and text stays the same — only a few fields change.
+- *Example:* A Helm `values.yaml` skeleton where only image tag and replica count vary → store as `assets/values.template.yaml`.
+
+**2. Script-First:** When a behavior is deterministic and repeatable, implement it as a script rather than describing it in prose. Scripts are more controllable and drastically reduce SKILL.md instruction length.
+
+- *Signal:* The workflow can be fully described with conditionals and file operations, requiring no Agent reasoning or judgment.
+- *Example:* A Docker multi-stage build validation that checks Dockerfile structure and layer order → `scripts/validate_dockerfile.py` instead of a 40-line instruction block.
+
+**3. Reference Branching:** When a workflow has multiple complex branches, extract each branch's detailed instructions into a separate `references/` file. SKILL.md retains only the branching logic and pointers.
+
+- *Signal:* A branch's instructions exceed roughly 30 lines or involve an independent technical approach.
+- *Example:* A deployment skill with different strategies per environment → `references/kind-local.md`, `references/eks-production.md` — SKILL.md only contains the decision tree for choosing which reference to load.
+
+These strategies compound: a skill that templates its output, scripts its fixed steps, and splits branches into references can deliver reliable results with a fraction of the context cost compared to an all-prose SKILL.md.
+
 ### Anatomy of a Skill
 
 Every skill consists of a required SKILL.md file and optional bundled resources:
