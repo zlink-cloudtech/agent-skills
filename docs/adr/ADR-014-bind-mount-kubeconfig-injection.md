@@ -8,7 +8,7 @@
 
 ## Context
 
-`scripts/sandbox.sh --kind` deploys the `skills-registry` Helm chart into a local
+`sandbox/sandbox.sh --kind` deploys the `skills-registry` Helm chart into a local
 [kind](https://kind.sigs.k8s.io/) cluster and then starts an interactive Docker container
 ("the sandbox") so a developer can run `kubectl` and `helm` against the live cluster.
 
@@ -72,7 +72,7 @@ The temp file is removed in the `cleanup()` EXIT trap:
 ## Consequences
 
 **Positive**:
-- **No entrypoint coupling**: `sandbox-entrypoint.sh` needs no special handling; the
+- **No entrypoint coupling**: `entrypoint.sh` needs no special handling; the
   kubeconfig file is simply present at the expected path when the shell starts.
 - **Safe default**: the `:ro` mount flag prevents accidental writes from inside the
   container from corrupting the host temp file.
@@ -88,7 +88,7 @@ The temp file is removed in the `cleanup()` EXIT trap:
 
 **Negative / Trade-offs**:
 - The bind-mount path (`/root/.kube/config`) assumes the container runs as root. The
-  sandbox container is currently root-based (no USER directive in `Dockerfile.sandbox`);
+  sandbox container is currently root-based (no USER directive in `sandbox/Dockerfile`);
   if a non-root user is added in future, the mount path must be updated.
 - In non-kind mode (`KUBECONFIG_TMP` is empty), `kubectl` is available in the container
   but unconfigured — this is intentional and expected; users running without `--kind`

@@ -25,8 +25,8 @@ PSEOF
 
 # Resolve installed version (best-effort)
 VERSION=$(skillkit --version 2>/dev/null | head -1 || echo "unknown")
-KUBECTL_VER=$(kubectl version --client --output=yaml 2>/dev/null | grep 'gitVersion' | head -1 | awk '{print $2}' || echo "unavailable")
-HELM_VER=$(helm version --short 2>/dev/null || echo "unavailable")
+KUBECTL_VER=$(command -v kubectl > /dev/null 2>&1 && kubectl version --client --output=yaml 2>/dev/null | grep 'gitVersion' | head -1 | awk '{print $2}' || echo "n/a (default mode)")
+HELM_VER=$(command -v helm > /dev/null 2>&1 && helm version --short 2>/dev/null || echo "n/a (default mode)")
 
 cat <<EOF
 
@@ -51,6 +51,9 @@ EOF
 if [[ "${SANDBOX_MODE:-}" == *kind* ]]; then
   echo "  kubectl get pods  ← list cluster pods"
   echo "  helm list         ← show installed Helm releases"
+  echo ""
+  echo "  Registry mirrors: sandbox/certs.d/ is mounted into kind nodes."
+  echo "  Add hosts.toml files there to configure mirrors (no restart needed)."
 fi
 
 cat <<EOF

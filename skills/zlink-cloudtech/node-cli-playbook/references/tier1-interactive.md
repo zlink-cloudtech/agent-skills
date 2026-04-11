@@ -2,10 +2,10 @@
 
 ## Contents
 
-- Dependencies
-- Prompt Types
-- ASCII Header
-- State Machine for Multi-Step Wizards
+- [Dependencies](#dependencies)
+- [Prompt Types](#prompt-types)
+- [ASCII Header](#ascii-header)
+- [State Machine for Multi-Step Wizards](#state-machine-for-multi-step-wizards)
 
 ## Dependencies
 

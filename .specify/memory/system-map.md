@@ -102,9 +102,9 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 | Sync Integration Tests | `tests/integration/sync.test.ts` | ✅ Active | 2026-03-22 | US6: batch install, version pinning, partial failure, sync init (8 AC) |
 | Test Fixtures | `tests/fixtures/mock-skill/` | ✅ Active | 2026-03-21 | Mock skill package (skill.json + SKILL.md) used in test suite |
 | Vitest Config | `tests/vitest.config.ts` | ✅ Active | 2026-03-21 | Test runner configuration (include patterns, timeout, environment) |
-| Sandbox Dockerfile | `scripts/Dockerfile.sandbox` | ✅ Active | 2026-04-11 | Builds sandbox image with kubectl (v1.31.0 default), helm (v3.17.0 default), and skillkit CLI pre-installed; accepts ARG-based custom download URLs (`KUBECTL_URL`/`HELM_URL`) and pre-supplied local binaries (`KUBECTL_SUPPLIED`/`HELM_SUPPLIED`) |
-| Sandbox Host Script | `scripts/sandbox.sh` | ✅ Active | 2026-04-11 | Orchestrates sandbox lifecycle: build, registry start (docker or kind/helm mode), skill seeding, kubeconfig export and bind-mount injection (kind mode), and container entry; supports `--kubectl-url`/`--helm-url` with http/https/file:// schemes |
-| Sandbox Entrypoint | `scripts/sandbox-entrypoint.sh` | ✅ Active | 2026-04-11 | Container startup script: bash completion, PowerShell profile, welcome banner with kubectl/helm versions, kind-mode cluster hints, interactive shell |
+| Sandbox Dockerfile | `sandbox/Dockerfile` | ✅ Active | 2026-04-11 | Builds sandbox image with kubectl (v1.31.0 default), helm (v3.17.0 default), and skillkit CLI pre-installed; accepts ARG-based custom download URLs (`KUBECTL_URL`/`HELM_URL`) and pre-supplied local binaries (`KUBECTL_SUPPLIED`/`HELM_SUPPLIED`) |
+| Sandbox Host Script | `sandbox/sandbox.sh` | ✅ Active | 2026-04-11 | Orchestrates sandbox lifecycle: build, registry start (docker or kind/helm mode), skill seeding, kubeconfig export and bind-mount injection (kind mode), and container entry; supports `--kubectl-url`/`--helm-url` with http/https/file:// schemes |
+| Sandbox Entrypoint | `sandbox/entrypoint.sh` | ✅ Active | 2026-04-11 | Container startup script: bash completion, PowerShell profile, welcome banner with kubectl/helm versions, kind-mode cluster hints, interactive shell |
 
 ### 🧭 Project Memory
 

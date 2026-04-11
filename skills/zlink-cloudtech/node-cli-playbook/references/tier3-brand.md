@@ -2,13 +2,13 @@
 
 ## Contents
 
-- When to Use
-- Core Concepts
-- Configuration Files
-- Commands
-- How It Works
-- Key Decisions
-- Script Implementation (TypeScript)
+- [When to Use](#when-to-use)
+- [Core Concepts](#core-concepts)
+- [Configuration Files](#configuration-files)
+- [Commands](#commands)
+- [How It Works](#how-it-works)
+- [Key Decisions](#key-decisions)
+- [Script Implementation (TypeScript)](#script-implementation-typescript)
 
 ## When to Use
 

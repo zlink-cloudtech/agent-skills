@@ -2,11 +2,11 @@
 
 ## Contents
 
-- Three-Stage Chain
-- Reusable Composite Action
-- CI (Validate)
-- Release (Version Bump)
-- Publish (Three Parallel Jobs)
+- [Three-Stage Chain](#three-stage-chain)
+- [Reusable Composite Action](#reusable-composite-action)
+- [CI (Validate)](#ci-validate)
+- [Release (Version Bump)](#release-version-bump)
+- [Publish (Three Parallel Jobs)](#publish-three-parallel-jobs)
 
 ## Three-Stage Chain
 

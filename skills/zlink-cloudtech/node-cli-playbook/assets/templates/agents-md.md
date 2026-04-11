@@ -20,7 +20,7 @@ Technical reference for AI agents working on this repository.
 | Runtime | Node.js | ≥20.0.0 |
 | Package manager | pnpm | ≥9.0.0 (workspace mode) |
 | CLI framework | Commander.js | ^12 |
-| Interactive prompts | @inquirer/prompts | ^3 |
+| Interactive prompts | @inquirer/prompts | ^7.5 |
 | Terminal color | chalk | ^5 (ESM) |
 | Test framework | Vitest | ^1.6 |
 
@@ -36,6 +36,12 @@ Technical reference for AI agents working on this repository.
 ├── pnpm-workspace.yaml   # Workspace definition
 ├── package.json          # Root scripts (build, test, lint)
 ├── scripts/              # version-bump.sh, version-sync.sh, check-versions.sh, pre-commit.sh
+<!-- DOCS_TREE_START -->
+├── docs/
+│   ├── quickstart.md             # Install + 5-min walkthrough
+│   ├── configuration.md          # Env vars, config file, priority
+│   └── dev.md                    # Build, test, contribute
+<!-- DOCS_TREE_END -->
 ├── cli/
 │   ├── bin/{{BIN_NAME}}.js       # Shebang + dynamic import
 │   ├── scripts/postinstall.js
@@ -111,6 +117,20 @@ Technical reference for AI agents working on this repository.
 > Always update the corresponding test in `tests/integration/completion.test.ts`
 > to assert the new flag/command is present in all affected shell scripts.
 <!-- COMPLETION_SYNC_RULE_END -->
+
+<!-- DOCS_SYNC_RULE_START -->
+> **IMPORTANT — Docs sync rule:** `docs/` contains user-facing and developer-facing
+> documentation. Whenever a CLI command, config field, environment variable, or API route
+> is **added, removed, or renamed**, the corresponding documentation **must be updated in
+> the same commit**:
+>
+> | Change | What to update in `docs/` |
+> |--------|---------------------------|
+> | New/changed CLI command or option | `quickstart.md` (if basic usage affected), `dev.md` (if dev workflow affected) |
+> | New/changed env var or config field | `configuration.md` |
+> | New/changed API route | `api-reference.md` |
+> | New/changed CI workflow | `ci-cd.md` (if present) |
+<!-- DOCS_SYNC_RULE_END -->
 
 ---
 

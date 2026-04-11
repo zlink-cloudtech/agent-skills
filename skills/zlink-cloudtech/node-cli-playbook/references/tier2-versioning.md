@@ -2,11 +2,11 @@
 
 ## Contents
 
-- Principle
-- Three Scripts
-- version-bump.sh Core Logic
-- version-sync.sh Core Logic
-- check-versions.sh
+- [Principle](#principle)
+- [Three Scripts](#three-scripts)
+- [version-bump.sh Core Logic](#version-bumpsh-core-logic)
+- [version-sync.sh Core Logic](#version-syncsh-core-logic)
+- [check-versions.sh](#check-versionssh)
 
 ## Principle
 

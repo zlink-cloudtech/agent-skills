@@ -20,10 +20,10 @@
     "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**' '#AGENTS.md' '#specs/**'",
     "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md",
     "lint:fix": "eslint . --fix && prettier --write .",
-    "sandbox": "bash scripts/sandbox.sh",
-    "sandbox:nb": "bash scripts/sandbox.sh --no-build",
-    "sandbox:kind": "bash scripts/sandbox.sh --kind",
-    "sandbox:kind:nb": "bash scripts/sandbox.sh --kind --no-build"
+    "sandbox": "bash sandbox/sandbox.sh",
+    "sandbox:nb": "bash sandbox/sandbox.sh --no-build",
+    "sandbox:kind": "bash sandbox/sandbox.sh --kind",
+    "sandbox:kind:nb": "bash sandbox/sandbox.sh --kind --no-build",
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

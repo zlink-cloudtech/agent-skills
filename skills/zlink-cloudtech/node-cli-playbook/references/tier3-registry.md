@@ -2,15 +2,15 @@
 
 ## Contents
 
-- When to Use
-- Tech Stack
-- REST API
-- Auth Middleware (timing-safe)
-- Token Masking (for logs)
-- Storage Layout
-- Tarball Pack & Verify
-- Local Metadata Tracking
-- Dockerfile (multi-stage)
+- [When to Use](#when-to-use)
+- [Tech Stack](#tech-stack)
+- [REST API](#rest-api)
+- [Auth Middleware (timing-safe)](#auth-middleware-timing-safe)
+- [Token Masking (for logs)](#token-masking-for-logs)
+- [Storage Layout](#storage-layout)
+- [Tarball Pack & Verify](#tarball-pack--verify)
+- [Local Metadata Tracking](#local-metadata-tracking)
+- [Dockerfile (multi-stage)](#dockerfile-multi-stage)
 
 ## When to Use
 

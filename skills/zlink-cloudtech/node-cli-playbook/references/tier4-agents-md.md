@@ -2,12 +2,12 @@
 
 ## Contents
 
-- Agent-Specific File Naming
-- Value
-- Recommended Sections
-- Sync Rules — The Most Valuable Part
-- Auto-Generation Strategy
-- Document Sync Marker
+- [Agent-Specific File Naming](#agent-specific-file-naming)
+- [Value](#value)
+- [Recommended Sections](#recommended-sections)
+- [Sync Rules — The Most Valuable Part](#sync-rules--the-most-valuable-part)
+- [Auto-Generation Strategy](#auto-generation-strategy)
+- [Document Sync Marker](#document-sync-marker)
 
 ## Agent-Specific File Naming
 
@@ -56,17 +56,27 @@ this file to:
 
 ## Sync Rules — The Most Valuable Part
 
-Sync Rules tell the agent "when you modify X, you MUST also modify Y in the same commit":
+Sync Rules tell the agent "when you modify X, you MUST also modify Y in the same commit".
+For the canonical format and full built-in rule templates, see the
+[Sync Rules section in SKILL.md](../SKILL.md#sync-rules).
+
+Example:
 
 ```markdown
-> **IMPORTANT — Shell Completion sync rule:** Whenever a CLI command or option
-> is **added, removed, or renamed**, the completion scripts **must be updated
-> in the same commit**:
+> **IMPORTANT — Shell completion sync rule:** `cli/src/commands/completion.ts` contains
+> the embedded bash, zsh, fish, and powershell completion scripts. Whenever a CLI command
+> or option is **added, removed, or renamed**, the completion scripts **must be updated in
+> the same commit**:
 >
 > | Change | What to update in `completion.ts` |
 > |--------|-----------------------------------|
-> | New subcommand | Add to bash `commands`, zsh `_describe`, fish `complete` |
-> | New option      | Add to bash `case`, zsh `_arguments`, fish `complete -l` |
+> | New subcommand added | Add to `commands` variable (bash), `_describe` list (zsh), `complete … -a <cmd>` lines (fish) |
+> | New option on a subcommand | Add to the `case` block (bash), `_arguments` list (zsh), `complete … -l <opt>` lines (fish); if it takes a value, also handle `prev` matching (bash) |
+> | Option removed or renamed | Remove/rename in all three shell blocks and update `_filter_used_options` (bash) / `__fish_option_seen` guards (fish) |
+> | Subcommand removed | Remove its `case` entry (bash), `args` block (zsh), and all related fish `complete` lines |
+>
+> Always update the corresponding test in `tests/integration/completion.test.ts`
+> to assert the new flag/command is present in all affected shell scripts.
 ```
 
 ### Common Sync Rule Templates
@@ -86,6 +96,7 @@ instruction file when the corresponding feature is present in the project:
 | Feature | Condition | What to add |
 |---------|-----------|-------------|
 | Shell Completion | `cli/src/commands/completion.ts` exists | Shell Completion sync rule — auto-injected via `--with-completion` at scaffold time |
+| Project Docs | `docs/` directory exists | Docs sync rule — auto-injected by scaffold (removed with `--no-docs`) |
 | Registry Docs | User-facing docs skill / `docs/` dir exists | Docs sync rule: command/config/env changes → update docs |
 | Auto-Update Docs | Plugin developer guide exists | Developer guide sync rule: plugin API changes → update guide |
 | Brand System | `brand.config.yaml` + `brand-inventory.yaml` exist | Brand profile sync rule: field changes → run `brand:apply` |

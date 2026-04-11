@@ -78,5 +78,18 @@ chmod +x "$HOOKS_DIR/pre-commit" "$HOOKS_DIR/pre-push"
 
 ## Sync Rule
 
-When a `lint:*` script is **added or removed** from root `package.json`,
-update `scripts/pre-commit.sh` in the same commit to add/remove the corresponding step.
+> **IMPORTANT — Lint sync rule:** `scripts/pre-commit.sh` runs **all** lint scripts
+> defined in the root `package.json`. Whenever a lint script is **added or removed**
+> from `package.json` (i.e. any script matching the `lint:*` pattern), the
+> `pre-commit.sh` file **must be updated in the same commit** to add or remove the
+> corresponding step.
+>
+> | `package.json` script | `pre-commit.sh` step |
+> |-----------------------|----------------------|
+> | `pnpm lint` | TypeScript type-check (`tsc --noEmit`) |
+> | `pnpm lint:eslint` | ESLint code quality check |
+> | `pnpm lint:prettier` | Prettier format check |
+> | `pnpm lint:md` | Markdown lint (`markdownlint-cli2`) |
+
+Copy this block verbatim into `## Sync Rules` in your `AGENTS.md` / `CLAUDE.md`.
+Auto-injected by `scripts/scaffold.sh`.

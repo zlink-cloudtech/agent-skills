@@ -8,10 +8,10 @@
 #   --kind   — backend deployed via Helm into a local kind cluster (validates charts)
 #
 # Usage:
-#   ./scripts/sandbox.sh              # build + enter sandbox (docker mode)
-#   ./scripts/sandbox.sh --no-build   # skip pnpm build (re-uses last dist/)
-#   ./scripts/sandbox.sh --kind       # build + deploy via kind/helm + enter sandbox
-#   ./scripts/sandbox.sh --port 14000 # use a different local registry port
+#   ./sandbox/sandbox.sh              # build + enter sandbox (docker mode)
+#   ./sandbox/sandbox.sh --no-build   # skip pnpm build (re-uses last dist/)
+#   ./sandbox/sandbox.sh --kind       # build + deploy via kind/helm + enter sandbox
+#   ./sandbox/sandbox.sh --port 14000 # use a different local registry port
 #
 # Requires (default): docker, node, npm, pnpm, curl
 # Requires (--kind):  docker, node, npm, pnpm, curl, kind, kubectl, helm
@@ -38,6 +38,7 @@ HELM_URL=""
 KUBECTL_SUPPLIED="false"
 HELM_SUPPLIED="false"
 KUBECONFIG_TMP=""
+KIND_CONFIG_TMP=""
 
 # --- Parse flags ---
 while [[ $# -gt 0 ]]; do
@@ -92,9 +93,11 @@ cleanup() {
   [[ -n "$SANDBOX_LOG" && -f "$SANDBOX_LOG" ]]         && rm -f "$SANDBOX_LOG"
   [[ -n "$CONTEXT_TGZ" && -f "$CONTEXT_TGZ" ]]         && rm -f "$CONTEXT_TGZ"
   # Remove Docker build-context placeholder/binary files (created by prepare_tool_binaries)
-  rm -f "$REPO_ROOT/scripts/__kubectl_local" "$REPO_ROOT/scripts/__helm_local"
+  rm -f "$REPO_ROOT/sandbox/__kubectl_local" "$REPO_ROOT/sandbox/__helm_local"
   # Remove temporary kubeconfig file (created by run_kind_registry in --kind mode)
   [[ -n "$KUBECONFIG_TMP" && -f "$KUBECONFIG_TMP" ]] && rm -f "$KUBECONFIG_TMP"
+  # Remove temporary kind config file (created by run_kind_registry in --kind mode)
+  [[ -n "$KIND_CONFIG_TMP" && -f "$KIND_CONFIG_TMP" ]] && rm -f "$KIND_CONFIG_TMP"
 }
 trap cleanup EXIT
 
@@ -143,7 +146,7 @@ check_deps() {
 check_deps
 
 # --- prepare_tool_binaries: validate/copy custom URL sources, create build-context placeholders ---
-# Called before docker build. Creates scripts/__kubectl_local and scripts/__helm_local:
+# Called before docker build. Creates sandbox/__kubectl_local and sandbox/__helm_local:
 #   - empty files when using the default upstream URL (no --kubectl-url / --helm-url flag)
 #   - copy of the local binary when file:// was given (KUBECTL_SUPPLIED/HELM_SUPPLIED → true)
 # Also computes KUBE_TAG and HELM_TAG for docker image cache-busting, and sets IMAGE_TAG.
@@ -152,10 +155,10 @@ prepare_tool_binaries() {
   for tool in kubectl helm; do
     if [[ "$tool" == "kubectl" ]]; then
       url="$KUBECTL_URL"
-      placeholder="$REPO_ROOT/scripts/__kubectl_local"
+      placeholder="$REPO_ROOT/sandbox/__kubectl_local"
     else
       url="$HELM_URL"
-      placeholder="$REPO_ROOT/scripts/__helm_local"
+      placeholder="$REPO_ROOT/sandbox/__helm_local"
     fi
 
     if [[ -z "$url" ]]; then
@@ -216,40 +219,59 @@ TGZ_PATH="$REPO_ROOT/cli/$TGZ_NAME"
 # Purely structural changes (backend, tests, docs) leave the hash unchanged → cache hit.
 TGZ_HASH=$(sha256sum "$TGZ_PATH" | awk '{print $1}' | head -c 12)
 
-# --- Phase 3: Prepare tool binaries + compute extended image tag ---
-# KUBE_TAG / HELM_TAG are computed inside prepare_tool_binaries().
-# They change when --kubectl-url / --helm-url values change, busting the image cache.
-KUBE_TAG="default"
-HELM_TAG="default"
-prepare_tool_binaries
-IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-k${KUBE_TAG}-h${HELM_TAG}"
+# --- Phase 3: Compute image tag ---
+# Default mode: tag = skillkit-sandbox:<TGZ_HASH>          (no tools embedded)
+# Kind mode:    tag = skillkit-sandbox:<TGZ_HASH>-kind-k<KUBE_TAG>-h<HELM_TAG>
+#
+# The -kind- infix ensures default and kind images never collide in the local cache,
+# even when built from the same CLI source. Tool source changes bust only kind tags.
+if [[ "$KIND_MODE" == true ]]; then
+  KUBE_TAG="default"
+  HELM_TAG="default"
+  prepare_tool_binaries  # sets KUBE_TAG, HELM_TAG, KUBECTL_SUPPLIED, HELM_SUPPLIED
+  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-kind-k${KUBE_TAG}-h${HELM_TAG}"
+else
+  # Write empty placeholder files so Dockerfile COPY never fails even in default mode
+  > "$REPO_ROOT/sandbox/__kubectl_local"
+  > "$REPO_ROOT/sandbox/__helm_local"
+  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}"
+fi
 
 # --- Phase 4: Docker build (skipped on cache hit) ---
 if docker image inspect "$IMAGE_TAG" > /dev/null 2>&1; then
   echo "▶ Docker image up-to-date (${IMAGE_TAG}) — skipping build."
   rm -f "$TGZ_PATH"
   # Placeholders must still be cleaned up even on cache hit
-  rm -f "$REPO_ROOT/scripts/__kubectl_local" "$REPO_ROOT/scripts/__helm_local"
+  rm -f "$REPO_ROOT/sandbox/__kubectl_local" "$REPO_ROOT/sandbox/__helm_local"
 else
-  # Copy tgz into scripts/ as Docker build context (removed after image build)
-  CONTEXT_TGZ="$REPO_ROOT/scripts/$TGZ_NAME"
+  # Copy tgz into sandbox/ as Docker build context (removed after image build)
+  CONTEXT_TGZ="$REPO_ROOT/sandbox/$TGZ_NAME"
   cp "$TGZ_PATH" "$CONTEXT_TGZ"
   rm -f "$TGZ_PATH"
+
+  # Build args differ by mode: kind mode adds KIND_MODE=true + tool source args
+  KIND_BUILD_ARGS=()
+  if [[ "$KIND_MODE" == true ]]; then
+    KIND_BUILD_ARGS=(
+      --build-arg "KIND_MODE=true"
+      --build-arg "KUBECTL_URL=${KUBECTL_URL:-}"
+      --build-arg "HELM_URL=${HELM_URL:-}"
+      --build-arg "KUBECTL_SUPPLIED=${KUBECTL_SUPPLIED}"
+      --build-arg "HELM_SUPPLIED=${HELM_SUPPLIED}"
+    )
+  fi
 
   echo "▶ Building sandbox Docker image (${IMAGE_TAG})..."
   docker build \
     --build-arg "TGZ_NAME=$TGZ_NAME" \
-    --build-arg "KUBECTL_URL=${KUBECTL_URL:-}" \
-    --build-arg "HELM_URL=${HELM_URL:-}" \
-    --build-arg "KUBECTL_SUPPLIED=${KUBECTL_SUPPLIED}" \
-    --build-arg "HELM_SUPPLIED=${HELM_SUPPLIED}" \
-    -f "$REPO_ROOT/scripts/Dockerfile.sandbox" \
+    "${KIND_BUILD_ARGS[@]}" \
+    -f "$REPO_ROOT/sandbox/Dockerfile" \
     -t "$IMAGE_TAG" \
-    "$REPO_ROOT/scripts"
+    "$REPO_ROOT/sandbox"
 
   rm -f "$CONTEXT_TGZ"
   CONTEXT_TGZ=""
-  rm -f "$REPO_ROOT/scripts/__kubectl_local" "$REPO_ROOT/scripts/__helm_local"
+  rm -f "$REPO_ROOT/sandbox/__kubectl_local" "$REPO_ROOT/sandbox/__helm_local"
 
   # Remove stale sandbox images to avoid unbounded growth (keep only newest 3)
   mapfile -t OLD_IMAGES < <(
@@ -285,9 +307,15 @@ run_kind_registry() {
     kind delete cluster --name "$KIND_CLUSTER_NAME"
   fi
 
+  # Prepare certs.d directory and resolve kind config template
+  mkdir -p "$REPO_ROOT/sandbox/certs.d"
+  KIND_CONFIG_TMP=$(mktemp /tmp/skillkit-sandbox-kind-config-XXXXXX.yaml)
+  sed "s|__SANDBOX_CERTS_D__|$REPO_ROOT/sandbox/certs.d|g" \
+    "$REPO_ROOT/sandbox/kind-config.yaml" > "$KIND_CONFIG_TMP"
+
   # Create kind cluster
   echo "▶ Creating kind cluster ($KIND_CLUSTER_NAME)..."
-  kind create cluster --name "$KIND_CLUSTER_NAME" --wait 60s
+  kind create cluster --name "$KIND_CLUSTER_NAME" --config "$KIND_CONFIG_TMP" --wait 60s
 
   # Load backend image (avoids a registry pull)
   echo "▶ Loading backend image into kind cluster..."
@@ -439,4 +467,4 @@ docker run -it --rm \
   --env "SKILLKIT_TOKEN=$SANDBOX_TOKEN" \
   --env "SANDBOX_PORT=$SANDBOX_PORT" \
   --env "SANDBOX_MODE=$SANDBOX_MODE_LABEL" \
-  "$IMAGE_TAG"
+  "$IMAGE_TAG" || true

@@ -251,7 +251,7 @@ run_sandbox_smoke() {
   # ── US1: kubectl and helm are pre-installed in the sandbox image ──────────
   info "US1: kubectl and helm in sandbox image"
   if [[ -z "$LATEST_SANDBOX_IMAGE" ]]; then
-    warn "  No sandbox image found — US1 tests skipped (build the image first with ./scripts/sandbox.sh)"
+    warn "  No sandbox image found — US1 tests skipped (build the image first with ./sandbox/sandbox.sh)"
   else
     sandbox_assert_pass \
       "kubectl version --client exits 0 inside container" \
@@ -268,21 +268,21 @@ run_sandbox_smoke() {
   sandbox_assert_fail_with_msg \
     "--kubectl-url ftp:// exits non-zero with 'unsupported scheme'" \
     "unsupported scheme" \
-    bash "$REPO_ROOT/scripts/sandbox.sh" --no-build --kubectl-url "ftp://bad.example.com/kubectl"
+    bash "$REPO_ROOT/sandbox/sandbox.sh" --no-build --kubectl-url "ftp://bad.example.com/kubectl"
 
   sandbox_assert_fail_with_msg \
     "--kubectl-url file:///nonexistent exits non-zero with path in error" \
     "nonexistent-path-xyz-abc" \
-    bash "$REPO_ROOT/scripts/sandbox.sh" --no-build --kubectl-url "file:///nonexistent-path-xyz-abc"
+    bash "$REPO_ROOT/sandbox/sandbox.sh" --no-build --kubectl-url "file:///nonexistent-path-xyz-abc"
 
   sandbox_assert_fail_with_msg \
     "--helm-url ftp:// exits non-zero with 'unsupported scheme'" \
     "unsupported scheme" \
-    bash "$REPO_ROOT/scripts/sandbox.sh" --no-build --helm-url "ftp://bad.example.com/helm.tar.gz"
+    bash "$REPO_ROOT/sandbox/sandbox.sh" --no-build --helm-url "ftp://bad.example.com/helm.tar.gz"
 
   # ── SC-006: zero-flags regression ─────────────────────────────────────────
   info "SC-006: regression — zero-flags path does not error on prepare_tool_binaries"
-  warn "  Full regression tested manually via ./scripts/sandbox.sh --no-build"
+  warn "  Full regression tested manually via ./sandbox/sandbox.sh --no-build"
 
   echo ""
   info "Results: ${pass} passed, ${fail} failed"

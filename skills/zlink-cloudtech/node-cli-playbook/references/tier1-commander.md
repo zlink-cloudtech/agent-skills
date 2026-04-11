@@ -2,12 +2,12 @@
 
 ## Contents
 
-- Entry Point — Single Root Program
-- Subcommand Registration
-- Nested Subcommands
-- Ref Parser
-- Local Ref Prefix
-- Design Rules
+- [Entry Point — Single Root Program](#entry-point--single-root-program)
+- [Subcommand Registration](#subcommand-registration)
+- [Nested Subcommands](#nested-subcommands)
+- [Ref Parser](#ref-parser)
+- [Local Ref Prefix](#local-ref-prefix)
+- [Design Rules](#design-rules)
 
 ## Entry Point — Single Root Program
 

@@ -2,14 +2,14 @@
 
 ## Contents
 
-- Priority Cascade
-- Base Config (always)
-- Registry Extension (Tier 3 — with `--with-backend`)
-- Startup Call — env Injection Timing
-- Read / Write Implementation
-- Security: File Permissions
-- Postinstall Bootstrap
-- Config Subcommand System
+- [Priority Cascade](#priority-cascade)
+- [Base Config (always)](#base-config-always)
+- [Registry Extension (Tier 3 — with `--with-backend`)](#registry-extension-tier-3--with---with-backend)
+- [Startup Call — env Injection Timing](#startup-call--env-injection-timing)
+- [Read / Write Implementation](#read--write-implementation)
+- [Security: File Permissions](#security-file-permissions)
+- [Postinstall Bootstrap](#postinstall-bootstrap)
+- [Config Subcommand System](#config-subcommand-system)
 
 ## Priority Cascade
 

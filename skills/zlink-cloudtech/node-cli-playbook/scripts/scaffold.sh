@@ -5,6 +5,7 @@
 #   scaffold.sh --name <name> --scope <scope> [--output <dir>]
 #               [--with-backend] [--with-tests]
 #               [--agent <agent>] [--with-completion]
+#               [--no-docs]
 #
 # Arguments:
 #   --name <name>         Project name, kebab-case (e.g. "my-tool")
@@ -15,6 +16,7 @@
 #   --agent <agent>       Target AI agent: copilot (default), claude, roo
 #                         copilot/roo → AGENTS.md; claude → CLAUDE.md
 #   --with-completion     Inject shell completion sync rule into agent instruction file
+#   --no-docs             Skip docs/ directory generation
 #
 # Examples:
 #   scaffold.sh --name my-tool --scope @myorg
@@ -32,6 +34,7 @@ WITH_BACKEND=false
 WITH_TESTS=false
 AGENT="copilot"
 WITH_COMPLETION=false
+NO_DOCS=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -42,8 +45,9 @@ while [[ $# -gt 0 ]]; do
     --with-tests)     WITH_TESTS=true; shift ;;
     --agent)          AGENT="${2:?--agent requires a value}"; shift 2 ;;
     --with-completion) WITH_COMPLETION=true; shift ;;
+    --no-docs)        NO_DOCS=true; shift ;;
     -h|--help)
-      head -23 "$0" | tail -21
+      head -24 "$0" | tail -22
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
@@ -74,6 +78,9 @@ else
   BUILD_CMD="pnpm --filter=cli build"
 fi
 
+# Current date for doc templates
+SCAFFOLD_DATE="$(date +%Y-%m-%d)"
+
 # ── Template helper ───────────────────────────────────────────────────────────
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../assets/templates" && pwd)"
@@ -91,6 +98,7 @@ render() {
     -e "s|{{BIN_NAME}}|${BIN_NAME}|g" \
     -e "s|{{BUILD_CMD}}|${BUILD_CMD}|g" \
     -e "s|{{AGENT_FILE_NAME}}|${AGENT_FILE}|g" \
+    -e "s|{{DATE}}|${SCAFFOLD_DATE}|g" \
     "$src" > "$dst"
 }
 
@@ -197,6 +205,32 @@ else
 fi
 mv "$OUTPUT/${AGENT_FILE}.tmp" "$OUTPUT/$AGENT_FILE"
 
+# Process the docs sync rule + tree sentinel blocks:
+#   --no-docs:  remove the entire blocks (sentinels + content)
+#   default:    keep content, remove only the sentinel comment lines
+if $NO_DOCS; then
+  awk '/<!-- DOCS_SYNC_RULE_START -->/,/<!-- DOCS_SYNC_RULE_END -->/{next} /<!-- DOCS_TREE_START -->/,/<!-- DOCS_TREE_END -->/{next} 1' \
+    "$OUTPUT/$AGENT_FILE" > "$OUTPUT/${AGENT_FILE}.tmp"
+else
+  awk '/<!-- DOCS_SYNC_RULE_START -->/{next} /<!-- DOCS_SYNC_RULE_END -->/{next} /<!-- DOCS_TREE_START -->/{next} /<!-- DOCS_TREE_END -->/{next} 1' \
+    "$OUTPUT/$AGENT_FILE" > "$OUTPUT/${AGENT_FILE}.tmp"
+fi
+mv "$OUTPUT/${AGENT_FILE}.tmp" "$OUTPUT/$AGENT_FILE"
+
+# ── Docs (unless --no-docs) ──────────────────────────────────────────────────
+
+if ! $NO_DOCS; then
+  mkdir -p "$OUTPUT/docs"
+
+  render "$TEMPLATE_DIR/docs-quickstart.md"      "$OUTPUT/docs/quickstart.md"
+  render "$TEMPLATE_DIR/docs-configuration.md"    "$OUTPUT/docs/configuration.md"
+  render "$TEMPLATE_DIR/docs-dev.md"              "$OUTPUT/docs/dev.md"
+
+  if $WITH_BACKEND; then
+    render "$TEMPLATE_DIR/docs-api-reference.md"  "$OUTPUT/docs/api-reference.md"
+  fi
+fi
+
 # ── .env.example ──────────────────────────────────────────────────────────────
 
 if $WITH_BACKEND; then
@@ -219,6 +253,7 @@ echo ""
 echo "✅ Project scaffolded at $OUTPUT"
 echo "   Agent instruction: $AGENT_FILE"
 $WITH_COMPLETION && echo "   Shell completion sync rule: injected"
+! $NO_DOCS && echo "   Documentation: docs/"
 echo ""
 echo "Next steps:"
 echo "  cd $OUTPUT"

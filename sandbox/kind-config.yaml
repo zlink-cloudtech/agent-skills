@@ -1,0 +1,26 @@
+# kind cluster configuration for sandbox --kind mode.
+#
+# The __SANDBOX_CERTS_D__ placeholder is resolved at runtime by sandbox.sh
+# to the absolute path of sandbox/certs.d/ on the host.
+#
+# To add worker nodes, duplicate a node entry below and replicate the
+# extraMounts block so that certs.d is available on every node.
+#
+# Reference: https://kind.sigs.k8s.io/docs/user/configuration/
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+  # containerd 1.x (config version 2) — used by current kind images
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+  # containerd 2.x (config version 3) — future-proof for upcoming kind images
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: __SANDBOX_CERTS_D__
+        containerPath: /etc/containerd/certs.d
+        readOnly: true

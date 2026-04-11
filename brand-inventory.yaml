@@ -55,7 +55,7 @@ fields:
       - ".specify/memory/constitution.md"
       - "AGENTS.md"
       - "cli/.npmrc"
-      - "scripts/sandbox.sh"
+      - "sandbox/sandbox.sh"
       - "docs/dev.md"
 
   - field: npm_cli_package

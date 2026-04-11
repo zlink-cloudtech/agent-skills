@@ -2,9 +2,9 @@
 
 ## Contents
 
-- Core Decisions
-- ESM Pitfalls & Solutions
-- tsconfig.base.json
+- [Core Decisions](#core-decisions)
+- [ESM Pitfalls & Solutions](#esm-pitfalls--solutions)
+- [tsconfig.base.json](#tsconfigbasejson)
 
 ## Core Decisions
 
