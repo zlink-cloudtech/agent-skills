@@ -435,11 +435,190 @@ complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_o
 complete -c skillkit -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"
 `;
 
-/** skillkit completion [bash|zsh|fish] */
+const POWERSHELL_COMPLETION = `# powershell completion for skillkit
+# Usage: Invoke-Expression (& skillkit completion powershell | Out-String)
+#   or add to your PowerShell profile for persistent completion:
+#        skillkit completion powershell >> $PROFILE
+
+Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
+  param($wordToComplete, $commandAst, $cursorPosition)
+
+  function Get-SkillkitRegistry {
+    if ($env:SKILLKIT_REGISTRY) { return $env:SKILLKIT_REGISTRY }
+    $rc = Join-Path $HOME '.skillkitrc.json'
+    if (Test-Path $rc) {
+      try {
+        $cfg = Get-Content $rc -Raw | ConvertFrom-Json
+        if ($cfg.registry) { return $cfg.registry }
+      } catch {}
+    }
+    return 'https://registry.skills.zlink.dev'
+  }
+
+  function Get-SkillkitRefs {
+    try {
+      $registry = Get-SkillkitRegistry
+      $skills = Invoke-RestMethod -Uri "$registry/skills" -ErrorAction Stop
+      $skills | ForEach-Object { $_.name }
+    } catch {}
+  }
+
+  function Get-LocalSkillkitRefs {
+    if (Test-Path './skills.local' -PathType Container) {
+      Get-ChildItem './skills.local' -Directory | ForEach-Object { "local:$($_.Name)" }
+    }
+  }
+
+  function Test-FlagUsed($flag) {
+    $commandAst.CommandElements | Where-Object { $_.ToString() -eq $flag } | Select-Object -First 1
+  }
+
+  function New-Completion($text, $tooltip) {
+    [System.Management.Automation.CompletionResult]::new($text, $text, 'ParameterValue', $tooltip)
+  }
+
+  $elements = $commandAst.CommandElements
+  $nElements = $elements.Count
+  $subcommand = if ($nElements -gt 1) { $elements[1].ToString() } else { '' }
+  $prevToken = if ($wordToComplete -and $nElements -ge 2) {
+    $elements[$nElements - 2].ToString()
+  } elseif (-not $wordToComplete -and $nElements -ge 1) {
+    $elements[$nElements - 1].ToString()
+  } else { '' }
+
+  # top-level command completion
+  if ($nElements -le 2 -and $subcommand -eq $wordToComplete) {
+    $commands = @(
+      @{ name = 'download';   help = 'Download and install a skill' }
+      @{ name = 'upload';     help = 'Package and publish a skill' }
+      @{ name = 'list';       help = 'List available skills in the registry' }
+      @{ name = 'show';       help = 'Show skill versions and metadata' }
+      @{ name = 'init';       help = 'Scaffold a new skill project' }
+      @{ name = 'config';     help = 'Manage CLI configuration' }
+      @{ name = 'add';        help = 'Add a skill dependency to .skillkit.yaml' }
+      @{ name = 'sync';       help = 'Batch install skills from .skillkit.yaml' }
+      @{ name = 'installed';  help = 'List locally installed skills' }
+      @{ name = 'completion'; help = 'Output shell completion script' }
+      @{ name = 'help';       help = 'Display help for command' }
+    )
+    $commands | Where-Object { $_.name -like "$wordToComplete*" } | ForEach-Object {
+      New-Completion $_.name $_.help
+    }
+    return
+  }
+
+  $agentValues = @('copilot', 'claude', 'roo', 'costrict')
+
+  switch ($subcommand) {
+    'download' {
+      if ($prevToken -eq '--agent') {
+        $agentValues | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Agent' }
+        return
+      }
+      if ($prevToken -eq '--output') {
+        Get-ChildItem -Directory | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'Directory' }
+        return
+      }
+      if (-not $wordToComplete.StartsWith('-')) {
+        @(Get-SkillkitRefs) + @(Get-LocalSkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
+        return
+      }
+      $opts = @('--agent', '--output', '--global', '--force') | Where-Object { -not (Test-FlagUsed $_) }
+      $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+    }
+    'upload' {
+      Get-ChildItem -Directory | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'Directory' }
+    }
+    'list' {
+      if (-not (Test-FlagUsed '--search') -and '--search' -like "$wordToComplete*") {
+        New-Completion '--search' 'Filter by name or tag'
+      }
+    }
+    'show' {
+      if (-not $wordToComplete.StartsWith('-')) {
+        @(Get-SkillkitRefs) + @(Get-LocalSkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
+      }
+    }
+    'init' {
+      Get-ChildItem -Directory | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'Directory' }
+    }
+    'config' {
+      $configSub = if ($nElements -gt 2) { $elements[2].ToString() } else { '' }
+      if ($prevToken -eq 'config' -or $configSub -eq $wordToComplete) {
+        $configSubcmds = @(
+          @{ name = 'set-token';           help = 'Save auth token' }
+          @{ name = 'set-registry';        help = 'Save registry URL' }
+          @{ name = 'set-release-token';   help = 'Save GitHub Releases bearer token' }
+          @{ name = 'set-update-check';    help = 'Enable or disable automatic update checks' }
+          @{ name = 'set-update-protocol'; help = 'Set update-checker protocol' }
+          @{ name = 'show';                help = 'Show config file location and contents' }
+        )
+        $configSubcmds | Where-Object { $_.name -like "$wordToComplete*" } | ForEach-Object {
+          New-Completion $_.name $_.help
+        }
+        return
+      }
+      switch ($configSub) {
+        'set-update-check' {
+          @('true', 'false') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+        }
+        'set-update-protocol' {
+          @('github-release', 'npm-registry') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+        }
+      }
+    }
+    'add' {
+      if ($prevToken -eq '--agent') {
+        $agentValues | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Agent' }
+        return
+      }
+      if ($prevToken -eq '--config') {
+        Get-ChildItem -File | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'File' }
+        return
+      }
+      if (-not $wordToComplete.StartsWith('-')) {
+        @(Get-SkillkitRefs) + @(Get-LocalSkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
+        return
+      }
+      $opts = @('--agent', '--config') | Where-Object { -not (Test-FlagUsed $_) }
+      $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+    }
+    'sync' {
+      $syncSub = if ($nElements -gt 2) { $elements[2].ToString() } else { '' }
+      if ($syncSub -ne 'init' -and -not $wordToComplete.StartsWith('-')) {
+        if ('init' -like "$wordToComplete*") { New-Completion 'init' 'Create .skillkit.yaml template' }
+      }
+      if ($prevToken -eq '--config') {
+        Get-ChildItem -File | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'File' }
+        return
+      }
+      $opts = @('--config', '--force') | Where-Object { -not (Test-FlagUsed $_) }
+      $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+    }
+    'installed' {
+      if ($prevToken -eq '--agent') {
+        $agentValues | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Agent' }
+        return
+      }
+      if ($prevToken -eq '--output') {
+        Get-ChildItem -Directory | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'Directory' }
+        return
+      }
+      $opts = @('--agent', '--output', '--global') | Where-Object { -not (Test-FlagUsed $_) }
+      $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+    }
+    'completion' {
+      @('bash', 'zsh', 'fish', 'powershell') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+    }
+  }
+}
+`;
+
+/** skillkit completion [bash|zsh|fish|powershell] */
 export function registerCompletion(program: Command): void {
   program
     .command("completion [shell]")
-    .description("Output shell completion script (bash | zsh | fish)")
+    .description("Output shell completion script (bash | zsh | fish | powershell)")
     .action((shell: string = "bash") => {
       switch (shell.toLowerCase()) {
         case "bash":
@@ -451,9 +630,12 @@ export function registerCompletion(program: Command): void {
         case "fish":
           process.stdout.write(FISH_COMPLETION);
           break;
+        case "powershell":
+          process.stdout.write(POWERSHELL_COMPLETION);
+          break;
         default:
           process.stderr.write(
-            `Error: unsupported shell '${shell}'. Supported shells: bash, zsh, fish\n`,
+            `Error: unsupported shell '${shell}'. Supported shells: bash, zsh, fish, powershell\n`,
           );
           process.exitCode = 1;
       }

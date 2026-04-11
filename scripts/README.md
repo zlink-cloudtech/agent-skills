@@ -395,3 +395,60 @@ Summary: 3 pushed, 0 failed
 - [详细文档](./PUSH_SKILLS.md)
 - [Skillkit CLI 文档](../cli/)
 - [Registry API 文档](../backend/)
+
+---
+
+## sandbox.sh — CLI 沙盒环境
+
+`scripts/sandbox.sh` 构建一个 Docker 容器，预装 skillkit CLI、kubectl 和 helm，并可选择通过 kind 部署后端 Registry。
+
+### 用法
+
+```bash
+# 默认模式（Node.js 进程作为 Registry）
+./scripts/sandbox.sh
+
+# kind 模式（通过 Helm 将 Registry 部署到 kind 集群）
+./scripts/sandbox.sh --kind
+
+# 跳过 pnpm build（复用上次 dist/）
+./scripts/sandbox.sh --no-build
+
+# 自定义本地 Registry 端口
+./scripts/sandbox.sh --port 14000
+```
+
+### 自定义 kubectl / helm 下载源
+
+在网络受限（离线/代理）环境中，可以通过 `--kubectl-url` 和 `--helm-url` 指定下载源：
+
+| 场景 | 示例 |
+|------|------|
+| 内部镜像站 (http/https) | `./scripts/sandbox.sh --kubectl-url https://my.mirror.internal/kubectl` |
+| 内部 helm 镜像站 | `./scripts/sandbox.sh --helm-url https://my.mirror.internal/helm-v3.17.0-linux-amd64.tar.gz` |
+| 本地已下载的二进制文件 (file://) | `./scripts/sandbox.sh --kubectl-url file:///opt/binaries/kubectl` |
+| 本地 helm 压缩包 (file://) | `./scripts/sandbox.sh --helm-url file:///opt/binaries/helm` |
+
+**注意：file:// 路径说明：**
+- `file://` 路径在 `docker build` 开始前被验证；文件不存在则立即以非零退出
+- `--kubectl-url file://...` 指定的是已解压的 kubectl 可执行文件（直接 install）
+- `--helm-url file://...` 指定的是已解压的 helm 可执行文件（直接 install，而非 tar.gz）
+- 使用 `--no-build` 时，`--kubectl-url` / `--helm-url` 不会应用（跳过构建阶段）
+
+### kind 模式说明
+
+`--kind` 模式额外需要 `kind`、`kubectl`、`helm` 在宿主机 PATH 中。进入沙盒容器后，
+`kubectl` 和 `helm` 已自动配置为操作 kind 集群（kubeconfig 通过 bind-mount 注入）：
+
+```bash
+# 在沙盒 shell 内
+kubectl get pods          # 列出 kind 集群中的 Pod
+helm list                 # 列出已部署的 Helm Release
+```
+
+### 默认工具版本
+
+| 工具 | 默认版本 | 默认下载源 |
+|------|---------|-----------|
+| kubectl | v1.31.0 | https://dl.k8s.io/release/v1.31.0/bin/linux/amd64/kubectl |
+| helm | v3.17.0 | https://get.helm.sh/helm-v3.17.0-linux-amd64.tar.gz |

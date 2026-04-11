@@ -14,8 +14,19 @@ eval "$(skillkit completion bash)" 2>/dev/null || true
 export PS1='\[\e[32m\][sandbox]\[\e[0m\] \w \$ '
 RCEOF
 
+# Write PowerShell profile with skillkit completions
+mkdir -p ~/.config/powershell
+cat > ~/.config/powershell/Microsoft.PowerShell_profile.ps1 << 'PSEOF'
+# Load skillkit completions
+# Out-String is required to join the [string[]] output of the external command
+# into a single [string] so that Invoke-Expression executes the full script block.
+try { Invoke-Expression ((& skillkit completion powershell 2>$null) | Out-String) } catch {}
+PSEOF
+
 # Resolve installed version (best-effort)
 VERSION=$(skillkit --version 2>/dev/null | head -1 || echo "unknown")
+KUBECTL_VER=$(kubectl version --client --output=yaml 2>/dev/null | grep 'gitVersion' | head -1 | awk '{print $2}' || echo "unavailable")
+HELM_VER=$(helm version --short 2>/dev/null || echo "unavailable")
 
 cat <<EOF
 
@@ -23,6 +34,8 @@ cat <<EOF
   version  : ${VERSION}
   registry : http://localhost:${SANDBOX_PORT:-3000}
   token    : sandbox-dev-token
+  kubectl  : ${KUBECTL_VER}
+  helm     : ${HELM_VER}
   workdir  : /workspace
 
   skillkit list                         list seeded skills
@@ -31,6 +44,16 @@ cat <<EOF
   skillkit upload /fixtures/mock-skill  test skill upload
   skillkit <TAB><TAB>                   test completion
   ls skills.local/                      browse project-local skills
+  pwsh                                  enter PowerShell (completions auto-loaded)
+EOF
+
+# kind-mode specific hints (only shown when running in --kind mode)
+if [[ "${SANDBOX_MODE:-}" == *kind* ]]; then
+  echo "  kubectl get pods  ← list cluster pods"
+  echo "  helm list         ← show installed Helm releases"
+fi
+
+cat <<EOF
 
   Type 'exit' to quit and stop the local registry.
 =======================================

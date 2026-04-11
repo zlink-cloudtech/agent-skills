@@ -43,10 +43,11 @@ usage() {
 
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --validate)  MODE="validate" ;;
-    --list)      MODE="list" ;;
-    --build)     MODE="run"; JOB_ID="build-and-test" ;;
-    --publish)   MODE="run"; JOB_ID="publish-npm" ;;
+    --validate)      MODE="validate" ;;
+    --list)          MODE="list" ;;
+    --build)         MODE="run"; JOB_ID="build-and-test" ;;
+    --publish)       MODE="run"; JOB_ID="publish-npm" ;;
+    --sandbox-smoke) MODE="sandbox-smoke" ;;
     --job)       MODE="run"; JOB_ID="${2:?'--job 需要 job-id 参数'}"; shift ;;
     --token)     GITHUB_TOKEN_ARG="${2:?'--token 需要 token 值'}"; shift ;;
     --dry-run)   DRY_RUN=true ;;
@@ -56,20 +57,22 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-# ── 前置检查 ──────────────────────────────────────────────────────────────────
-if ! command -v gh &>/dev/null; then
-  error "未找到 gh CLI。请先安装：https://cli.github.com/"
-  exit 1
-fi
+# ── 前置检查 (skipped for --sandbox-smoke mode) ───────────────────────────────
+if [[ "$MODE" != "sandbox-smoke" ]]; then
+  if ! command -v gh &>/dev/null; then
+    error "未找到 gh CLI。请先安装：https://cli.github.com/"
+    exit 1
+  fi
 
-if ! gh act --version &>/dev/null 2>&1; then
-  error "'gh act' 扩展不可用。安装方式：gh extension install nektos/gh-act"
-  exit 1
-fi
+  if ! gh act --version &>/dev/null 2>&1; then
+    error "'gh act' 扩展不可用。安装方式：gh extension install nektos/gh-act"
+    exit 1
+  fi
 
-if [[ ! -f "$WORKFLOW_FILE" ]]; then
-  error "工作流文件不存在：$WORKFLOW_FILE"
-  exit 1
+  if [[ ! -f "$WORKFLOW_FILE" ]]; then
+    error "工作流文件不存在：$WORKFLOW_FILE"
+    exit 1
+  fi
 fi
 
 # ── 解析 GITHUB_TOKEN ─────────────────────────────────────────────────────────
@@ -85,7 +88,10 @@ resolve_token() {
   fi
 }
 
-TOKEN="$(resolve_token)"
+TOKEN=""
+if [[ "$MODE" != "sandbox-smoke" ]]; then
+  TOKEN="$(resolve_token)"
+fi
 
 # ── 构建 act 通用参数 ─────────────────────────────────────────────────────────
 # 使用 micro runner 镜像以加快速度，不需要完整 ubuntu 环境时可切换
@@ -194,6 +200,99 @@ JSON
   [[ -n "${payload_file:-}" ]] && rm -f "$payload_file"
 }
 
+# ── Sandbox smoke tests ────────────────────────────────────────────────────────
+# Run with: ./scripts/test-cli-publish.sh --sandbox-smoke
+#
+# Tests added for feat/003-sandbox-kind-integration:
+#   T002 (US1): kubectl/helm present inside sandbox image
+#   T002 (US3): unsupported scheme and missing file:// path exit non-zero BEFORE docker build
+
+run_sandbox_smoke() {
+  local pass=0 fail=0
+
+  sandbox_assert_pass() {
+    local desc="$1"; shift
+    if "$@" > /tmp/sandbox-smoke-out.txt 2>&1; then
+      success "PASS: $desc"
+      pass=$((pass+1))
+    else
+      error "FAIL: $desc"
+      cat /tmp/sandbox-smoke-out.txt >&2
+      fail=$((fail+1))
+    fi
+  }
+
+  sandbox_assert_fail_with_msg() {
+    local desc="$1" expected_msg="$2"; shift 2
+    if ! "$@" > /tmp/sandbox-smoke-out.txt 2>&1; then
+      if grep -qF "$expected_msg" /tmp/sandbox-smoke-out.txt; then
+        success "PASS (non-zero + message found): $desc"
+        pass=$((pass+1))
+      else
+        error "FAIL: exited non-zero but expected message not found: '$expected_msg'"
+        cat /tmp/sandbox-smoke-out.txt >&2
+        fail=$((fail+1))
+      fi
+    else
+      error "FAIL (expected non-zero but exited 0): $desc"
+      cat /tmp/sandbox-smoke-out.txt >&2
+      fail=$((fail+1))
+    fi
+  }
+
+  echo ""
+  info "=== Sandbox Smoke Tests ==="
+  echo ""
+
+  # Determine the latest skillkit-sandbox image tag (if any)
+  LATEST_SANDBOX_IMAGE=$(docker images --format '{{.Repository}}:{{.Tag}}' \
+    | grep '^skillkit-sandbox:' | head -1 || true)
+
+  # ── US1: kubectl and helm are pre-installed in the sandbox image ──────────
+  info "US1: kubectl and helm in sandbox image"
+  if [[ -z "$LATEST_SANDBOX_IMAGE" ]]; then
+    warn "  No sandbox image found — US1 tests skipped (build the image first with ./scripts/sandbox.sh)"
+  else
+    sandbox_assert_pass \
+      "kubectl version --client exits 0 inside container" \
+      docker run --rm "$LATEST_SANDBOX_IMAGE" kubectl version --client
+
+    sandbox_assert_pass \
+      "helm version exits 0 inside container" \
+      docker run --rm "$LATEST_SANDBOX_IMAGE" helm version
+  fi
+
+  # ── US3: --kubectl-url flag scheme validation (exit before docker build) ──
+  info "US3: --kubectl-url / --helm-url scheme validation"
+
+  sandbox_assert_fail_with_msg \
+    "--kubectl-url ftp:// exits non-zero with 'unsupported scheme'" \
+    "unsupported scheme" \
+    bash "$REPO_ROOT/scripts/sandbox.sh" --no-build --kubectl-url "ftp://bad.example.com/kubectl"
+
+  sandbox_assert_fail_with_msg \
+    "--kubectl-url file:///nonexistent exits non-zero with path in error" \
+    "nonexistent-path-xyz-abc" \
+    bash "$REPO_ROOT/scripts/sandbox.sh" --no-build --kubectl-url "file:///nonexistent-path-xyz-abc"
+
+  sandbox_assert_fail_with_msg \
+    "--helm-url ftp:// exits non-zero with 'unsupported scheme'" \
+    "unsupported scheme" \
+    bash "$REPO_ROOT/scripts/sandbox.sh" --no-build --helm-url "ftp://bad.example.com/helm.tar.gz"
+
+  # ── SC-006: zero-flags regression ─────────────────────────────────────────
+  info "SC-006: regression — zero-flags path does not error on prepare_tool_binaries"
+  warn "  Full regression tested manually via ./scripts/sandbox.sh --no-build"
+
+  echo ""
+  info "Results: ${pass} passed, ${fail} failed"
+  echo ""
+  if [[ $fail -gt 0 ]]; then
+    error "One or more smoke tests FAILED."
+    exit 1
+  fi
+}
+
 # ── 主逻辑 ────────────────────────────────────────────────────────────────────
 cd "$REPO_ROOT"
 
@@ -203,8 +302,9 @@ info "模式:   $MODE${JOB_ID:+ (job: $JOB_ID)}"
 echo ""
 
 case "$MODE" in
-  validate) run_validate ;;
-  list)     run_list ;;
+  validate)      run_validate ;;
+  list)          run_list ;;
+  sandbox-smoke) run_sandbox_smoke ;;
   run)
     if [[ -z "$JOB_ID" ]]; then
       error "运行模式需要指定 --job <job-id>，或使用 --build / --publish"

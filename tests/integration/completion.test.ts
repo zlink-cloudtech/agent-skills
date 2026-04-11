@@ -88,11 +88,67 @@ describe("skillkit completion", () => {
   });
 
   it("AC7: unsupported shell prints error and sets non-zero exit code", async () => {
-    const { stderr } = await runCompletion(["completion", "powershell"]);
+    const { stderr } = await runCompletion(["completion", "csh"]);
 
     expect(stderr).toContain("unsupported shell");
-    expect(stderr).toContain("powershell");
+    expect(stderr).toContain("csh");
     expect(process.exitCode).toBe(1);
+  });
+
+  it("AC-PS1: `completion powershell` outputs a powershell completion script", async () => {
+    const { stdout } = await runCompletion(["completion", "powershell"]);
+
+    expect(stdout).toContain("Register-ArgumentCompleter");
+    expect(stdout).toContain("-Native -CommandName skillkit");
+  });
+
+  it("AC-PS2: powershell completion script includes all top-level commands", async () => {
+    const { stdout } = await runCompletion(["completion", "powershell"]);
+
+    const commands = [
+      "download",
+      "upload",
+      "list",
+      "show",
+      "init",
+      "config",
+      "add",
+      "sync",
+      "installed",
+      "completion",
+    ];
+    for (const cmd of commands) {
+      expect(stdout).toContain(cmd);
+    }
+  });
+
+  it("AC-PS3: powershell completion script includes agent values", async () => {
+    const { stdout } = await runCompletion(["completion", "powershell"]);
+
+    expect(stdout).toContain("copilot");
+    expect(stdout).toContain("claude");
+    expect(stdout).toContain("roo");
+    expect(stdout).toContain("costrict");
+  });
+
+  it("AC-PS4: powershell completion script includes --global flag for download", async () => {
+    const { stdout } = await runCompletion(["completion", "powershell"]);
+
+    expect(stdout).toContain("--global");
+  });
+
+  it("AC-PS5: powershell completion script includes set-update-protocol, github-release, npm-registry", async () => {
+    const { stdout } = await runCompletion(["completion", "powershell"]);
+
+    expect(stdout).toContain("set-update-protocol");
+    expect(stdout).toContain("github-release");
+    expect(stdout).toContain("npm-registry");
+  });
+
+  it("AC-PS6: powershell completion script includes set-release-token", async () => {
+    const { stdout } = await runCompletion(["completion", "powershell"]);
+
+    expect(stdout).toContain("set-release-token");
   });
 
   it("AC8: bash completion filters out already-used options", async () => {
@@ -114,20 +170,23 @@ describe("skillkit completion", () => {
     expect(stdout).toContain("not __fish_option_seen --config");
   });
 
-  it("AC10: --global flag is present for `download` in all three shell completion scripts", async () => {
+  it("AC10: --global flag is present for `download` in all four shell completion scripts", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("--global");
     expect(zsh).toContain("--global");
     expect(fish).toContain("--global");
+    expect(ps).toContain("--global");
   });
 
-  it("AC11: `show` command completes skill refs from registry in all three shell completion scripts", async () => {
+  it("AC11: `show` command completes skill refs from registry in all four shell completion scripts", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     // bash: show case should call the combined helper (registry + local)
     expect(bash).toMatch(/show\)[\s\S]*?_skillkit_list_skills/);
@@ -138,98 +197,119 @@ describe("skillkit completion", () => {
     // fish: show should have skill ref completion (registry + local)
     expect(fish).toContain("__fish_seen_subcommand_from show");
     expect(fish).toMatch(/__fish_seen_subcommand_from show[\s\S]*?__skillkit_all_refs/);
+    // powershell: show case should call skill ref helpers
+    expect(ps).toMatch(/'show'[\s\S]*?Get-SkillkitRefs/);
+    expect(ps).toMatch(/'show'[\s\S]*?Get-LocalSkillkitRefs/);
   });
 
-  it("AC12: `costrict` agent is present in all three shell completion scripts for --agent option", async () => {
+  it("AC12: `costrict` agent is present in all four shell completion scripts for --agent option", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("costrict");
     expect(zsh).toContain("costrict");
     expect(fish).toContain("costrict");
+    expect(ps).toContain("costrict");
   });
 
   it("AC13: config completion includes set-release-token in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("set-release-token");
     expect(zsh).toContain("set-release-token");
     expect(fish).toContain("set-release-token");
+    expect(ps).toContain("set-release-token");
   });
 
   it("AC14: config completion includes set-update-protocol in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("set-update-protocol");
     expect(zsh).toContain("set-update-protocol");
     expect(fish).toContain("set-update-protocol");
+    expect(ps).toContain("set-update-protocol");
   });
 
   it("AC15: set-update-protocol completion includes github-release in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("github-release");
     expect(zsh).toContain("github-release");
     expect(fish).toContain("github-release");
+    expect(ps).toContain("github-release");
   });
 
   it("AC15b: set-update-protocol completion includes npm-registry in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("npm-registry");
     expect(zsh).toContain("npm-registry");
     expect(fish).toContain("npm-registry");
+    expect(ps).toContain("npm-registry");
   });
 
   it("AC16: config completion includes show subcommand in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     expect(bash).toContain("show");
     expect(zsh).toContain("show");
     expect(fish).toContain("show");
+    expect(ps).toContain("show");
   });
 
   it("AC17: `add` command is present and completes skill refs + --agent + --config in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     // command listed in top-level commands
     expect(bash).toContain("add");
     expect(zsh).toContain("add:Add a skill dependency to .skillkit.yaml");
     expect(fish).toContain("-a add");
+    expect(ps).toContain("add");
 
     // skill ref completion
     expect(bash).toMatch(/add\)[\s\S]*?_skillkit_list_skills/);
     expect(zsh).toMatch(/add\)[\s\S]*?_skillkit_complete_all_refs/);
     expect(fish).toContain("__fish_seen_subcommand_from add");
+    expect(ps).toMatch(/'add'[\s\S]*?Get-SkillkitRefs/);
 
     // --agent option
     expect(bash).toMatch(/add\)[\s\S]*?--agent/);
     expect(zsh).toMatch(/add\)[\s\S]*?--agent/);
     expect(fish).toContain("__fish_seen_subcommand_from add; and not __fish_option_seen --agent");
+    expect(ps).toMatch(/'add'[\s\S]*?--agent/);
 
     // --config option
     expect(bash).toMatch(/add\)[\s\S]*?--config/);
     expect(zsh).toMatch(/add\)[\s\S]*?--config/);
     expect(fish).toContain("__fish_seen_subcommand_from add; and not __fish_option_seen --config");
+    expect(ps).toMatch(/'add'[\s\S]*?--config/);
   });
 
   it("AC18: `download`, `add`, and `show` complete local skill refs (local: prefix) in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
 
     // bash: local skill helper exists and is called for download + add + show
     expect(bash).toContain("_skillkit_list_local_skills");
@@ -250,5 +330,11 @@ describe("skillkit completion", () => {
     expect(fish).toMatch(/__fish_seen_subcommand_from download[\s\S]*?__skillkit_all_refs/);
     expect(fish).toMatch(/__fish_seen_subcommand_from add[\s\S]*?__skillkit_all_refs/);
     expect(fish).toMatch(/__fish_seen_subcommand_from show[\s\S]*?__skillkit_all_refs/);
+
+    // powershell: local skill helper exists and is called for download + add + show
+    expect(ps).toContain("Get-LocalSkillkitRefs");
+    expect(ps).toMatch(/'download'[\s\S]*?Get-LocalSkillkitRefs/);
+    expect(ps).toMatch(/'add'[\s\S]*?Get-LocalSkillkitRefs/);
+    expect(ps).toMatch(/'show'[\s\S]*?Get-LocalSkillkitRefs/);
   });
 });

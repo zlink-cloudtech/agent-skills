@@ -32,18 +32,36 @@ SANDBOX_LOG=""
 CONTEXT_TGZ=""
 KIND_PF_PID=""
 
+# Custom binary download sources (--kubectl-url / --helm-url)
+KUBECTL_URL=""
+HELM_URL=""
+KUBECTL_SUPPLIED="false"
+HELM_SUPPLIED="false"
+KUBECONFIG_TMP=""
+
 # --- Parse flags ---
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-build) BUILD=false; shift ;;
     --kind)     KIND_MODE=true; shift ;;
     --port) SANDBOX_PORT="$2"; shift 2 ;;
+    --kubectl-url) KUBECTL_URL="$2"; shift 2 ;;
+    --helm-url)    HELM_URL="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: sandbox.sh [--no-build] [--kind] [--port <n>]"
+      echo "Usage: sandbox.sh [--no-build] [--kind] [--port <n>] [--kubectl-url <url>] [--helm-url <url>]"
       echo ""
-      echo "  --no-build   Skip pnpm build (re-uses existing dist/). Still re-packs the CLI."
-      echo "  --kind       Deploy backend via kind cluster + Helm chart (validates charts)."
-      echo "  --port <n>   Local registry port (default: 13000)."
+      echo "  --no-build          Skip pnpm build (re-uses existing dist/). Still re-packs the CLI."
+      echo "  --kind              Deploy backend via kind cluster + Helm chart (validates charts)."
+      echo "  --port <n>          Local registry port (default: 13000)."
+      echo "  --kubectl-url <url> URL to download kubectl binary at image build time."
+      echo "                      Accepted schemes: http://, https://, file://."
+      echo "                      Default: https://dl.k8s.io/release/v1.31.0/bin/linux/amd64/kubectl"
+      echo "  --helm-url <url>    URL to download helm archive at image build time."
+      echo "                      Accepted schemes: http://, https://, file://."
+      echo "                      Default: https://get.helm.sh/helm-v3.17.0-linux-amd64.tar.gz"
+      echo ""
+      echo "  For --kubectl-url / --helm-url with file://, the local path is validated before"
+      echo "  docker build starts; a missing or unreadable file causes a non-zero exit immediately."
       exit 0
       ;;
     *) echo "Unknown flag: $1" >&2; exit 1 ;;
@@ -73,6 +91,10 @@ cleanup() {
   [[ -n "$SANDBOX_STORAGE" && -d "$SANDBOX_STORAGE" ]] && rm -rf "$SANDBOX_STORAGE"
   [[ -n "$SANDBOX_LOG" && -f "$SANDBOX_LOG" ]]         && rm -f "$SANDBOX_LOG"
   [[ -n "$CONTEXT_TGZ" && -f "$CONTEXT_TGZ" ]]         && rm -f "$CONTEXT_TGZ"
+  # Remove Docker build-context placeholder/binary files (created by prepare_tool_binaries)
+  rm -f "$REPO_ROOT/scripts/__kubectl_local" "$REPO_ROOT/scripts/__helm_local"
+  # Remove temporary kubeconfig file (created by run_kind_registry in --kind mode)
+  [[ -n "$KUBECONFIG_TMP" && -f "$KUBECONFIG_TMP" ]] && rm -f "$KUBECONFIG_TMP"
 }
 trap cleanup EXIT
 
@@ -120,6 +142,57 @@ check_deps() {
 }
 check_deps
 
+# --- prepare_tool_binaries: validate/copy custom URL sources, create build-context placeholders ---
+# Called before docker build. Creates scripts/__kubectl_local and scripts/__helm_local:
+#   - empty files when using the default upstream URL (no --kubectl-url / --helm-url flag)
+#   - copy of the local binary when file:// was given (KUBECTL_SUPPLIED/HELM_SUPPLIED → true)
+# Also computes KUBE_TAG and HELM_TAG for docker image cache-busting, and sets IMAGE_TAG.
+prepare_tool_binaries() {
+  local tool url local_path placeholder tag_val
+  for tool in kubectl helm; do
+    if [[ "$tool" == "kubectl" ]]; then
+      url="$KUBECTL_URL"
+      placeholder="$REPO_ROOT/scripts/__kubectl_local"
+    else
+      url="$HELM_URL"
+      placeholder="$REPO_ROOT/scripts/__helm_local"
+    fi
+
+    if [[ -z "$url" ]]; then
+      # Default: write empty placeholder; Dockerfile uses its own default ARG URL
+      > "$placeholder"
+      if [[ "$tool" == "kubectl" ]]; then KUBE_TAG="default"; else HELM_TAG="default"; fi
+
+    elif [[ "$url" == file://* ]]; then
+      local_path="${url#file://}"
+      if [[ ! -f "$local_path" || ! -r "$local_path" ]]; then
+        echo "Error: --${tool}-url file:// path not found or not readable: $local_path" >&2
+        exit 1
+      fi
+      cp "$local_path" "$placeholder"
+      tag_val=$(sha256sum "$local_path" | awk '{print $1}' | head -c 8)
+      if [[ "$tool" == "kubectl" ]]; then
+        KUBECTL_SUPPLIED="true"
+        KUBE_TAG="$tag_val"
+      else
+        HELM_SUPPLIED="true"
+        HELM_TAG="$tag_val"
+      fi
+
+    elif [[ "$url" == http://* || "$url" == https://* ]]; then
+      # Empty placeholder; URL forwarded as build arg
+      > "$placeholder"
+      tag_val=$(echo -n "$url" | sha256sum | awk '{print $1}' | head -c 8)
+      if [[ "$tool" == "kubectl" ]]; then KUBE_TAG="$tag_val"; else HELM_TAG="$tag_val"; fi
+
+    else
+      echo "Error: unsupported scheme in --${tool}-url: $url" >&2
+      echo "  Accepted schemes: http://, https://, file://" >&2
+      exit 1
+    fi
+  done
+}
+
 # --- Phase 1: Build ---
 if [[ "$BUILD" == true ]]; then
   echo "▶ Building backend..."
@@ -138,16 +211,25 @@ PACK_JSON=$(cd "$REPO_ROOT/cli" && npm pack --ignore-scripts --json 2>/dev/null)
 TGZ_NAME=$(echo "$PACK_JSON" | grep -oP '"filename"\s*:\s*"\K[^"]+' | head -1)
 TGZ_PATH="$REPO_ROOT/cli/$TGZ_NAME"
 
-# Compute 12-char content hash of the tgz — this is the cache key.
+# Compute 12-char content hash of the tgz — this is the base cache key.
 # Changing any CLI source file changes the tgz content → new hash → forces rebuild.
 # Purely structural changes (backend, tests, docs) leave the hash unchanged → cache hit.
 TGZ_HASH=$(sha256sum "$TGZ_PATH" | awk '{print $1}' | head -c 12)
-IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}"
 
-# --- Phase 3: Docker build (skipped on cache hit) ---
+# --- Phase 3: Prepare tool binaries + compute extended image tag ---
+# KUBE_TAG / HELM_TAG are computed inside prepare_tool_binaries().
+# They change when --kubectl-url / --helm-url values change, busting the image cache.
+KUBE_TAG="default"
+HELM_TAG="default"
+prepare_tool_binaries
+IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-k${KUBE_TAG}-h${HELM_TAG}"
+
+# --- Phase 4: Docker build (skipped on cache hit) ---
 if docker image inspect "$IMAGE_TAG" > /dev/null 2>&1; then
   echo "▶ Docker image up-to-date (${IMAGE_TAG}) — skipping build."
   rm -f "$TGZ_PATH"
+  # Placeholders must still be cleaned up even on cache hit
+  rm -f "$REPO_ROOT/scripts/__kubectl_local" "$REPO_ROOT/scripts/__helm_local"
 else
   # Copy tgz into scripts/ as Docker build context (removed after image build)
   CONTEXT_TGZ="$REPO_ROOT/scripts/$TGZ_NAME"
@@ -157,12 +239,17 @@ else
   echo "▶ Building sandbox Docker image (${IMAGE_TAG})..."
   docker build \
     --build-arg "TGZ_NAME=$TGZ_NAME" \
+    --build-arg "KUBECTL_URL=${KUBECTL_URL:-}" \
+    --build-arg "HELM_URL=${HELM_URL:-}" \
+    --build-arg "KUBECTL_SUPPLIED=${KUBECTL_SUPPLIED}" \
+    --build-arg "HELM_SUPPLIED=${HELM_SUPPLIED}" \
     -f "$REPO_ROOT/scripts/Dockerfile.sandbox" \
     -t "$IMAGE_TAG" \
     "$REPO_ROOT/scripts"
 
   rm -f "$CONTEXT_TGZ"
   CONTEXT_TGZ=""
+  rm -f "$REPO_ROOT/scripts/__kubectl_local" "$REPO_ROOT/scripts/__helm_local"
 
   # Remove stale sandbox images to avoid unbounded growth (keep only newest 3)
   mapfile -t OLD_IMAGES < <(
@@ -239,6 +326,12 @@ run_kind_registry() {
     exit 1
   fi
   echo "  ✓ Registry ready at http://localhost:${SANDBOX_PORT} (kind/helm)"
+
+  # Export kubeconfig (self-contained: all certs are base64-inline, no file refs)
+  # This is bind-mounted read-only into the sandbox container below (see Phase 6).
+  KUBECONFIG_TMP=$(mktemp /tmp/skillkit-sandbox-kubeconfig-XXXXXX.yaml)
+  kind get kubeconfig --name "$KIND_CLUSTER_NAME" > "$KUBECONFIG_TMP"
+  echo "  ✓ Kubeconfig exported to $KUBECONFIG_TMP"
 }
 
 # --- seed_skills: upload all non-draft skills from skills/ ---
@@ -278,7 +371,7 @@ seed_skills() {
   echo "  Seeded $count skill(s)."
 }
 
-# --- Phase 4: Start registry ---
+# --- Phase 5: Start registry ---
 if [[ "$KIND_MODE" == true ]]; then
   run_kind_registry
 else
@@ -311,10 +404,10 @@ else
   echo "  ✓ Registry ready at http://localhost:${SANDBOX_PORT} (node process)"
 fi
 
-# --- Phase 5: Seed skills ---
+# --- Phase 6: Seed skills ---
 seed_skills
 
-# --- Phase 6: Enter Docker sandbox ---
+# --- Phase 7: Enter Docker sandbox ---
 echo ""
 echo "▶ Entering sandbox (type 'exit' to quit)..."
 echo ""
@@ -329,9 +422,19 @@ fi
 SANDBOX_MODE_LABEL="docker"
 [[ "$KIND_MODE" == true ]] && SANDBOX_MODE_LABEL="kind (helm/k8s)"
 
+# Inject kubeconfig in kind mode: bind-mount the self-contained kubeconfig
+# (exported by run_kind_registry()) read-only into /root/.kube/config.
+# In default mode KUBECONFIG_TMP is empty, so no mount is added.
+KUBECONFIG_ENV=()
+if [[ "$KIND_MODE" == true && -n "$KUBECONFIG_TMP" ]]; then
+  DOCKER_VOLS+=("--volume" "$KUBECONFIG_TMP:/root/.kube/config:ro")
+  KUBECONFIG_ENV=("--env" "KUBECONFIG=/root/.kube/config")
+fi
+
 docker run -it --rm \
   --network=host \
   "${DOCKER_VOLS[@]}" \
+  "${KUBECONFIG_ENV[@]}" \
   --env "SKILLKIT_REGISTRY=http://localhost:$SANDBOX_PORT" \
   --env "SKILLKIT_TOKEN=$SANDBOX_TOKEN" \
   --env "SANDBOX_PORT=$SANDBOX_PORT" \

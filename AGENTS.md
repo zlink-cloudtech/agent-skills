@@ -235,7 +235,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
 | `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml`; also accepts `local:<name>` prefix (`skillkit add local:my-tool`) to add a project-local skill — validates that `skills.local/<name>/` exists and has a valid `skill.json` before writing |
 | `skillkit installed [--agent] [--output]` | List locally installed skills from `.skillkit-meta.json` |
-| `skillkit completion [bash\|zsh\|fish]` | Output shell completion script (default: bash) |
+| `skillkit completion [bash\|zsh\|fish\|powershell]` | Output shell completion script (default: bash) |
 
 ### Registry Routes
 

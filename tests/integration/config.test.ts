@@ -1,9 +1,11 @@
 import fs from "node:fs";
-import { describe, it, expect, vi, afterEach } from "vitest";
+import os from "node:os";
+import path from "node:path";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Command } from "commander";
 import { registerConfig } from "../../cli/src/commands/config.js";
 import { readConfig, CONFIG_PATH } from "../../cli/src/lib/config-file.js";
-import { applyDefaults } from "../../cli/scripts/postinstall.js";
+import { applyDefaults, applyPowerShellCompletion } from "../../cli/scripts/postinstall.js";
 import {
   fetchLatestVersion,
   isNewerVersion,
@@ -602,5 +604,62 @@ describe("readConfig env injection", () => {
     const config = await readConfig();
 
     expect(config.env).toEqual({});
+  });
+});
+
+describe("postinstall applyPowerShellCompletion", () => {
+  let tmpHome: string;
+
+  beforeEach(() => {
+    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "skillkit-ps-"));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  });
+
+  it("PS-1: skips silently on non-Windows platforms", async () => {
+    const appendSpy = vi.spyOn(fs.promises, "appendFile").mockResolvedValue(undefined);
+
+    await applyPowerShellCompletion(tmpHome, "linux");
+
+    expect(appendSpy).not.toHaveBeenCalled();
+  });
+
+  it("PS-2: writes loader line to PS7 and PS5.1 profiles on win32", async () => {
+    await applyPowerShellCompletion(tmpHome, "win32");
+
+    for (const sub of ["PowerShell", "WindowsPowerShell"]) {
+      const content = fs.readFileSync(path.join(tmpHome, "Documents", sub, "profile.ps1"), "utf8");
+      expect(content).toContain("skillkit completion powershell");
+      expect(content).toContain("Out-String");
+      expect(content).toContain("skillkit shell completion (added by postinstall)");
+    }
+  });
+
+  it("PS-3: is idempotent — does not append twice if 'skillkit' already in profile", async () => {
+    await applyPowerShellCompletion(tmpHome, "win32");
+    await applyPowerShellCompletion(tmpHome, "win32");
+
+    const content = fs.readFileSync(
+      path.join(tmpHome, "Documents", "PowerShell", "profile.ps1"),
+      "utf8",
+    );
+    // loader line should appear exactly once
+    const occurrences = content.split("skillkit shell completion").length - 1;
+    expect(occurrences).toBe(1);
+  });
+
+  it("PS-4: does not throw when appendFile fails — logs a warning instead", async () => {
+    vi.spyOn(fs.promises, "appendFile").mockRejectedValue(new Error("permission denied"));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(applyPowerShellCompletion(tmpHome, "win32")).resolves.toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("[skillkit] postinstall"),
+      expect.any(String),
+      expect.stringContaining("permission denied"),
+    );
   });
 });

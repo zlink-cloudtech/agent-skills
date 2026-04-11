@@ -3,7 +3,7 @@
 **Purpose**: Centralized index of all authoritative documentation for the project. Enables AI agents to quickly locate relevant context without scanning the entire codebase.
 
 **Template Version**: 2.0.0
-**Version**: 1.5.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-04-09
+**Version**: 1.6.0 | **Created**: 2026-03-21 | **Last Updated**: 2026-04-11
 **Maintained By**: zlink-cloudtech
 **Review Frequency**: After each major feature completion
 
@@ -78,7 +78,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-03-30 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes |
+| Project Overview & API Spec | `AGENTS.md` | ✅ Active | 2026-04-10 | Technical reference: storage layout, auth model, install paths, env vars, CLI commands, routes; `skillkit completion` now supports bash/zsh/fish/powershell |
 | Architecture Document | `docs/architecture.md` | ✅ Active | 2026-03-22 | System context (C4 L1/L2), container responsibilities, data model, storage layout, security model |
 | API Reference | `docs/api-reference.md` | ✅ Active | 2026-03-22 | All 5 REST endpoints with request/response shapes, auth model, error codes, type definitions |
 | Configuration Reference | `docs/configuration.md` | ✅ Active | 2026-04-09 | Backend env vars, ~/.skillkitrc.json schema (incl. releaseToken, checkUpdates), automatic update check behavior, .skillkit.yaml format (incl. `local:<name>` entries and validation rules), agent install paths |
@@ -98,10 +98,13 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Integration Tests | `tests/integration/` | ✅ Active | 2026-03-30 | Vitest tests for all CLI user stories (download, upload, list, show, init, config, sync, interactive download including install-type-select step, update-check Plan B backoff) |
+| Integration Tests | `tests/integration/` | ✅ Active | 2026-04-10 | Vitest tests for all CLI user stories (download, upload, list, show, init, config, sync, interactive download including install-type-select step, update-check Plan B backoff, PowerShell completion AC-PS1–AC-PS6) |
 | Sync Integration Tests | `tests/integration/sync.test.ts` | ✅ Active | 2026-03-22 | US6: batch install, version pinning, partial failure, sync init (8 AC) |
 | Test Fixtures | `tests/fixtures/mock-skill/` | ✅ Active | 2026-03-21 | Mock skill package (skill.json + SKILL.md) used in test suite |
 | Vitest Config | `tests/vitest.config.ts` | ✅ Active | 2026-03-21 | Test runner configuration (include patterns, timeout, environment) |
+| Sandbox Dockerfile | `scripts/Dockerfile.sandbox` | ✅ Active | 2026-04-11 | Builds sandbox image with kubectl (v1.31.0 default), helm (v3.17.0 default), and skillkit CLI pre-installed; accepts ARG-based custom download URLs (`KUBECTL_URL`/`HELM_URL`) and pre-supplied local binaries (`KUBECTL_SUPPLIED`/`HELM_SUPPLIED`) |
+| Sandbox Host Script | `scripts/sandbox.sh` | ✅ Active | 2026-04-11 | Orchestrates sandbox lifecycle: build, registry start (docker or kind/helm mode), skill seeding, kubeconfig export and bind-mount injection (kind mode), and container entry; supports `--kubectl-url`/`--helm-url` with http/https/file:// schemes |
+| Sandbox Entrypoint | `scripts/sandbox-entrypoint.sh` | ✅ Active | 2026-04-11 | Container startup script: bash completion, PowerShell profile, welcome banner with kubectl/helm versions, kind-mode cluster hints, interactive shell |
 
 ### 🧭 Project Memory
 
@@ -120,7 +123,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Artifact | Location | Status | Last Updated | Description |
 |----------|----------|--------|--------------|-------------|
-| Architecture Decision Records | `docs/adr/` | ✅ Active | 2026-03-28 | ADR-001 through ADR-012: filesystem storage, SHA256 integrity, semver sort, single token, type-only imports, YAML format, multer upload, node:crypto, Docker container image, brand config, @inquirer/prompts interactive select, figlet ASCII header |
+| Architecture Decision Records | `docs/adr/` | ✅ Active | 2026-04-11 | ADR-001 through ADR-014: filesystem storage, SHA256 integrity, semver sort, single token, type-only imports, YAML format, multer upload, node:crypto, Docker container image, brand config, @inquirer/prompts interactive select, figlet ASCII header, local skill dir-name key, bind-mount kubeconfig injection |
 | ADR-011: @inquirer/prompts | `docs/adr/ADR-011-inquirer-prompts-interactive-select.md` | ✅ Active | 2026-03-28 | Decision to use @inquirer/prompts for interactive multi-select; review-step workaround; alternatives rejected |
 | ADR-012: figlet ASCII Header | `docs/adr/ADR-012-figlet-ascii-header.md` | ✅ Active | 2026-03-28 | Decision to use figlet for ASCII logo rendering; brand configurability integration; alternatives rejected |
 | Quickstart Guide | `docs/quickstart.md` | ✅ Active | 2026-03-29 | Getting started for consumers, skill authors, and teams using batch sync; interactive flow includes install-scope selection step |
