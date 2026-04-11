@@ -55,6 +55,29 @@ Built-in defaults (registry: "http://localhost:3000", checkUpdates: true, ...)
 The default rc file also changes: `rc-default.json` → `{}` (base) vs. `rc-default-registry.json`
 → `{ "registry": "http://localhost:3000" }` (with backend).
 
+## Startup Call — env Injection Timing
+
+The `env` field injects entries into `process.env` **as a side effect of calling `readConfig()`**.
+For those injected env vars to influence program behavior (including downstream modules and all
+command actions), **`readConfig()` must be called early in `index.ts` — before `parseAsync`**:
+
+```typescript
+// index.ts
+import { readConfig } from "./lib/config-file.js";
+
+// Inject env vars from ~/.mytoolrc.json before any command action runs.
+// Shell/system env always wins (existing process.env keys are never overwritten).
+await readConfig();
+
+const program = new Command();
+// ...register commands...
+await program.parseAsync(process.argv);
+```
+
+If `readConfig()` is only called inside individual command action handlers and never at the
+top level, `env` entries in the rc file will still be injected for the duration of each action —
+but module-level code that reads `process.env` at import time will not see those values.
+
 ## Read / Write Implementation
 
 Same pattern for both variants — only the fields differ:

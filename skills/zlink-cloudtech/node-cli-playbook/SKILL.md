@@ -144,6 +144,22 @@ export function readConfig(): Required<CliConfig> { /* merge env + file + defaul
 export function writeConfig(patch: Partial<CliConfig>): void { /* merge + writeFileSync mode 0o600 */ }
 ```
 
+**Critical — call `readConfig()` early in `index.ts`** (before `parseAsync`), not only inside
+command actions. The `env` field in the rc file injects env vars into `process.env` as a side
+effect of `readConfig()`. If `readConfig()` is never called before `parseAsync`, those env vars
+are never injected and config-file `env` has no effect on program behavior.
+
+```typescript
+// index.ts — correct pattern
+import { readConfig } from "./lib/config-file.js";
+
+await readConfig(); // ← injects env vars into process.env early
+
+const program = new Command();
+// ... register commands ...
+await program.parseAsync(process.argv);
+```
+
 See [references/tier1-config.md](references/tier1-config.md) for type definitions, postinstall bootstrap, and config subcommand patterns.
 
 > **Note**: The base config template (`cli-config-file.ts`) includes only `token` and `env`.
