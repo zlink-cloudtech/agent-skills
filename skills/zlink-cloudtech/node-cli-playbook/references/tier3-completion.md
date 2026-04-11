@@ -132,3 +132,9 @@ shell scripts in the same commit:
 | New subcommand | Add to `commands` list | Add to `_describe` | Add `complete -a` line |
 | New option | Add to `case` block | Add to `_arguments` | Add `complete -l` line |
 | Removed command/option | Remove from all blocks | Remove from all blocks | Remove all related lines |
+
+**Agent instruction file**: This sync rule must also appear in your `AGENTS.md` or `CLAUDE.md`
+so that AI agents know to keep the completion scripts in sync. If you scaffolded the project
+with `scripts/scaffold.sh --with-completion`, the rule was auto-injected. Otherwise, copy the
+completion sync rule template from [tier4-agents-md.md](tier4-agents-md.md) into your agent
+instruction file manually.

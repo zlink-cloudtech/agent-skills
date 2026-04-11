@@ -4,21 +4,13 @@ import { homedir } from "node:os";
 
 export interface CliConfig {
   token?: string;
-  registry?: string;
-  releaseToken?: string;
-  checkUpdates?: boolean;
-  updateProtocol?: string;
-  env?: Record<string, string>;
+  env?: Record<string, string>;  // env vars to inject on startup (without overriding existing)
 }
 
 const RC_PATH = join(homedir(), ".{{RC_NAME}}rc.json");
 
 const DEFAULTS: Required<CliConfig> = {
   token: "",
-  registry: "http://localhost:3000",
-  releaseToken: "",
-  checkUpdates: true,
-  updateProtocol: "github-release",
   env: {},
 };
 
@@ -40,12 +32,8 @@ export function readConfig(): Required<CliConfig> {
   }
 
   return {
-    token:          process.env.{{ENV_PREFIX}}_TOKEN          ?? fileConfig.token          ?? DEFAULTS.token,
-    registry:       process.env.{{ENV_PREFIX}}_REGISTRY       ?? fileConfig.registry       ?? DEFAULTS.registry,
-    releaseToken:   process.env.{{ENV_PREFIX}}_RELEASE_TOKEN  ?? fileConfig.releaseToken   ?? DEFAULTS.releaseToken,
-    checkUpdates:   fileConfig.checkUpdates                                                ?? DEFAULTS.checkUpdates,
-    updateProtocol: fileConfig.updateProtocol                                              ?? DEFAULTS.updateProtocol,
-    env:            fileConfig.env                                                         ?? DEFAULTS.env,
+    token: process.env.{{ENV_PREFIX}}_TOKEN ?? fileConfig.token ?? DEFAULTS.token,
+    env:   fileConfig.env                                       ?? DEFAULTS.env,
   };
 }
 

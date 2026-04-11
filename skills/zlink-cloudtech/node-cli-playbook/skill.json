@@ -1,6 +1,6 @@
 {
   "name": "zlink-cloudtech/node-cli-playbook",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Playbook for building production-grade Node.js CLI tools with TypeScript. Progressive 4-tier architecture from basic CLI to full platform.",
   "author": "zlink-cloudtech",
   "tags": ["cli", "nodejs", "typescript", "esm", "commander", "blueprint", "monorepo"],

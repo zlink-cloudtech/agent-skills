@@ -4,17 +4,22 @@
 # Usage:
 #   scaffold.sh --name <name> --scope <scope> [--output <dir>]
 #               [--with-backend] [--with-tests]
+#               [--agent <agent>] [--with-completion]
 #
 # Arguments:
-#   --name <name>       Project name, kebab-case (e.g. "my-tool")
-#   --scope <scope>     npm scope with @ (e.g. "@myorg")
-#   --output <dir>      Output directory (default: ./<name>)
-#   --with-backend      Include Express backend package
-#   --with-tests        Include Vitest tests package
+#   --name <name>         Project name, kebab-case (e.g. "my-tool")
+#   --scope <scope>       npm scope with @ (e.g. "@myorg")
+#   --output <dir>        Output directory (default: ./<name>)
+#   --with-backend        Include Express backend package + full registry config
+#   --with-tests          Include Vitest tests package
+#   --agent <agent>       Target AI agent: copilot (default), claude, roo
+#                         copilot/roo → AGENTS.md; claude → CLAUDE.md
+#   --with-completion     Inject shell completion sync rule into agent instruction file
 #
 # Examples:
 #   scaffold.sh --name my-tool --scope @myorg
 #   scaffold.sh --name my-tool --scope @myorg --output ./my-tool --with-backend --with-tests
+#   scaffold.sh --name my-tool --scope @myorg --agent claude --with-completion
 
 set -euo pipefail
 
@@ -25,16 +30,20 @@ SCOPE=""
 OUTPUT=""
 WITH_BACKEND=false
 WITH_TESTS=false
+AGENT="copilot"
+WITH_COMPLETION=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --name)         NAME="${2:?--name requires a value}"; shift 2 ;;
-    --scope)        SCOPE="${2:?--scope requires a value}"; shift 2 ;;
-    --output)       OUTPUT="${2:?--output requires a value}"; shift 2 ;;
-    --with-backend) WITH_BACKEND=true; shift ;;
-    --with-tests)   WITH_TESTS=true; shift ;;
+    --name)           NAME="${2:?--name requires a value}"; shift 2 ;;
+    --scope)          SCOPE="${2:?--scope requires a value}"; shift 2 ;;
+    --output)         OUTPUT="${2:?--output requires a value}"; shift 2 ;;
+    --with-backend)   WITH_BACKEND=true; shift ;;
+    --with-tests)     WITH_TESTS=true; shift ;;
+    --agent)          AGENT="${2:?--agent requires a value}"; shift 2 ;;
+    --with-completion) WITH_COMPLETION=true; shift ;;
     -h|--help)
-      head -18 "$0" | tail -16
+      head -23 "$0" | tail -21
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
@@ -51,6 +60,12 @@ RC_NAME="${NAME//-/}"                            # "mytool" (no dashes)
 ENV_PREFIX="${NAME//-/_}"                        # "my_tool"
 ENV_PREFIX="${ENV_PREFIX^^}"                      # "MY_TOOL"
 BIN_NAME="$NAME"
+
+# Agent instruction file name
+case "$AGENT" in
+  claude) AGENT_FILE="CLAUDE.md" ;;
+  *)      AGENT_FILE="AGENTS.md" ;;
+esac
 
 # Build command: explicit serial order when backend is present
 if $WITH_BACKEND; then
@@ -75,6 +90,7 @@ render() {
     -e "s|{{ENV_PREFIX}}|${ENV_PREFIX}|g" \
     -e "s|{{BIN_NAME}}|${BIN_NAME}|g" \
     -e "s|{{BUILD_CMD}}|${BUILD_CMD}|g" \
+    -e "s|{{AGENT_FILE_NAME}}|${AGENT_FILE}|g" \
     "$src" > "$dst"
 }
 
@@ -117,10 +133,17 @@ copy   "$TEMPLATE_DIR/tsconfig.sub.json"     "$OUTPUT/cli/tsconfig.json"
 render "$TEMPLATE_DIR/bin-entry.js"           "$OUTPUT/cli/bin/${BIN_NAME}.js"
 render "$TEMPLATE_DIR/postinstall.js"         "$OUTPUT/cli/scripts/postinstall.js"
 render "$TEMPLATE_DIR/postinstall.d.ts"       "$OUTPUT/cli/scripts/postinstall.d.ts"
-render "$TEMPLATE_DIR/rc-default.json"        "$OUTPUT/cli/${RC_NAME}rc.default.json"
 render "$TEMPLATE_DIR/cli-index.ts"           "$OUTPUT/cli/src/index.ts"
-render "$TEMPLATE_DIR/cli-config-file.ts"     "$OUTPUT/cli/src/lib/config-file.ts"
 render "$TEMPLATE_DIR/cli-types-index.ts"     "$OUTPUT/cli/src/types/index.ts"
+
+# Select config and default rc templates based on backend presence
+if $WITH_BACKEND; then
+  render "$TEMPLATE_DIR/cli-config-registry.ts"  "$OUTPUT/cli/src/lib/config-file.ts"
+  render "$TEMPLATE_DIR/rc-default-registry.json" "$OUTPUT/cli/${RC_NAME}rc.default.json"
+else
+  render "$TEMPLATE_DIR/cli-config-file.ts"      "$OUTPUT/cli/src/lib/config-file.ts"
+  copy   "$TEMPLATE_DIR/rc-default.json"          "$OUTPUT/cli/${RC_NAME}rc.default.json"
+fi
 
 # ── Backend package (optional) ─────────────────────────────────────────────────
 
@@ -158,6 +181,22 @@ render "$TEMPLATE_DIR/setup-hooks.sh"      "$OUTPUT/scripts/setup-hooks.sh"
 
 chmod +x "$OUTPUT/scripts/"*.sh
 
+# ── Agent instruction file ──────────────────────────────────────────────────────────────
+
+render "$TEMPLATE_DIR/agents-md.md" "$OUTPUT/$AGENT_FILE"
+
+# Process the completion sync rule sentinel block:
+#   --with-completion: keep content, remove only the sentinel comment lines
+#   default:           remove the entire block (sentinels + content)
+if $WITH_COMPLETION; then
+  awk '/<!-- COMPLETION_SYNC_RULE_START -->/{next} /<!-- COMPLETION_SYNC_RULE_END -->/{next} 1' \
+    "$OUTPUT/$AGENT_FILE" > "$OUTPUT/${AGENT_FILE}.tmp"
+else
+  awk '/<!-- COMPLETION_SYNC_RULE_START -->/,/<!-- COMPLETION_SYNC_RULE_END -->/{next} 1' \
+    "$OUTPUT/$AGENT_FILE" > "$OUTPUT/${AGENT_FILE}.tmp"
+fi
+mv "$OUTPUT/${AGENT_FILE}.tmp" "$OUTPUT/$AGENT_FILE"
+
 # ── .env.example ──────────────────────────────────────────────────────────────
 
 if $WITH_BACKEND; then
@@ -178,6 +217,8 @@ fi
 
 echo ""
 echo "✅ Project scaffolded at $OUTPUT"
+echo "   Agent instruction: $AGENT_FILE"
+$WITH_COMPLETION && echo "   Shell completion sync rule: injected"
 echo ""
 echo "Next steps:"
 echo "  cd $OUTPUT"

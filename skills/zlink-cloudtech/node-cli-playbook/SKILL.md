@@ -29,11 +29,21 @@ bash scripts/scaffold.sh \
   --with-tests
 ```
 
+Optional flags:
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--agent <agent>` | `copilot` | Target AI agent: `copilot`/`roo` → `AGENTS.md`, `claude` → `CLAUDE.md` |
+| `--with-completion` | off | Inject shell completion sync rule into the agent instruction file |
+| `--with-backend` | off | Include Express backend package + full registry config |
+| `--with-tests` | off | Include Vitest tests package |
+
 Generated structure:
 
 ```
 my-tool/
 ├── VERSION               # Single source of truth for version
+├── AGENTS.md             # AI agent instruction file (CLAUDE.md for --agent claude)
 ├── tsconfig.base.json    # Shared TS config (ES2022, NodeNext, strict)
 ├── eslint.config.mjs     # ESLint flat config
 ├── pnpm-workspace.yaml   # Workspace definition
@@ -136,6 +146,11 @@ export function writeConfig(patch: Partial<CliConfig>): void { /* merge + writeF
 
 See [references/tier1-config.md](references/tier1-config.md) for type definitions, postinstall bootstrap, and config subcommand patterns.
 
+> **Note**: The base config template (`cli-config-file.ts`) includes only `token` and `env`.
+> Registry, release token, and auto-update fields are added only when `--with-backend` is used.
+> See [references/tier1-config.md § Registry Extension](references/tier1-config.md) for the
+> full field set.
+
 ### 6. Testing (Vitest)
 
 ```typescript
@@ -178,9 +193,19 @@ Enable only when the specific capability is needed.
 | Private registry (Express + multer, auth, file storage) | [references/tier3-registry.md](references/tier3-registry.md) |
 | Brand system (profile-based find-replace + symlinks) | [references/tier3-brand.md](references/tier3-brand.md) |
 
-## Tier 4 — AGENTS.md
+## Tier 4 — Agent Instruction File
 
-See [references/tier4-agents-md.md](references/tier4-agents-md.md) for the recommended document structure, sync rules (the most valuable part), and auto-generation strategy.
+The scaffold generates `AGENTS.md` (or `CLAUDE.md` when `--agent claude` is used) automatically.
+The file includes:
+- Lint sync rule (always)
+- Shell completion sync rule (when `--with-completion` is used)
+
+To inject the completion sync rule after initial scaffold, add `--with-completion` on the next
+scaffold run, or copy the template from [references/tier3-completion.md](references/tier3-completion.md).
+
+See [references/tier4-agents-md.md](references/tier4-agents-md.md) for the recommended document
+structure, agent file naming, conditional sync rules (the most valuable part), and auto-generation
+strategy.
 
 ## Dependency Quick Reference
 

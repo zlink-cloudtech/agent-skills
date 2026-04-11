@@ -1,8 +1,24 @@
 # AGENTS.md Specification
 
+## Agent-Specific File Naming
+
+The agent instruction file name depends on which AI agent the project targets:
+
+| Agent | File |
+|-------|------|
+| Claude | `CLAUDE.md` |
+| Copilot, Roo, and all others | `AGENTS.md` |
+
+When scaffolding with `scripts/scaffold.sh`:
+
+- `--agent claude` → generates `CLAUDE.md`
+- `--agent copilot` (default), `--agent roo`, or any other value → generates `AGENTS.md`
+
+The content and structure is the same regardless of the file name.
+
 ## Value
 
-AGENTS.md is the AI agent's technical reference. When an agent works on the codebase, it reads
+AGENTS.md (or CLAUDE.md) is the AI agent's technical reference. When an agent works on the codebase, it reads
 this file to:
 
 - **Understand the big picture**: tech stack, directory structure, module roles
@@ -53,20 +69,39 @@ Sync Rules tell the agent "when you modify X, you MUST also modify Y in the same
 | **User Docs** | Add/remove command/config/env var | Corresponding skill or docs |
 | **Plugin Docs** | Modify plugin API interface | Developer guide skill |
 
+### Conditional Sync Rules
+
+Some sync rules only apply when specific Tier 3 modules are enabled. Add these to the agent
+instruction file when the corresponding feature is present in the project:
+
+| Feature | Condition | What to add |
+|---------|-----------|-------------|
+| Shell Completion | `cli/src/commands/completion.ts` exists | Shell Completion sync rule — auto-injected via `--with-completion` at scaffold time |
+| Registry Docs | User-facing docs skill / `docs/` dir exists | Docs sync rule: command/config/env changes → update docs |
+| Auto-Update Docs | Plugin developer guide exists | Developer guide sync rule: plugin API changes → update guide |
+| Brand System | `brand.config.yaml` + `brand-inventory.yaml` exist | Brand profile sync rule: field changes → run `brand:apply` |
+
+> **`--with-completion` shortcut**: When scaffolding with `scripts/scaffold.sh --with-completion`,
+> the Shell Completion sync rule is automatically injected into the generated agent instruction
+> file, enclosed in sentinel comments that are stripped during scaffold processing.
+
 ## Auto-Generation Strategy
 
-When creating a new project with this blueprint, generate an AGENTS.md skeleton from:
+When creating a new project with this blueprint, generate an `AGENTS.md` (or `CLAUDE.md`) skeleton:
 
 1. `package.json` → Project Overview + Technology Stack
 2. `src/commands/` scan → CLI Commands table
-3. `routes/*.ts` scan → API Routes table
+3. `routes/*.ts` scan → API Routes table (if backend present)
 4. `VERSION` + `scripts/` → Version Management section
 5. `.github/workflows/` → CI/CD section
-6. Auto-inject Sync Rules templates + Document Sync marker
+6. Auto-inject base Sync Rules + Document Sync marker
+7. `--with-completion` flag → inject Shell Completion sync rule block
+
+**File name**: use `--agent` flag to control output file name (`claude` → `CLAUDE.md`, others → `AGENTS.md`).
 
 ## Document Sync Marker
 
-Include a commit SHA marker so agents know when AGENTS.md was last reviewed:
+Include a commit SHA marker so agents know when the instruction file was last reviewed:
 
 ```markdown
 ## Document Sync
@@ -77,4 +112,4 @@ This document was last synchronized with commit `abc1234`.
 ```
 
 When contributing significant changes (new commands, routes, env vars), update the relevant
-sections and bump the marker to the new HEAD commit.
+sections in `AGENTS.md` (or `CLAUDE.md`) and bump the marker to the new HEAD commit.
