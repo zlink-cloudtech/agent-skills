@@ -1,6 +1,6 @@
 ---
 name: node-cli-playbook
-description: Playbook for building production-grade Node.js CLI tools with TypeScript (ESM + Commander.js + Vitest). Use when (1) scaffolding a new CLI project from scratch, (2) adding interactive prompts, error handling, or config persistence to an existing CLI, (3) setting up monorepo structure with CI/CD and version management, (4) implementing shell completion, auto-updates, or a private registry backend, (5) creating an AGENTS.md for AI agent collaboration. Provides progressive 4-tier adoption — start with Tier 1 foundations and add tiers as the project grows.
+description: Playbook for building production-grade Node.js CLI tools with TypeScript (ESM + Commander.js + Vitest). Use when (1) scaffolding a new CLI project from scratch, (2) adding interactive prompts, error handling, or config persistence to an existing CLI, (3) setting up monorepo structure with CI/CD and version management, (4) implementing shell completion, auto-updates, or a private registry backend. Provides progressive 4-tier adoption — start with Tier 1 foundations and add tiers as the project grows.
 ---
 
 # Node CLI Playbook
@@ -86,44 +86,14 @@ After scaffolding: `cd my-tool && pnpm install && pnpm build && pnpm test`
 
 ### 2. Commander.js Patterns
 
-One file per subcommand with `register<Cmd>(program)` pattern:
-
-```typescript
-// commands/foo.ts
-import type { Command } from "commander";
-export function registerFoo(program: Command): void {
-  program
-    .command("foo <arg>")
-    .description("Do foo")
-    .option("--verbose", "Verbose output")
-    .action(async (arg: string, opts) => { /* ... */ });
-}
-```
-
-See [references/tier1-commander.md](references/tier1-commander.md) for nested commands, ref parsing, and local ref prefix.
+One file per subcommand with `register<Cmd>(program)` pattern.
+See [references/tier1-commander.md](references/tier1-commander.md) for entry point setup, nested commands, ref parsing, and local ref prefix.
 
 ### 3. Interactive UX
 
-```typescript
-import { select, checkbox, confirm } from "@inquirer/prompts";
-import figlet from "figlet";
-import chalk from "chalk";
-
-// ASCII header
-process.stdout.write(chalk.cyan(figlet.textSync("MyTool", { font: "Standard" })) + "\n");
-
-// Single select
-const choice = await select({ message: "Pick:", choices: [...] });
-
-// Multi-select with validation
-const items = await checkbox({
-  message: "Select (space=toggle, enter=confirm):",
-  choices,
-  validate: (v) => v.length === 0 ? "Select at least one" : true,
-});
-```
-
-For multi-step wizards use explicit state machines — see [references/tier1-interactive.md](references/tier1-interactive.md).
+Use `@inquirer/prompts` (select, checkbox, confirm) + `figlet` for ASCII headers + `chalk` for colors.
+For multi-step wizards use explicit state machines.
+See [references/tier1-interactive.md](references/tier1-interactive.md) for prompt examples, header rendering, and state machine pattern.
 
 ### 4. Error Handling
 
@@ -139,52 +109,18 @@ For multi-step wizards use explicit state machines — see [references/tier1-int
 
 Priority: **env vars > `~/.mytoolrc.json` > defaults**. File mode always `0o600`.
 
-```typescript
-export function readConfig(): Required<CliConfig> { /* merge env + file + defaults */ }
-export function writeConfig(patch: Partial<CliConfig>): void { /* merge + writeFileSync mode 0o600 */ }
-```
-
 **Critical — call `readConfig()` early in `index.ts`** (before `parseAsync`), not only inside
 command actions. The `env` field in the rc file injects env vars into `process.env` as a side
 effect of `readConfig()`. If `readConfig()` is never called before `parseAsync`, those env vars
 are never injected and config-file `env` has no effect on program behavior.
 
-```typescript
-// index.ts — correct pattern
-import { readConfig } from "./lib/config-file.js";
-
-await readConfig(); // ← injects env vars into process.env early
-
-const program = new Command();
-// ... register commands ...
-await program.parseAsync(process.argv);
-```
-
-See [references/tier1-config.md](references/tier1-config.md) for type definitions, postinstall bootstrap, and config subcommand patterns.
-
-> **Note**: The base config template (`cli-config-file.ts`) includes only `token` and `env`.
-> Registry, release token, and auto-update fields are added only when `--with-backend` is used.
-> See [references/tier1-config.md § Registry Extension](references/tier1-config.md) for the
-> full field set.
+See [references/tier1-config.md](references/tier1-config.md) for full implementation, type definitions, postinstall bootstrap, and config subcommand patterns.
+Base config template: `assets/templates/cli-config-file.ts`. Registry extension: `assets/templates/cli-config-registry.ts`.
 
 ### 6. Testing (Vitest)
 
-```typescript
-describe("my-tool foo", () => {
-  const { getPath } = useTempDir();
-  it("does foo", async () => {
-    let output = "";
-    const spy = vi.spyOn(process.stdout, "write").mockImplementation((c) => {
-      output += String(c); return true;
-    });
-    await fooAction(getPath());
-    expect(output).toMatch(/expected/);
-    spy.mockRestore();
-  });
-});
-```
-
-See [references/tier1-testing.md](references/tier1-testing.md) for vitest config, useTempDir, and startMockServer helpers.
+One test file per user story. Use `useTempDir()` for auto-cleaned temp dirs and `vi.spyOn(process.stdout, "write")` for output capture.
+See [references/tier1-testing.md](references/tier1-testing.md) for vitest config, useTempDir, startMockServer, and stdout capture patterns.
 
 ## Tier 2 — Engineering
 

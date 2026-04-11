@@ -1,5 +1,14 @@
 # Commander.js Patterns
 
+## Contents
+
+- Entry Point — Single Root Program
+- Subcommand Registration
+- Nested Subcommands
+- Ref Parser
+- Local Ref Prefix
+- Design Rules
+
 ## Entry Point — Single Root Program
 
 ```typescript

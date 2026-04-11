@@ -1,5 +1,15 @@
 # Brand System
 
+## Contents
+
+- When to Use
+- Core Concepts
+- Configuration Files
+- Commands
+- How It Works
+- Key Decisions
+- Script Implementation (TypeScript)
+
 ## When to Use
 
 Open-source / white-label projects that need "re-skinning" — same codebase published

@@ -1,5 +1,14 @@
 # Shell Completion
 
+## Contents
+
+- Design
+- Registration
+- Bash Script Template
+- Zsh Script Template
+- Fish Script Template
+- Sync Rule
+
 ## Design
 
 - **Embedded scripts**: bash / zsh / fish as string constants in `completion.ts`

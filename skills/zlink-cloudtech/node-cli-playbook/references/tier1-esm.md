@@ -1,5 +1,11 @@
 # ESM + TypeScript Foundation
 
+## Contents
+
+- Core Decisions
+- ESM Pitfalls & Solutions
+- tsconfig.base.json
+
 ## Core Decisions
 
 | Item | Choice | Reason |

@@ -1,5 +1,17 @@
 # Auto-Update System — Plugin Framework + Built-in Protocols
 
+## Contents
+
+- Architecture
+- Plugin Contract
+- Registry API
+- Self-Registration Pattern
+- Built-in: GitHub Release
+- Built-in: NPM Registry
+- Protocol Comparison
+- Notifier: Failure Tolerance + Cooldown
+- Config Commands
+
 ## Architecture
 
 ```

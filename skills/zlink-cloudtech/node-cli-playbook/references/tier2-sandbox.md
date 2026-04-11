@@ -1,5 +1,19 @@
 # Dev Sandbox — Docker E2E Environment
 
+## Contents
+
+- Purpose
+- Design Goals
+- Entry Script
+- Six-Phase Flow
+- Content-Hash Image Cache
+- Dockerfile.sandbox
+- Container Entrypoint
+- Seed Skills
+- Volume Mounts & Docker Run
+- Cleanup (trap EXIT)
+- Use Cases
+
 ## Purpose
 
 When a project has both CLI and backend, the sandbox provides a full production-like

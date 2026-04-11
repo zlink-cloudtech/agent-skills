@@ -1,5 +1,13 @@
 # Version Consistency Management
 
+## Contents
+
+- Principle
+- Three Scripts
+- version-bump.sh Core Logic
+- version-sync.sh Core Logic
+- check-versions.sh
+
 ## Principle
 
 Single source of truth: `VERSION` file at repo root. All manifests cascade from it.

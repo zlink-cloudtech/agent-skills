@@ -1,5 +1,17 @@
 # Private Registry (Backend Storage)
 
+## Contents
+
+- When to Use
+- Tech Stack
+- REST API
+- Auth Middleware (timing-safe)
+- Token Masking (for logs)
+- Storage Layout
+- Tarball Pack & Verify
+- Local Metadata Tracking
+- Dockerfile (multi-stage)
+
 ## When to Use
 
 When you need a self-hosted package/resource distribution system independent of npm/GitHub.

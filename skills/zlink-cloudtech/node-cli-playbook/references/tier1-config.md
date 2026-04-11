@@ -1,5 +1,16 @@
 # Config Persistence
 
+## Contents
+
+- Priority Cascade
+- Base Config (always)
+- Registry Extension (Tier 3 — with `--with-backend`)
+- Startup Call — env Injection Timing
+- Read / Write Implementation
+- Security: File Permissions
+- Postinstall Bootstrap
+- Config Subcommand System
+
 ## Priority Cascade
 
 ```

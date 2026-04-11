@@ -1,5 +1,14 @@
 # AGENTS.md Specification
 
+## Contents
+
+- Agent-Specific File Naming
+- Value
+- Recommended Sections
+- Sync Rules — The Most Valuable Part
+- Auto-Generation Strategy
+- Document Sync Marker
+
 ## Agent-Specific File Naming
 
 The agent instruction file name depends on which AI agent the project targets:
