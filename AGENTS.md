@@ -215,6 +215,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 ### Authentication Model
 
 - `POST /skills` — always requires `Authorization: Bearer <token>` (validated against `REGISTRY_TOKEN` env var)
+- `DELETE /skills/:author/:name/:version` — always requires `Authorization: Bearer <token>`
 - `GET` endpoints — auth skipped when `REGISTRY_PUBLIC_READ=true` (default); require token when `false`
 
 ### CLI Commands (skillkit)
@@ -225,6 +226,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit list [--search]` | List skills in the registry |
 | `skillkit show <ref>` | Show skill versions and metadata |
 | `skillkit upload <dir>` | Package and publish a skill |
+| `skillkit delete <ref> --force` | Delete a specific published skill version from the registry; `<ref>` must include `@version`; `--force` required |
 | `skillkit init <dir> [--force]` | Scaffold a new skill project (creates `skill.json` only; prompts before overwriting an existing `skill.json`, skipped with `--force`) |
 | `skillkit config set-token <token>` | Persist upload token to `~/.skillkitrc.json` |
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
@@ -243,6 +245,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 |--------|------|------|-------------|
 | `GET` | `/skills` | Optional* | List all skills; `?search=` for name/tag filter |
 | `POST` | `/skills` | **Required** | Upload a new skill version (multipart, 10 MB max) |
+| `DELETE` | `/skills/:author/:name/:version` | **Required** | Delete a specific skill version |
 | `GET` | `/skills/:author/:name` | Optional* | List all versions (semver-descending) |
 | `GET` | `/skills/:author/:name/:version` | Optional* | Get version metadata + sha256 |
 | `GET` | `/skills/:author/:name/:version/download` | Optional* | Stream skill tarball |

@@ -173,6 +173,38 @@ export class StorageService {
     }
   }
 
+  /** Delete a specific version and clean up empty parent directories. */
+  async deleteVersion(author: string, name: string, version: string): Promise<void> {
+    const dir = this.versionDir(author, name, version);
+    await fs.promises.rm(dir, { recursive: true, force: false });
+
+    // Remove the version entry from downloads.json
+    const countsPath = path.join(this.skillDir(author, name), "downloads.json");
+    try {
+      const content = await fs.promises.readFile(countsPath, "utf8");
+      const counts = JSON.parse(content) as Record<string, number>;
+      delete counts[version];
+      await fs.promises.writeFile(countsPath, JSON.stringify(counts, null, 2));
+    } catch {
+      // downloads.json may not exist — ignore
+    }
+
+    // Remove <author>/<name>/ dir if no version subdirs remain
+    const skillDir = this.skillDir(author, name);
+    const remaining = await fs.promises.readdir(skillDir).catch(() => [] as string[]);
+    const versionDirs = remaining.filter((f) => f !== "downloads.json");
+    if (versionDirs.length === 0) {
+      await fs.promises.rm(skillDir, { recursive: true, force: true });
+
+      // Remove <author>/ dir if now empty
+      const authorDir = path.join(this.storageDir, author);
+      const authorContents = await fs.promises.readdir(authorDir).catch(() => [] as string[]);
+      if (authorContents.length === 0) {
+        await fs.promises.rm(authorDir, { recursive: true, force: true });
+      }
+    }
+  }
+
   /** Read and sort versions for author/name semver-descending. */
   private async sortedVersions(author: string, name: string): Promise<SkillVersion[]> {
     const dir = this.skillDir(author, name);

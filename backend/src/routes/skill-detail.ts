@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { Router } from "express";
+import { requireAuth } from "../middleware/auth.js";
 import type { StorageService } from "../services/storage.js";
 
 /**
@@ -59,6 +60,22 @@ export function createSkillDetailRouter(storage: StorageService): Router {
         res.status(404).json({ error: "Version not found" });
         return;
       }
+      next(err);
+    }
+  });
+
+  /** Delete a specific version. Requires auth. */
+  router.delete("/:author/:name/:version", requireAuth, async (req, res, next) => {
+    try {
+      const { author, name, version } = req.params;
+      const exists = await storage.exists(author, name, version);
+      if (!exists) {
+        res.status(404).json({ error: "Version not found" });
+        return;
+      }
+      await storage.deleteVersion(author, name, version);
+      res.status(204).end();
+    } catch (err) {
       next(err);
     }
   });

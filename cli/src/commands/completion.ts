@@ -14,7 +14,7 @@ _skillkit_completion() {
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
   }
 
-  local commands="download upload list show init config add sync installed completion help"
+  local commands="download upload list show init config add sync installed delete completion help"
 
   # top-level command completion
   if [[ \${COMP_CWORD} -eq 1 ]]; then
@@ -218,6 +218,17 @@ _skillkit_completion() {
       COMPREPLY=($(compgen -W "bash zsh fish" -- "\${cur}"))
       return 0
       ;;
+    delete)
+      if [[ "\${cur}" != -* ]]; then
+        local skills
+        skills=$( { _skillkit_list_skills; _skillkit_list_local_skills; } 2>/dev/null )
+        COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
+        return 0
+      fi
+      local opts=$(_filter_used_options "--force")
+      COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+      return 0
+      ;;
   esac
 }
 
@@ -280,6 +291,7 @@ _skillkit() {
         'add:Add a skill dependency to .skillkit.yaml'
         'sync:Batch install skills from .skillkit.yaml'
         'installed:List locally installed skills'
+        'delete:Delete a specific published skill version from the registry'
         'completion:Output shell completion script'
         'help:Display help for command'
       )
@@ -340,6 +352,11 @@ _skillkit() {
           local shells=('bash:Bash completion script' 'zsh:Zsh completion script' 'fish:Fish completion script')
           _describe 'shell' shells
           ;;
+        delete)
+          _arguments \\
+            '*:skill ref:_skillkit_complete_all_refs' \\
+            '--force[confirm deletion]'
+          ;;
       esac
       ;;
   esac
@@ -351,7 +368,7 @@ _skillkit "$@"
 const FISH_COMPLETION = `# fish completion for skillkit
 # Usage: skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 
-set -l commands download upload list show init config add sync installed completion help
+set -l commands download upload list show init config add sync installed delete completion help
 
 function __skillkit_download_skills
   set -l registry ""
@@ -394,6 +411,7 @@ complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a config   
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a add        -d "Add a skill dependency to .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a sync       -d "Batch install skills from .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a installed  -d "List locally installed skills"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a delete     -d "Delete a specific published skill version"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a completion -d "Output shell completion script"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a help       -d "Display help for command"
 
@@ -421,6 +439,10 @@ complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter 
 
 # init options
 complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option_seen --force" -l force -d "Overwrite existing skill.json without prompting"
+
+# delete: complete skill ref and --force option
+complete -c skillkit -n "__fish_seen_subcommand_from delete; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_all_refs)" -d "Skill ref" -f
+complete -c skillkit -n "__fish_seen_subcommand_from delete; and not __fish_option_seen --force" -l force -d "Confirm deletion"
 
 # sync options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from sync" -a init   -d "Create .skillkit.yaml template"
@@ -511,6 +533,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
       @{ name = 'add';        help = 'Add a skill dependency to .skillkit.yaml' }
       @{ name = 'sync';       help = 'Batch install skills from .skillkit.yaml' }
       @{ name = 'installed';  help = 'List locally installed skills' }
+      @{ name = 'delete';     help = 'Delete a specific published skill version' }
       @{ name = 'completion'; help = 'Output shell completion script' }
       @{ name = 'help';       help = 'Display help for command' }
     )
@@ -622,6 +645,14 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
     }
     'completion' {
       @('bash', 'zsh', 'fish', 'powershell') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+    }
+    'delete' {
+      if (-not $wordToComplete.StartsWith('-')) {
+        @(Get-SkillkitRefs) + @(Get-LocalSkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
+        return
+      }
+      $opts = @('--force') | Where-Object { -not (Test-FlagUsed $_) }
+      $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
     }
   }
 }

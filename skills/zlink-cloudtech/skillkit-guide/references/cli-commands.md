@@ -96,6 +96,32 @@ skillkit upload ./my-skill
 
 ---
 
+## `skillkit delete <ref> --force`
+
+Delete a specific published skill version from the registry. Requires the same auth token as upload.
+
+**Arguments:**
+- `<ref>` — skill ref in the format `<author>/<name>@<version>` (version is required)
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--force` | Required confirmation flag; without it the command exits with an error |
+
+**Notes:**
+- `<ref>` must include `@version` (e.g. `anthropics/mcp-builder@1.2.0`); omitting the version is an error.
+- Without `--force`: prints a warning and exits with code 1. No deletion occurs.
+- With `--force`: calls `DELETE /skills/:author/:name/:version` and prints `✓ Deleted ...` on success.
+- Requires a configured token (`SKILLKIT_TOKEN` env var or `skillkit config set-token`).
+
+**Example:**
+```bash
+skillkit delete anthropics/mcp-builder@1.2.0 --force
+```
+
+---
+
 ## `skillkit init <dir>`
 
 Scaffold a new skill project by creating a `skill.json` template in the target directory.

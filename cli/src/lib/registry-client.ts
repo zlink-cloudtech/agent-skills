@@ -101,4 +101,14 @@ export class RegistryClient {
     await this.assertOk(res);
     return res.json() as Promise<{ name: string; version: string; sha256: string }>;
   }
+
+  /** Delete a specific skill version from the registry. Requires auth. */
+  async deleteSkill(author: string, name: string, version: string): Promise<void> {
+    const url = `${this.baseUrl}/skills/${encodeURIComponent(author)}/${encodeURIComponent(name)}/${encodeURIComponent(version)}`;
+    const res = await this.fetch(url, {
+      method: "DELETE",
+      headers: this.authHeaders,
+    });
+    await this.assertOk(res);
+  }
 }

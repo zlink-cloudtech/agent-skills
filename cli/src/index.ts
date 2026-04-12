@@ -8,6 +8,7 @@ import { registerConfig } from "./commands/config.js";
 import { registerSync } from "./commands/sync.js";
 import { registerInstalled } from "./commands/installed.js";
 import { registerAdd } from "./commands/add.js";
+import { registerDelete } from "./commands/delete.js";
 import { registerCompletion } from "./commands/completion.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
 
@@ -28,6 +29,7 @@ registerConfig(program);
 registerSync(program);
 registerInstalled(program);
 registerAdd(program);
+registerDelete(program);
 registerCompletion(program);
 
 program.parseAsync(process.argv).then(() => {

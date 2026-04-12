@@ -51,6 +51,7 @@ describe("skillkit completion", () => {
       "config",
       "sync",
       "installed",
+      "delete",
       "completion",
     ];
     for (const cmd of commands) {
@@ -115,6 +116,7 @@ describe("skillkit completion", () => {
       "add",
       "sync",
       "installed",
+      "delete",
       "completion",
     ];
     for (const cmd of commands) {
@@ -336,5 +338,23 @@ describe("skillkit completion", () => {
     expect(ps).toMatch(/'download'[\s\S]*?Get-LocalSkillkitRefs/);
     expect(ps).toMatch(/'add'[\s\S]*?Get-LocalSkillkitRefs/);
     expect(ps).toMatch(/'show'[\s\S]*?Get-LocalSkillkitRefs/);
+  });
+
+  it("delete command includes --force option in all shell completions", async () => {
+    const [bash, zsh, fish, ps] = await Promise.all([
+      runCompletion(["completion", "bash"]).then((r) => r.stdout),
+      runCompletion(["completion", "zsh"]).then((r) => r.stdout),
+      runCompletion(["completion", "fish"]).then((r) => r.stdout),
+      runCompletion(["completion", "powershell"]).then((r) => r.stdout),
+    ]);
+
+    // bash: delete case with --force
+    expect(bash).toMatch(/delete\)[\s\S]*?--force/);
+    // zsh: delete case with --force
+    expect(zsh).toMatch(/delete\)[\s\S]*?--force/);
+    // fish: delete --force option
+    expect(fish).toMatch(/__fish_seen_subcommand_from delete[\s\S]*?--force/);
+    // powershell: delete case with --force
+    expect(ps).toMatch(/'delete'[\s\S]*?--force/);
   });
 });
