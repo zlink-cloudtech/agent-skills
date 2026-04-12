@@ -11,6 +11,14 @@ export function registerDelete(program: Command): void {
     .option("--force", "Confirm deletion (required)")
     .action(async (ref: string, options: { force?: boolean }) => {
       try {
+        if (ref.startsWith("local:")) {
+          process.stderr.write(
+            `Error: cannot delete a local skill. Only registry-published skills can be deleted.\n`,
+          );
+          process.exitCode = 1;
+          return;
+        }
+
         let parsed: ReturnType<typeof parseRef>;
         try {
           parsed = parseRef(ref);

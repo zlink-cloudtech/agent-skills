@@ -221,7 +221,7 @@ _skillkit_completion() {
     delete)
       if [[ "\${cur}" != -* ]]; then
         local skills
-        skills=$( { _skillkit_list_skills; _skillkit_list_local_skills; } 2>/dev/null )
+        skills=$(_skillkit_list_skills 2>/dev/null)
         COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
         return 0
       fi
@@ -354,7 +354,7 @@ _skillkit() {
           ;;
         delete)
           _arguments \\
-            '*:skill ref:_skillkit_complete_all_refs' \\
+            '*:skill ref:_skillkit_complete_ref' \\
             '--force[confirm deletion]'
           ;;
       esac
@@ -441,7 +441,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter 
 complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option_seen --force" -l force -d "Overwrite existing skill.json without prompting"
 
 # delete: complete skill ref and --force option
-complete -c skillkit -n "__fish_seen_subcommand_from delete; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_all_refs)" -d "Skill ref" -f
+complete -c skillkit -n "__fish_seen_subcommand_from delete; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
 complete -c skillkit -n "__fish_seen_subcommand_from delete; and not __fish_option_seen --force" -l force -d "Confirm deletion"
 
 # sync options (with deduplication)
@@ -648,7 +648,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
     }
     'delete' {
       if (-not $wordToComplete.StartsWith('-')) {
-        @(Get-SkillkitRefs) + @(Get-LocalSkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
+        @(Get-SkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
         return
       }
       $opts = @('--force') | Where-Object { -not (Test-FlagUsed $_) }
