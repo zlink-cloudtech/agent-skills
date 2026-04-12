@@ -30,7 +30,12 @@ export async function packSkill(dir: string): Promise<string> {
   }
 
   const tempFile = path.join(os.tmpdir(), `skill-${crypto.randomBytes(8).toString("hex")}.tgz`);
-  const fileList = manifest.files?.length ? manifest.files : await defaultFileList(dir);
+  let fileList = manifest.files?.length ? manifest.files : await defaultFileList(dir);
+
+  // Ensure readme is always included, even when manifest.files explicitly lists files
+  if (manifest.readme && !fileList.includes(manifest.readme)) {
+    fileList = [...fileList, manifest.readme];
+  }
 
   await tar.c(
     {

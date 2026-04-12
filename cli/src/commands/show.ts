@@ -180,7 +180,7 @@ export function registerShow(program: Command): void {
           console.log(`License: ${meta.license}`);
           console.log(`Published: ${meta.publishedAt}`);
           console.log(`Downloads: ${meta.downloads ?? "—"}`);
-          // Download tarball and extract SKILL.md preview
+          // Download tarball and extract readme/SKILL.md preview
           const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "skillkit-show-"));
           try {
             const tarballStream = await client.downloadTarball(
@@ -197,13 +197,27 @@ export function registerShow(program: Command): void {
 
             await tar.x({ cwd: tmpDir, file: tarballPath });
 
-            const skillMdPath = path.join(tmpDir, "SKILL.md");
-            const content = await fs.promises.readFile(skillMdPath, "utf8");
-            const preview = content.split("\n").slice(0, 50).join("\n");
-
-            console.log("");
-            console.log("--- SKILL.md preview ---");
-            console.log(preview);
+            // Use readme field if specified, otherwise fall back to SKILL.md
+            const readmeFile = meta.readme ?? "SKILL.md";
+            const readmePath = path.join(tmpDir, readmeFile);
+            let content: string;
+            try {
+              content = await fs.promises.readFile(readmePath, "utf8");
+            } catch {
+              if (meta.readme) {
+                // readme was specified but not found in tarball — fall back to SKILL.md
+                const fallbackPath = path.join(tmpDir, "SKILL.md");
+                content = await fs.promises.readFile(fallbackPath, "utf8").catch(() => "");
+              } else {
+                content = "";
+              }
+            }
+            if (content) {
+              const preview = content.split("\n").slice(0, 50).join("\n");
+              console.log("");
+              console.log(`--- ${readmeFile} preview ---`);
+              console.log(preview);
+            }
           } finally {
             await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
           }

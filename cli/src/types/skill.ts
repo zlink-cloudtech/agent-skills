@@ -9,6 +9,8 @@ export interface SkillManifest {
   license: string;
   /** Optional explicit file list for packaging */
   files?: string[];
+  /** Optional path to a README file (e.g. "README.md") displayed by `skillkit show` */
+  readme?: string;
   /** When true, the skill is a draft and will not be published without confirmation */
   draft?: boolean;
 }
