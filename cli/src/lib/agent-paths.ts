@@ -87,3 +87,34 @@ export function resolveInstallPath(
   const base = resolveSkillsBase(opts);
   return `${base}/${name}`;
 }
+
+/**
+ * Reverse-map an absolute skillsBase path to the CLI flags that would reproduce it.
+ * Used to generate exact `skillkit download` update commands from installed skill metadata.
+ *
+ * Returns one of:
+ *   "--global --agent <name>"   for known global (home-directory) paths
+ *   "--agent <name>"            for known project-local paths (relative to cwd)
+ *   "--output <path>"           for unrecognised custom paths
+ */
+export function inferInstallArgs(skillsBase: string): string {
+  const normalised = path.resolve(skillsBase);
+
+  // Check global paths (canonical agents only — aliases share the same physical path)
+  for (const [agent, globalPath] of Object.entries(CANONICAL_AGENT_GLOBAL_PATHS)) {
+    if (normalised === path.resolve(globalPath)) {
+      return `--global --agent ${agent}`;
+    }
+  }
+
+  // Check project-local paths (resolved against cwd)
+  const cwd = process.cwd();
+  for (const [agent, localRelPath] of Object.entries(CANONICAL_AGENT_PATHS)) {
+    if (normalised === path.resolve(cwd, localRelPath)) {
+      return `--agent ${agent}`;
+    }
+  }
+
+  // Unknown path — emit explicit --output
+  return `--output ${skillsBase}`;
+}

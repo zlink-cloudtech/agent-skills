@@ -11,6 +11,7 @@ import { registerAdd } from "./commands/add.js";
 import { registerDelete } from "./commands/delete.js";
 import { registerCompletion } from "./commands/completion.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
+import { checkForSkillUpdates } from "./lib/skill-update-checker.js";
 
 // Ensure built-in update-checker plugins are registered at startup.
 import "./lib/update-checker-plugin.js";
@@ -37,5 +38,5 @@ program.parseAsync(process.argv).then(() => {
   // delay on fast commands like `config set-release-token`.
   const subcommand = process.argv[2];
   if (subcommand === "config") return;
-  return checkForUpdates();
+  return Promise.all([checkForUpdates(), checkForSkillUpdates()]);
 });
