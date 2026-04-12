@@ -5,7 +5,7 @@ export default defineConfig({
     globals: true,
     environment: "node",
     testTimeout: 15_000,
-    include: ["integration/**/*.test.ts"],
+    include: ["integration/**/*.test.ts", "skills/**/*.test.ts"],
     pool: "forks",
   },
 });

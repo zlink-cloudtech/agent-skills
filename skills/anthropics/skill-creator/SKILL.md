@@ -1,26 +1,44 @@
 ---
 name: skill-creator
-description: Guide for creating effective skills. This skill should be used when users want to create a new skill (or update an existing skill) that extends Agents capabilities with specialized knowledge, workflows, or tool integrations.
+description: Creates and improves AI agent skills with specialized knowledge, workflows, or tool integrations. Use when (1) creating a new skill from scratch, (2) updating or iterating on an existing skill, (3) writing SKILL.md frontmatter and description for discoverability, (4) deciding how to structure scripts, references, and assets for context efficiency, (5) testing or bulletproofing a discipline-enforcing skill against rationalization, or (6) packaging a skill for distribution.
 license: Complete terms in LICENSE.txt
 ---
 
 # Skill Creator
 
-This skill provides guidance for creating effective skills.
+Guide for creating effective, tested, and discoverable skills.
 
 ## About Skills
 
-Skills are modular, self-contained packages that extend Agents capabilities by providing
-specialized knowledge, workflows, and tools. Think of them as "onboarding guides" for specific
-domains or tasks—they transform Agents from a general-purpose agent into a specialized agent
-equipped with procedural knowledge that no model can fully possess.
+Skills are modular packages that extend Agents capabilities with specialized knowledge, workflows, and tools — transforming a general-purpose agent into a domain specialist.
 
-### What Skills Provide
+**Skills provide:** Specialized workflows, tool integrations, domain expertise, bundled resources (scripts, references, assets).
 
-1. Specialized workflows - Multi-step procedures for specific domains
-2. Tool integrations - Instructions for working with specific file formats or APIs
-3. Domain expertise - Company-specific knowledge, schemas, business logic
-4. Bundled resources - Scripts, references, and assets for complex and repetitive tasks
+**Skills are NOT:** Narratives about how a problem was solved once, or standard practices well-documented elsewhere.
+
+### When to Create a Skill
+
+**Create when:**
+- Technique wasn't intuitively obvious
+- Pattern applies broadly (not project-specific)
+- You'd reference this again across projects
+- Others would benefit from this knowledge
+
+**Don't create for:**
+- One-off solutions
+- Project-specific conventions (put in project config instead)
+- Mechanical constraints enforceable with tooling (automate it — save skills for judgment calls)
+
+### Skill Types
+
+| Type | Examples | Description |
+|------|----------|-------------|
+| **Technique** | condition-based-waiting, root-cause-tracing | Concrete method with steps to follow |
+| **Pattern** | flatten-with-flags, test-invariants | Way of thinking about problems |
+| **Reference** | API docs, syntax guides | Documentation and specifications |
+| **Discipline** | TDD enforcement, verification requirements | Rules that resist rationalization under pressure |
+
+Different types need different testing and writing approaches. See [references/testing-skills.md](references/testing-skills.md) for type-specific testing guidance.
 
 ## Core Principles
 
@@ -46,7 +64,7 @@ Think of Agents as exploring a path: a narrow bridge with cliffs needs specific 
 
 ### Context Budget Optimization
 
-The goal is to **maximize behavioral controllability while minimizing context consumption**. Apply these three strategies in order of priority:
+Maximize behavioral controllability while minimizing context consumption. Apply in priority order:
 
 **1. Template-First:** When output has a highly fixed structure with only a few variable parts, extract it into an `assets/` template file. Agents copies and fills the template instead of regenerating from instructions each time.
 
@@ -64,6 +82,8 @@ The goal is to **maximize behavioral controllability while minimizing context co
 - *Example:* A deployment skill with different strategies per environment → `references/kind-local.md`, `references/eks-production.md` — SKILL.md only contains the decision tree for choosing which reference to load.
 
 These strategies compound: a skill that templates its output, scripts its fixed steps, and splits branches into references can deliver reliable results with a fraction of the context cost compared to an all-prose SKILL.md.
+
+> **Note:** These three strategies answer *where* content lives. Once you've decided content belongs in SKILL.md prose, see [references/token-efficiency.md](references/token-efficiency.md) for techniques on making that prose itself as concise as possible.
 
 ### Anatomy of a Skill
 
@@ -142,236 +162,175 @@ Skills use a three-level loading system to manage context efficiently:
 
 #### Progressive Disclosure Patterns
 
-Keep SKILL.md body to the essentials and under 500 lines to minimize context bloat. Split content into separate files when approaching this limit. When splitting out content into other files, it is very important to reference them from SKILL.md and describe clearly when to read them, to ensure the reader of the skill knows they exist and when to use them.
+- Keep SKILL.md body under 500 lines; split into reference files when approaching the limit.
+- Keep only core workflow and selection guidance in SKILL.md; move variant-specific details into references.
+- Keep all references one level deep from SKILL.md; add a TOC for reference files >100 lines.
 
-**Key principle:** When a skill supports multiple variations, frameworks, or options, keep only the core workflow and selection guidance in SKILL.md. Move variant-specific details (patterns, examples, configuration) into separate reference files.
-
-**Pattern 1: High-level guide with references**
-
-```markdown
-# PDF Processing
-
-## Quick start
-
-Extract text with pdfplumber:
-[code example]
-
-## Advanced features
-
-- **Form filling**: See [FORMS.md](FORMS.md) for complete guide
-- **API reference**: See [REFERENCE.md](REFERENCE.md) for all methods
-- **Examples**: See [EXAMPLES.md](EXAMPLES.md) for common patterns
-```
-
-Claude loads FORMS.md, REFERENCE.md, or EXAMPLES.md only when needed.
-
-**Pattern 2: Domain-specific organization**
-
-For Skills with multiple domains, organize content by domain to avoid loading irrelevant context:
-
-```
-bigquery-skill/
-├── SKILL.md (overview and navigation)
-└── reference/
-    ├── finance.md (revenue, billing metrics)
-    ├── sales.md (opportunities, pipeline)
-    ├── product.md (API usage, features)
-    └── marketing.md (campaigns, attribution)
-```
-
-When a user asks about sales metrics, Claude only reads sales.md.
-
-Similarly, for skills supporting multiple frameworks or variants, organize by variant:
-
-```
-cloud-deploy/
-├── SKILL.md (workflow + provider selection)
-└── references/
-    ├── aws.md (AWS deployment patterns)
-    ├── gcp.md (GCP deployment patterns)
-    └── azure.md (Azure deployment patterns)
-```
-
-When the user chooses AWS, Claude only reads aws.md.
-
-**Pattern 3: Conditional details**
-
-Show basic content, link to advanced content:
-
-```markdown
-# DOCX Processing
-
-## Creating documents
-
-Use docx-js for new documents. See [DOCX-JS.md](DOCX-JS.md).
-
-## Editing documents
-
-For simple edits, modify the XML directly.
-
-**For tracked changes**: See [REDLINING.md](REDLINING.md)
-**For OOXML details**: See [OOXML.md](OOXML.md)
-```
-
-Claude reads REDLINING.md or OOXML.md only when the user needs those features.
-
-**Important guidelines:**
-
-- **Avoid deeply nested references** - Keep references one level deep from SKILL.md. All reference files should link directly from SKILL.md.
-- **Structure longer reference files** - For files longer than 100 lines, include a table of contents at the top so Claude can see the full scope when previewing.
+For concrete examples (high-level guide, domain-split, conditional details), see [references/progressive-disclosure.md](references/progressive-disclosure.md).
 
 ## Skill Creation Process
 
-Skill creation involves these steps:
+1. **Understand** the skill with concrete examples
+2. **Plan** reusable skill contents (scripts, references, assets)
+3. **Initialize** the skill (run `scripts/init_skill.py`)
+4. **Write** the skill (implement resources and SKILL.md)
+5. **Test** the skill (verify it works under pressure)
+6. **Package** the skill (run `scripts/package_skill.py`)
+7. **Iterate** based on real usage
 
-1. Understand the skill with concrete examples
-2. Plan reusable skill contents (scripts, references, assets)
-3. Initialize the skill (run init_skill.py)
-4. Edit the skill (implement resources and write SKILL.md)
-5. Package the skill (run package_skill.py)
-6. Iterate based on real usage
+Follow these steps in order. Skip only with a clear reason.
 
-Follow these steps in order, skipping only if there is a clear reason why they are not applicable.
+### Step 1: Understand with Concrete Examples
 
-### Step 1: Understanding the Skill with Concrete Examples
+Clearly understand how the skill will be used through direct user examples or generated examples validated with feedback.
 
-Skip this step only when the skill's usage patterns are already clearly understood. It remains valuable even when working with an existing skill.
-
-To create an effective skill, clearly understand concrete examples of how the skill will be used. This understanding can come from either direct user examples or generated examples that are validated with user feedback.
-
-For example, when building an image-editor skill, relevant questions include:
-
-- "What functionality should the image-editor skill support? Editing, rotating, anything else?"
-- "Can you give some examples of how this skill would be used?"
-- "I can imagine users asking for things like 'Remove the red-eye from this image' or 'Rotate this image'. Are there other ways you imagine this skill being used?"
+Key questions:
+- "What functionality should this skill support?"
+- "Can you give examples of how it would be used?"
 - "What would a user say that should trigger this skill?"
 
-To avoid overwhelming users, avoid asking too many questions in a single message. Start with the most important questions and follow up as needed for better effectiveness.
+Start with the most important questions; follow up as needed. Conclude when you have a clear sense of the functionality.
 
-Conclude this step when there is a clear sense of the functionality the skill should support.
+### Step 2: Plan Reusable Contents
 
-### Step 2: Planning the Reusable Skill Contents
+For each concrete example, analyze:
+1. How to execute from scratch
+2. What scripts, references, and assets would help when executing repeatedly
 
-To turn concrete examples into an effective skill, analyze each example by:
+| Resource need | Solution |
+|--------------|----------|
+| Same code rewritten each time | `scripts/` (e.g., `scripts/rotate_pdf.py`) |
+| Same boilerplate each time | `assets/` (e.g., `assets/hello-world/` template) |
+| Re-discovering schemas/specs each time | `references/` (e.g., `references/schema.md`) |
 
-1. Considering how to execute on the example from scratch
-2. Identifying what scripts, references, and assets would be helpful when executing these workflows repeatedly
+### Step 3: Initialize the Skill
 
-Example: When building a `pdf-editor` skill to handle queries like "Help me rotate this PDF," the analysis shows:
-
-1. Rotating a PDF requires re-writing the same code each time
-2. A `scripts/rotate_pdf.py` script would be helpful to store in the skill
-
-Example: When designing a `frontend-webapp-builder` skill for queries like "Build me a todo app" or "Build me a dashboard to track my steps," the analysis shows:
-
-1. Writing a frontend webapp requires the same boilerplate HTML/React each time
-2. An `assets/hello-world/` template containing the boilerplate HTML/React project files would be helpful to store in the skill
-
-Example: When building a `big-query` skill to handle queries like "How many users have logged in today?" the analysis shows:
-
-1. Querying BigQuery requires re-discovering the table schemas and relationships each time
-2. A `references/schema.md` file documenting the table schemas would be helpful to store in the skill
-
-To establish the skill's contents, analyze each concrete example to create a list of the reusable resources to include: scripts, references, and assets.
-
-### Step 3: Initializing the Skill
-
-At this point, it is time to actually create the skill.
-
-Skip this step only if the skill being developed already exists, and iteration or packaging is needed. In this case, continue to the next step.
-
-When creating a new skill from scratch, always run the `init_skill.py` script. The script conveniently generates a new template skill directory that automatically includes everything a skill requires, making the skill creation process much more efficient and reliable.
-
-Usage:
+Skip if updating an existing skill.
 
 ```bash
 scripts/init_skill.py <skill-name> --path <output-directory>
 ```
 
-The script:
+Creates a template skill directory with SKILL.md, and example `scripts/`, `references/`, `assets/` directories. Delete any example files not needed.
 
-- Creates the skill directory at the specified path
-- Generates a SKILL.md template with proper frontmatter and TODO placeholders
-- Creates example resource directories: `scripts/`, `references/`, and `assets/`
-- Adds example files in each directory that can be customized or deleted
+### Step 4: Write the Skill
 
-After initialization, customize or remove the generated SKILL.md and example files as needed.
+Remember: the skill is created for **another instance of Agents** to use. Include information that would be beneficial and non-obvious.
 
-### Step 4: Edit the Skill
+#### 4a. Implement Reusable Resources
 
-When editing the (newly-generated or existing) skill, remember that the skill is being created for another instance of Claude to use. Include information that would be beneficial and non-obvious to Claude. Consider what procedural knowledge, domain-specific details, or reusable assets would help another Claude instance execute these tasks more effectively.
+Start with `scripts/`, `references/`, and `assets/` files identified in Step 2. Test added scripts by actually running them. Delete unused example files from initialization.
 
-#### Learn Proven Design Patterns
+#### 4b. Write the Frontmatter
 
-Consult these helpful guides based on your skill's needs:
+**Critical rule: `description` = triggering conditions ONLY, never workflow summary.** A summary description causes Agents to follow it as a shortcut instead of reading the full SKILL.md body.
 
-- **Multi-step processes**: See references/workflows.md for sequential workflows and conditional logic
-- **Specific output formats or quality standards**: See references/output-patterns.md for template and example patterns
+```yaml
+# GOOD
+description: Extract text and tables from PDF files, fill forms, merge documents. Use when working with PDF files or when the user mentions PDFs, forms, or document extraction.
 
-These files contain established best practices for effective skill design.
-
-#### Start with Reusable Skill Contents
-
-To begin implementation, start with the reusable resources identified above: `scripts/`, `references/`, and `assets/` files. Note that this step may require user input. For example, when implementing a `brand-guidelines` skill, the user may need to provide brand assets or templates to store in `assets/`, or documentation to store in `references/`.
-
-Added scripts must be tested by actually running them to ensure there are no bugs and that the output matches what is expected. If there are many similar scripts, only a representative sample needs to be tested to ensure confidence that they all work while balancing time to completion.
-
-Any example files and directories not needed for the skill should be deleted. The initialization script creates example files in `scripts/`, `references/`, and `assets/` to demonstrate structure, but most skills won't need all of them.
-
-#### Update SKILL.md
-
-**Writing Guidelines:** Always use imperative/infinitive form.
-
-##### Frontmatter
-
-Write the YAML frontmatter with `name` and `description`:
-
-- `name`: The skill name
-- `description`: This is the primary triggering mechanism for your skill, and helps Claude understand when to use the skill.
-  - Include both what the Skill does and specific triggers/contexts for when to use it.
-  - Include all "when to use" information here - Not in the body. The body is only loaded after triggering, so "When to Use This Skill" sections in the body are not helpful to Claude.
-  - Example description for a `docx` skill: "Comprehensive document creation, editing, and analysis with support for tracked changes, comments, formatting preservation, and text extraction. Use when Claude needs to work with professional documents (.docx files) for: (1) Creating new documents, (2) Modifying or editing content, (3) Working with tracked changes, (4) Adding comments, or any other document tasks"
-
-Do not include any other fields in YAML frontmatter.
-
-##### Body
-
-Write instructions for using the skill and its bundled resources.
-
-### Step 5: Packaging a Skill
-
-Once development of the skill is complete, it must be packaged into a distributable .skill file that gets shared with the user. The packaging process automatically validates the skill first to ensure it meets all requirements:
-
-```bash
-scripts/package_skill.py <path/to/skill-folder>
+# BAD — summarizes workflow
+description: Use when executing plans - dispatches subagent per task with code review between tasks
 ```
 
-Optional output directory specification:
+For full guidelines (naming, third-person rules, technology-agnostic triggers, examples), see [references/writing-guide.md](references/writing-guide.md).
+
+#### 4c. Write the Body
+
+Always use imperative/infinitive form. Recommended structure:
+
+| Section | Content |
+|---------|---------|
+| Overview | Core principle in 1–2 sentences |
+| When to Use | Triggers, symptoms, counter-examples |
+| Core Pattern | Before/after code or primary workflow |
+| Quick Reference | Table or bullets for scanning |
+| Implementation | Inline code or links to references |
+| Common Mistakes | What goes wrong + fix |
+
+Not all sections are required — adapt as needed.
+
+For keyword coverage, cross-referencing other skills, and prose conciseness tips, see [references/writing-guide.md](references/writing-guide.md).
+
+Consult these reference guides based on your skill's needs:
+- **Multi-step processes**: See [references/workflows.md](references/workflows.md)
+- **Output formats or quality standards**: See [references/output-patterns.md](references/output-patterns.md)
+- **Discipline-enforcing skills**: See [references/bulletproofing.md](references/bulletproofing.md) for anti-rationalization patterns
+- **Making prose concise**: See [references/token-efficiency.md](references/token-efficiency.md)
+
+### Step 5: Test the Skill
+
+**The quality gap between untested and tested skills is enormous.** Different skill types need different testing approaches:
+
+| Skill Type | Key Test Question | Method |
+|------------|-------------------|--------|
+| **Technique** | Can Agents apply it correctly to new scenarios? | Application + variation scenarios |
+| **Pattern** | Does Agents recognize when it applies (and when not)? | Recognition + counter-examples |
+| **Reference** | Can Agents find and use the right information? | Retrieval + gap testing |
+| **Discipline** | Does Agents follow the rule under maximum pressure? | Pressure scenarios (3+ combined pressures) |
+
+**Minimum viable testing** (all skill types):
+1. Use the skill on a realistic task
+2. Verify Agents produces correct output
+3. Check for gaps or misinterpretations
+
+**For discipline-enforcing skills**, testing is more rigorous. Use the RED-GREEN-REFACTOR cycle adapted from TDD:
+- **RED**: Run pressure scenarios WITHOUT the skill — document exact failures and rationalizations
+- **GREEN**: Write skill addressing those specific failures — verify Agents now complies
+- **REFACTOR**: Find new rationalizations → add explicit counters → re-verify
+
+See [references/testing-skills.md](references/testing-skills.md) for the complete testing methodology including pressure scenario design and meta-testing techniques.
+
+See [references/testing-example.md](references/testing-example.md) for a complete worked RED-GREEN-REFACTOR example.
+
+### Step 6: Package the Skill
 
 ```bash
-scripts/package_skill.py <path/to/skill-folder> ./dist
+scripts/package_skill.py <path/to/skill-folder> [output-dir]
 ```
 
-The packaging script will:
+The script validates (frontmatter, naming, structure, description quality) then packages into a `.skill` file (zip format). Fix any validation errors and re-run.
 
-1. **Validate** the skill automatically, checking:
-
-   - YAML frontmatter format and required fields
-   - Skill naming conventions and directory structure
-   - Description completeness and quality
-   - File organization and resource references
-
-2. **Package** the skill if validation passes, creating a .skill file named after the skill (e.g., `my-skill.skill`) that includes all files and maintains the proper directory structure for distribution. The .skill file is a zip file with a .skill extension.
-
-If validation fails, the script will report the errors and exit without creating a package. Fix any validation errors and run the packaging command again.
-
-### Step 6: Iterate
-
-After testing the skill, users may request improvements. Often this happens right after using the skill, with fresh context of how the skill performed.
-
-**Iteration workflow:**
+### Step 7: Iterate
 
 1. Use the skill on real tasks
 2. Notice struggles or inefficiencies
 3. Identify how SKILL.md or bundled resources should be updated
-4. Implement changes and test again
+4. Apply same testing methodology to changes — **no edit without verification**
+5. Re-package after changes
+
+## Anti-Patterns
+
+| Anti-Pattern | Why It's Bad | Fix |
+|-------------|-------------|-----|
+| **Narrative storytelling** ("In session 2025-10-03, we found...") | Too specific, not reusable | Extract the reusable principle |
+| **Multi-language dilution** (same example in 5 languages) | Mediocre quality, maintenance burden | One excellent example in the most relevant language |
+| **Flowcharts for linear steps** | Can't copy-paste, hard to read | Use numbered lists; reserve flowcharts for non-obvious decision points |
+| **Generic labels** (helper1, step3, pattern4) | No semantic meaning | Labels should describe what they do |
+| **"When to Use" in body only** | Body loads after triggering — too late | Put ALL triggering info in description frontmatter |
+| **Deeply nested references** | Agents may only partially read nested files | Keep all references one level deep from SKILL.md |
+| **Untested deployment** | "It looked correct" ≠ "it works" | Always test before packaging |
+
+## Quick Reference: Skill Checklist
+
+**Structure:**
+- [ ] YAML frontmatter with `name` and `description`
+- [ ] Description starts with triggers/capabilities, not workflow summary
+- [ ] Description in third person, under 1024 chars
+- [ ] SKILL.md body under 500 lines
+- [ ] References one level deep, with TOC for files >100 lines
+- [ ] No extraneous files (README, CHANGELOG, etc.)
+
+**Content:**
+- [ ] Keywords throughout for discoverability
+- [ ] One excellent code example (not multi-language)
+- [ ] Imperative/infinitive writing style
+- [ ] Only information Agents doesn't already know
+
+**Testing:**
+- [ ] Tested on realistic task with correct output
+- [ ] For discipline skills: pressure-tested with RED-GREEN-REFACTOR
+
+**Packaging:**
+- [ ] `scripts/package_skill.py` passes validation
+- [ ] Unused example files deleted

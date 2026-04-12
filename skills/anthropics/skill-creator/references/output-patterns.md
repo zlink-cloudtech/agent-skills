@@ -120,3 +120,29 @@ Follow this style: type(scope): brief description, then detailed explanation.
 ```
 
 Examples help Claude understand the desired style and level of detail more clearly than descriptions alone.
+
+## Flowchart Usage
+
+Use flowcharts **only for:**
+- Non-obvious decision points where the wrong path causes a real problem
+- Process loops where an agent might stop too early
+
+**Never use flowcharts for:**
+- Reference material → use tables or lists
+- Linear instructions → use numbered lists
+- Any sequence where every node has exactly one outgoing edge
+
+**Good flowchart** (non-obvious routing decision):
+
+```dot
+digraph deploy_target {
+  "Has kubeconfig?" [shape=diamond];
+  "Use kind-local.md" [shape=box];
+  "Use eks-staging.md" [shape=box];
+  "Has kubeconfig?" -> "Use kind-local.md" [label="yes"];
+  "Has kubeconfig?" -> "Use eks-staging.md" [label="no"];
+}
+```
+
+**Tip:** A flowchart earns its place only when an agent got the decision wrong in baseline testing without it. If the agent navigated correctly without it, the flowchart adds complexity without benefit.
+
