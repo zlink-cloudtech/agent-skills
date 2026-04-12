@@ -2,3 +2,5 @@ AGENTS.md
 node_modules/
 **/dist/
 CHANGELOG.md
+skills/
+skills.local/
