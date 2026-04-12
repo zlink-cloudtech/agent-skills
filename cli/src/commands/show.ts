@@ -197,25 +197,24 @@ export function registerShow(program: Command): void {
 
             await tar.x({ cwd: tmpDir, file: tarballPath });
 
-            // Use readme field if specified, otherwise fall back to SKILL.md
-            const readmeFile = meta.readme ?? "SKILL.md";
-            const readmePath = path.join(tmpDir, readmeFile);
-            let content: string;
-            try {
-              content = await fs.promises.readFile(readmePath, "utf8");
-            } catch {
-              if (meta.readme) {
-                // readme was specified but not found in tarball — fall back to SKILL.md
-                const fallbackPath = path.join(tmpDir, "SKILL.md");
-                content = await fs.promises.readFile(fallbackPath, "utf8").catch(() => "");
-              } else {
-                content = "";
-              }
+            // Use readme field if specified, otherwise fall back to SKILL.md.
+            // If the specified readme is not found, fall back to SKILL.md.
+            const preferredFile = meta.readme ?? "SKILL.md";
+            let displayFile = preferredFile;
+            let content = await fs.promises
+              .readFile(path.join(tmpDir, preferredFile), "utf8")
+              .catch(() => null);
+            if (content === null && meta.readme) {
+              // readme was specified but missing in tarball — fall back to SKILL.md
+              displayFile = "SKILL.md";
+              content = await fs.promises
+                .readFile(path.join(tmpDir, "SKILL.md"), "utf8")
+                .catch(() => null);
             }
             if (content) {
               const preview = content.split("\n").slice(0, 50).join("\n");
               console.log("");
-              console.log(`--- ${readmeFile} preview ---`);
+              console.log(`--- ${displayFile} preview ---`);
               console.log(preview);
             }
           } finally {

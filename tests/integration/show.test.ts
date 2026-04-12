@@ -331,8 +331,8 @@ describe("skillkit show — readme field support", () => {
     const output = await runShow(["show", "anthropics/readme-skill@1.0.0"]);
     expect(output).toMatch(/README\.md preview/i);
     expect(output).toMatch(/Human-readable docs/);
-    // SKILL.md content must NOT be shown as the preview
-    expect(output).not.toMatch(/Just instructions/);
+    // SKILL.md content must NOT be shown as the preview when readme is set
+    expect(output).not.toMatch(/Instructions\./);
   });
 
   it("falls back to SKILL.md when no readme field is set", async () => {
