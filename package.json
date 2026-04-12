@@ -23,7 +23,7 @@
     "sandbox": "bash sandbox/sandbox.sh",
     "sandbox:nb": "bash sandbox/sandbox.sh --no-build",
     "sandbox:kind": "bash sandbox/sandbox.sh --kind",
-    "sandbox:kind:nb": "bash sandbox/sandbox.sh --kind --no-build",
+    "sandbox:kind:nb": "bash sandbox/sandbox.sh --kind --no-build"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
