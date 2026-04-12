@@ -3,24 +3,6 @@ import path from "node:path";
 import readline from "node:readline";
 import type { Command } from "commander";
 
-const README_TEMPLATE = `# My Skills Project
-
-This project uses [skillkit](https://github.com/zlink-cloudtech/agent-skills) to manage AI agent skills.
-
-## Project-local skills
-
-Project-local skills live in \`skills.local/\` and are only used within this project.
-They are not published to the registry.
-
-To add a project-local skill, run:
-
-\`\`\`bash
-skillkit add local:<name>
-\`\`\`
-
-Local skills are installed from \`skills.local/<name>/\` and tracked in \`.skillkit-meta.json\`.
-`;
-
 const SKILL_JSON_TEMPLATE = JSON.stringify(
   {
     name: "<author>/<skill-name>",
@@ -75,19 +57,6 @@ export function registerInit(program: Command): void {
       await fs.promises.mkdir(targetDir, { recursive: true });
 
       await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + "\n", "utf8");
-
-      // Create skills.local/.gitkeep for project-local skills
-      const skillsLocalDir = path.join(targetDir, "skills.local");
-      await fs.promises.mkdir(skillsLocalDir, { recursive: true });
-      await fs.promises.writeFile(path.join(skillsLocalDir, ".gitkeep"), "", "utf8");
-
-      // Create README.md if it doesn't exist
-      const readmePath = path.join(targetDir, "README.md");
-      try {
-        await fs.promises.access(readmePath);
-      } catch {
-        await fs.promises.writeFile(readmePath, README_TEMPLATE, "utf8");
-      }
 
       console.log(`Initialized skill in ${targetDir}`);
     });

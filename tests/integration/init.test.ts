@@ -115,6 +115,9 @@ describe("skillkit init", () => {
     const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
     const manifest = JSON.parse(raw) as Record<string, unknown>;
     expect(manifest.version).toBe("0.1.0");
+
+    // skills.local should NOT be created when overwriting an existing skill
+    await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();
   });
 
   it("AC3c: --force overwrites existing skill.json without prompting", async () => {
@@ -136,6 +139,9 @@ describe("skillkit init", () => {
     const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
     const manifest = JSON.parse(raw) as Record<string, unknown>;
     expect(manifest.version).toBe("0.1.0");
+
+    // skills.local should NOT be created when overwriting an existing skill
+    await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();
   });
 
   it("AC3d: no prompt when skill.json does not exist (even if directory has other files)", async () => {
@@ -157,25 +163,13 @@ describe("skillkit init", () => {
     await expect(fs.promises.access(path.join(skillDir, "skill.json"))).resolves.toBeUndefined();
   });
 
-  it("T032-AC1: scaffolded project contains skills.local/.gitkeep", async () => {
+  it("AC1c: does not create skills.local/ or README.md", async () => {
     const tmpDir = getPath();
-    const skillDir = path.join(tmpDir, "my-skill-with-local");
+    const skillDir = path.join(tmpDir, "my-new-skill-minimal");
 
     await runInit(["init", skillDir]);
 
-    await expect(
-      fs.promises.access(path.join(skillDir, "skills.local", ".gitkeep")),
-    ).resolves.toBeUndefined();
-  });
-
-  it("T032-AC2: scaffolded README.md contains 'Project-local skills' section", async () => {
-    const tmpDir = getPath();
-    const skillDir = path.join(tmpDir, "my-skill-with-readme");
-
-    await runInit(["init", skillDir]);
-
-    const readme = await fs.promises.readFile(path.join(skillDir, "README.md"), "utf8");
-    expect(readme).toMatch(/Project-local skills/i);
-    expect(readme).toMatch(/skillkit add local:/i);
+    await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();
+    await expect(fs.promises.access(path.join(skillDir, "README.md"))).rejects.toThrow();
   });
 });
