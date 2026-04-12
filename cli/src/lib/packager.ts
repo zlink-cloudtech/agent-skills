@@ -32,9 +32,20 @@ export async function packSkill(dir: string): Promise<string> {
   const tempFile = path.join(os.tmpdir(), `skill-${crypto.randomBytes(8).toString("hex")}.tgz`);
   let fileList = manifest.files?.length ? manifest.files : await defaultFileList(dir);
 
-  // Ensure readme is always included, even when manifest.files explicitly lists files
-  if (manifest.readme && !fileList.includes(manifest.readme)) {
-    fileList = [...fileList, manifest.readme];
+  // Ensure readme is always included, even when manifest.files explicitly lists files.
+  // Validate that the readme file actually exists before adding it.
+  if (manifest.readme) {
+    const readmePath = path.join(dir, manifest.readme);
+    try {
+      await fs.promises.access(readmePath);
+    } catch {
+      throw new Error(
+        `readme file "${manifest.readme}" specified in skill.json does not exist in ${dir}`,
+      );
+    }
+    if (!fileList.includes(manifest.readme)) {
+      fileList = [...fileList, manifest.readme];
+    }
   }
 
   await tar.c(
