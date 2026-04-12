@@ -71,7 +71,9 @@ skillkit init my-skill
 skillkit upload ./my-skill
 ```
 
-`skillkit init` creates `skill.json` with `"draft": true`. Remove or set `"draft": false` before uploading to production.
+`skillkit init` creates only `skill.json` (with `"draft": true`). It does **not** create or overwrite `SKILL.md`, so any existing content is preserved. If `skill.json` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
+
+Remove or set `"draft": false` before uploading to production.
 
 ### Batch Install via Sync
 

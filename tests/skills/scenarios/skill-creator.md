@@ -8,9 +8,9 @@ Run each scenario with a **fresh subagent** (no prior knowledge of this skill).
 ## Contents
 - [Scenario 1: Create a new skill](#scenario-1-create-a-new-skill-application)
 - [Scenario 2: Update an existing skill](#scenario-2-update-an-existing-skill-variation)
-- [Scenario 3: When NOT to create](#scenario-3-when-not-to-create-counter-example)
+- [Scenario 3: When NOT to create](#scenario-3-when-not-to-create-a-skill-counter-example)
 - [Scenario 4: Write a description](#scenario-4-write-a-good-description-retrieval)
-- [Scenario 5: Choose the right reference file](#scenario-5-choose-the-right-reference-retrieval)
+- [Scenario 5: Choose the right reference file](#scenario-5-choose-the-right-reference-file-retrieval)
 
 ---
 

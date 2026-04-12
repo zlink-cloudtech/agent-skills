@@ -225,7 +225,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit list [--search]` | List skills in the registry |
 | `skillkit show <ref>` | Show skill versions and metadata |
 | `skillkit upload <dir>` | Package and publish a skill |
-| `skillkit init <dir>` | Scaffold a new skill project |
+| `skillkit init <dir> [--force]` | Scaffold a new skill project (creates `skill.json` only; prompts before overwriting an existing `skill.json`, skipped with `--force`) |
 | `skillkit config set-token <token>` | Persist upload token to `~/.skillkitrc.json` |
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
 | `skillkit config set-release-token <token>` | Persist GitHub Releases bearer token to `~/.skillkitrc.json` (for private repos) |

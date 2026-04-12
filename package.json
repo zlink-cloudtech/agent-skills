@@ -17,13 +17,13 @@
     "brand:check": "npx tsx scripts/brand-check.ts",
     "lint:eslint": "eslint .",
     "lint:prettier": "prettier --check .",
-    "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**' '#AGENTS.md' '#specs/**'",
+    "lint:md": "markdownlint-cli2 '**/*.md' '#**/node_modules/**' '#**/dist/**' '#**/.git/**' '#AGENTS.md' '#specs/**' '#skills/**' '#skills.local/**'",
     "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md",
     "lint:fix": "eslint . --fix && prettier --write .",
     "sandbox": "bash sandbox/sandbox.sh",
     "sandbox:nb": "bash sandbox/sandbox.sh --no-build",
     "sandbox:kind": "bash sandbox/sandbox.sh --kind",
-    "sandbox:kind:nb": "bash sandbox/sandbox.sh --kind --no-build",
+    "sandbox:kind:nb": "bash sandbox/sandbox.sh --kind --no-build"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

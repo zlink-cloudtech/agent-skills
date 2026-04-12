@@ -282,9 +282,10 @@ skillkit init ./my-skill/
 Generates:
 ```
 my-skill/
-├── skill.json   ← manifest with placeholder fields (version: "0.1.0", draft: true)
-└── SKILL.md     ← skill documentation template
+└── skill.json   ← manifest with placeholder fields (version: "0.1.0", draft: true)
 ```
+
+`skillkit init` creates only `skill.json`. It does **not** create or overwrite `SKILL.md`, so any existing content is preserved. If `skill.json` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
 
 Edit `skill.json` — fill in all fields and set `draft: false` when ready to publish:
 ```json
