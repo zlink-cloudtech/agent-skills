@@ -256,15 +256,17 @@ describe("local-scanner scanLocalSkills", () => {
     const tmpDir = getPath();
     const localSkillsDir = path.join(tmpDir, "skills.local");
 
-    // Create 50 valid skills
-    for (let i = 0; i < 50; i++) {
-      const skillDir = path.join(localSkillsDir, `perf-skill-${i}`);
-      await fs.promises.mkdir(skillDir, { recursive: true });
-      await fs.promises.writeFile(
-        path.join(skillDir, "skill.json"),
-        JSON.stringify({ name: `perf-skill-${i}`, version: "1.0.0" }),
-      );
-    }
+    // Create 50 valid skills in parallel to avoid sequential I/O delay
+    await Promise.all(
+      Array.from({ length: 50 }, async (_, i) => {
+        const skillDir = path.join(localSkillsDir, `perf-skill-${i}`);
+        await fs.promises.mkdir(skillDir, { recursive: true });
+        await fs.promises.writeFile(
+          path.join(skillDir, "skill.json"),
+          JSON.stringify({ name: `perf-skill-${i}`, version: "1.0.0" }),
+        );
+      }),
+    );
 
     const start = performance.now();
     const results = await scanLocalSkills(tmpDir);
