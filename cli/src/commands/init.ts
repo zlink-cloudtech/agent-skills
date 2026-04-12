@@ -3,6 +3,24 @@ import path from "node:path";
 import readline from "node:readline";
 import type { Command } from "commander";
 
+const README_TEMPLATE = `# My Skills Project
+
+This project uses [skillkit](https://github.com/zlink-cloudtech/agent-skills) to manage AI agent skills.
+
+## Project-local skills
+
+Project-local skills live in \`skills.local/\` and are only used within this project.
+They are not published to the registry.
+
+To add a project-local skill, run:
+
+\`\`\`bash
+skillkit add local:<name>
+\`\`\`
+
+Local skills are installed from \`skills.local/<name>/\` and tracked in \`.skillkit-meta.json\`.
+`;
+
 const SKILL_JSON_TEMPLATE = JSON.stringify(
   {
     name: "<author>/<skill-name>",
@@ -27,32 +45,6 @@ async function confirm(prompt: string): Promise<boolean> {
   });
 }
 
-const README_TEMPLATE = `# Skill Project
-
-This project contains skills for AI agents.
-
-## Usage
-
-Install a skill using [skillkit](https://github.com/zlink-cloudtech/agent-skills):
-
-\`\`\`bash
-skillkit download <author>/<skill-name>
-\`\`\`
-
-## Project-local skills
-
-You can store project-specific skills in the \`skills.local/\` directory.
-These are not published to the registry and are only available within this project.
-
-\`\`\`bash
-# Add a local skill reference to .skillkit.yaml
-skillkit add local:<skill-name>
-
-# Install all skills defined in .skillkit.yaml
-skillkit sync
-\`\`\`
-`;
-
 /** skillkit init <dir> */
 export function registerInit(program: Command): void {
   program
@@ -73,9 +65,7 @@ export function registerInit(program: Command): void {
       }
 
       if (skillJsonExists && !opts.force) {
-        const ok = await confirm(
-          `"${skillJsonPath}" already exists. Overwrite? (y/N) `,
-        );
+        const ok = await confirm(`"${skillJsonPath}" already exists. Overwrite? (y/N) `);
         if (!ok) {
           console.log("Aborted.");
           return;
@@ -85,6 +75,20 @@ export function registerInit(program: Command): void {
       await fs.promises.mkdir(targetDir, { recursive: true });
 
       await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + "\n", "utf8");
+
+      // Create skills.local/.gitkeep for project-local skills
+      const skillsLocalDir = path.join(targetDir, "skills.local");
+      await fs.promises.mkdir(skillsLocalDir, { recursive: true });
+      await fs.promises.writeFile(path.join(skillsLocalDir, ".gitkeep"), "", "utf8");
+
+      // Create README.md if it doesn't exist
+      const readmePath = path.join(targetDir, "README.md");
+      try {
+        await fs.promises.access(readmePath);
+      } catch {
+        await fs.promises.writeFile(readmePath, README_TEMPLATE, "utf8");
+      }
+
       console.log(`Initialized skill in ${targetDir}`);
     });
 }
