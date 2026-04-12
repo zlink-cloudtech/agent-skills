@@ -203,15 +203,34 @@ For each concrete example, analyze:
 | Same boilerplate each time | `assets/` (e.g., `assets/hello-world/` template) |
 | Re-discovering schemas/specs each time | `references/` (e.g., `references/schema.md`) |
 
+**Script identification checklist** — for every helper function or recurring code block, ask:
+- "Will an agent rewrite this function from scratch each time?" → Yes → `scripts/`
+- "Is this a deterministic, reusable utility with no agent reasoning required?" → Yes → `scripts/`
+
+Default to extracting reusable code to `scripts/` rather than embedding it inline in SKILL.md.
+
 ### Step 3: Initialize the Skill
 
-Skip if updating an existing skill.
+At this point, it is time to actually create the skill.
+
+Skip this step only if the skill being developed already exists, and iteration or packaging is needed. In this case, continue to the next step.
+
+When creating a new skill from scratch, always run the `init_skill.py` script. The script conveniently generates a new template skill directory that automatically includes everything a skill requires, making the skill creation process much more efficient and reliable.
+
+Usage:
 
 ```bash
 scripts/init_skill.py <skill-name> --path <output-directory>
 ```
 
-Creates a template skill directory with SKILL.md, and example `scripts/`, `references/`, `assets/` directories. Delete any example files not needed.
+The script:
+
+- Creates the skill directory at the specified path
+- Generates a SKILL.md template with proper frontmatter and TODO placeholders
+- Creates example resource directories: `scripts/`, `references/`, and `assets/`
+- Adds example files in each directory that can be customized or deleted
+
+After initialization, customize or remove the generated SKILL.md and example files as needed.
 
 ### Step 4: Write the Skill
 
@@ -232,6 +251,8 @@ description: Extract text and tables from PDF files, fill forms, merge documents
 # BAD — summarizes workflow
 description: Use when executing plans - dispatches subagent per task with code review between tasks
 ```
+
+**Self-check before moving on:** Read each sentence in your description and ask: "Does this describe WHEN to use the skill (good) or HOW it works / what it covers (bad)?" Delete any sentence that answers "how" or "what it covers".
 
 For full guidelines (naming, third-person rules, technology-agnostic triggers, examples), see [references/writing-guide.md](references/writing-guide.md).
 
@@ -284,6 +305,8 @@ See [references/testing-skills.md](references/testing-skills.md) for the complet
 See [references/testing-example.md](references/testing-example.md) for a complete worked RED-GREEN-REFACTOR example.
 
 ### Step 6: Package the Skill
+
+**BLOCKING: Do not end your turn without completing packaging.** Skipping this step means the skill has never been validated and cannot be distributed.
 
 ```bash
 scripts/package_skill.py <path/to/skill-folder> [output-dir]
