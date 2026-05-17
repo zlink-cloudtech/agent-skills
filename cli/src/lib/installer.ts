@@ -51,10 +51,12 @@ export async function downloadExtractRecord(params: {
   installDir: string;
   skillsBase: string;
   ref: string;
+  /** Override the meta store key (default: `name`). Use for namespaced agents (e.g. "author/name"). */
+  metaKey?: string;
 }): Promise<void> {
-  const { skillsBase, ref, name, version } = params;
+  const { skillsBase, ref, name, version, metaKey } = params;
   await downloadExtract(params);
-  await setInstalledEntry(skillsBase, name, {
+  await setInstalledEntry(skillsBase, metaKey ?? name, {
     ref,
     version,
     installedAt: new Date().toISOString(),

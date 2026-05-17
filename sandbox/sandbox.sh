@@ -23,6 +23,7 @@ SANDBOX_PORT=13000
 SANDBOX_TOKEN="sandbox-dev-token"
 BUILD=true
 KIND_MODE=false
+CN_MODE=false
 KIND_CLUSTER_NAME="skillkit-sandbox"
 BACKEND_IMAGE="skills-registry-sandbox:local"
 
@@ -45,6 +46,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-build) BUILD=false; shift ;;
     --kind)     KIND_MODE=true; shift ;;
+    --cn)       CN_MODE=true; shift ;;
     --port) SANDBOX_PORT="$2"; shift 2 ;;
     --kubectl-url) KUBECTL_URL="$2"; shift 2 ;;
     --helm-url)    HELM_URL="$2"; shift 2 ;;
@@ -53,6 +55,7 @@ while [[ $# -gt 0 ]]; do
       echo ""
       echo "  --no-build          Skip pnpm build (re-uses existing dist/). Still re-packs the CLI."
       echo "  --kind              Deploy backend via kind cluster + Helm chart (validates charts)."
+      echo "  --cn                Use China mirrors: TUNA (apt) + npmmirror (npm) inside the image."
       echo "  --port <n>          Local registry port (default: 13000)."
       echo "  --kubectl-url <url> URL to download kubectl binary at image build time."
       echo "                      Accepted schemes: http://, https://, file://."
@@ -225,16 +228,20 @@ TGZ_HASH=$(sha256sum "$TGZ_PATH" | awk '{print $1}' | head -c 12)
 #
 # The -kind- infix ensures default and kind images never collide in the local cache,
 # even when built from the same CLI source. Tool source changes bust only kind tags.
+# Append -cn suffix so CN and non-CN builds cache independently
+CN_SUFFIX=""
+[[ "$CN_MODE" == true ]] && CN_SUFFIX="-cn"
+
 if [[ "$KIND_MODE" == true ]]; then
   KUBE_TAG="default"
   HELM_TAG="default"
   prepare_tool_binaries  # sets KUBE_TAG, HELM_TAG, KUBECTL_SUPPLIED, HELM_SUPPLIED
-  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-kind-k${KUBE_TAG}-h${HELM_TAG}"
+  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-kind-k${KUBE_TAG}-h${HELM_TAG}${CN_SUFFIX}"
 else
   # Write empty placeholder files so Dockerfile COPY never fails even in default mode
   > "$REPO_ROOT/sandbox/__kubectl_local"
   > "$REPO_ROOT/sandbox/__helm_local"
-  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}"
+  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}${CN_SUFFIX}"
 fi
 
 # --- Phase 4: Docker build (skipped on cache hit) ---
@@ -264,6 +271,7 @@ else
   echo "▶ Building sandbox Docker image (${IMAGE_TAG})..."
   docker build \
     --build-arg "TGZ_NAME=$TGZ_NAME" \
+    --build-arg "CN_MODE=$CN_MODE" \
     "${KIND_BUILD_ARGS[@]}" \
     -f "$REPO_ROOT/sandbox/Dockerfile" \
     -t "$IMAGE_TAG" \

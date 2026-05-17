@@ -7,7 +7,7 @@ import { setInstalledEntry } from "./meta-store.js";
 import { installFromLocalSkillsDir } from "./local-install.js";
 import { select, checkbox, confirm } from "@inquirer/prompts";
 import type { AgentName } from "./agent-paths.js";
-import { AGENT_PATHS } from "./agent-paths.js";
+import { AGENT_PATHS, resolveSkillInstallDir, resolveMetaKey } from "./agent-paths.js";
 import type { SkillCatalogEntry } from "./catalog.js";
 import type { InteractiveDownloadSession } from "./interactive-session.js";
 import { RegistryClient } from "./registry-client.js";
@@ -162,7 +162,13 @@ export async function runConfirmStep(
 export async function installSelectedSkills(
   session: InteractiveDownloadSession,
   entries: SkillCatalogEntry[],
-  opts: { client: RegistryClient; skillsBase: string; force?: boolean; cwd?: string },
+  opts: {
+    client: RegistryClient;
+    skillsBase: string;
+    force?: boolean;
+    cwd?: string;
+    agent?: string;
+  },
 ): Promise<InstallationOutcome[]> {
   const cwd = opts.cwd ?? process.cwd();
 
@@ -174,10 +180,18 @@ export async function installSelectedSkills(
     installDir: string;
     source: "registry" | "local";
     localPath?: string;
+    metaKey: string;
   };
   const downloadResults = await Promise.allSettled(
     entries.map(async (entry): Promise<DownloadResult> => {
-      const installDir = path.join(opts.skillsBase, entry.name);
+      const installDir =
+        entry.source === "local"
+          ? path.join(opts.skillsBase, entry.name)
+          : resolveSkillInstallDir(entry.author, entry.name, opts.skillsBase, opts.agent);
+      const metaKey =
+        entry.source === "local"
+          ? entry.name
+          : resolveMetaKey(entry.author, entry.name, opts.agent);
 
       // Route local entries to local copy path (T021-T022)
       if (entry.source === "local" && entry.localPath) {
@@ -198,6 +212,7 @@ export async function installSelectedSkills(
           installDir,
           source: "local",
           localPath: entry.localPath,
+          metaKey: entry.name,
         };
       }
 
@@ -214,7 +229,7 @@ export async function installSelectedSkills(
         sha256: (meta as { sha256: string }).sha256,
         installDir,
       });
-      return { ref: entry.ref, name, version, installDir, source: "registry" };
+      return { ref: entry.ref, name, version, installDir, source: "registry", metaKey };
     }),
   );
 
@@ -223,10 +238,10 @@ export async function installSelectedSkills(
   for (let i = 0; i < downloadResults.length; i++) {
     const result = downloadResults[i];
     if (result.status === "fulfilled") {
-      const { ref, name, version, installDir, source } = result.value;
+      const { ref, version, installDir, source, metaKey } = result.value;
       // Local entries already wrote meta inside installFromLocalSkillsDir; registry entries need it here
       if (source !== "local") {
-        await setInstalledEntry(opts.skillsBase, name, {
+        await setInstalledEntry(opts.skillsBase, metaKey, {
           ref,
           version,
           installedAt: new Date().toISOString(),

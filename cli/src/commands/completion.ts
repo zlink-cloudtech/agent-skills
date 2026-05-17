@@ -92,7 +92,7 @@ _skillkit_completion() {
     download)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo costrict" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes" -- "\${cur}"))
           return 0
           ;;
         --output)
@@ -159,7 +159,7 @@ _skillkit_completion() {
     add)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo costrict" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes" -- "\${cur}"))
           return 0
           ;;
         --config)
@@ -199,7 +199,7 @@ _skillkit_completion() {
     installed)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo costrict" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes" -- "\${cur}"))
           return 0
           ;;
         --output)
@@ -334,7 +334,7 @@ _skillkit() {
         add)
           _arguments \\
             '*:skill ref:_skillkit_complete_all_refs' \\
-            '--agent[per-skill agent override]:agent:(copilot claude roo costrict)' \\
+            '--agent[per-skill agent override]:agent:(copilot claude roo costrict hermes)' \\
             '--config[path to config file]:file:_files'
           ;;
         sync)
@@ -425,11 +425,11 @@ complete -c skillkit -n "__fish_seen_subcommand_from show; and not string match 
 complete -c skillkit -n "__fish_seen_subcommand_from add; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_all_refs)" -d "Skill ref" -f
 
 # add options (with deduplication)
-complete -c skillkit -n "__fish_seen_subcommand_from add; and not __fish_option_seen --agent"   -l agent  -d "Per-skill agent override" -a "copilot claude roo costrict"
+complete -c skillkit -n "__fish_seen_subcommand_from add; and not __fish_option_seen --agent"   -l agent  -d "Per-skill agent override" -a "copilot claude roo costrict hermes"
 complete -c skillkit -n "__fish_seen_subcommand_from add; and not __fish_option_seen --config"  -l config -d "Path to config file" -F
 
 # download options (with deduplication)
-complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"
+complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict hermes"
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --output"  -l output -d "Custom install path" -F
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --global"  -l global -d "Install to global home-directory path"
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installation"
@@ -462,7 +462,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_sub
 complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-protocol" -a "github-release npm-registry" -d "Update-checker protocol"
 
 # installed options (with deduplication)
-complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict"
+complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --agent"   -l agent  -d "Target agent" -a "copilot claude roo costrict hermes"
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --output"  -l output -d "Custom skills path" -F
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --global"  -l global -d "List globally installed skills"
 
@@ -543,7 +543,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
     return
   }
 
-  $agentValues = @('copilot', 'claude', 'roo', 'costrict')
+  $agentValues = @('copilot', 'claude', 'roo', 'costrict', 'hermes')
 
   switch ($subcommand) {
     'download' {

@@ -4,7 +4,7 @@ import type { Command } from "commander";
 import { parseRef } from "../types/index.js";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
-import { resolveSkillsBase } from "../lib/agent-paths.js";
+import { resolveSkillsBase, resolveSkillInstallDir, resolveMetaKey } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
 import { getInstalledVersion, readMeta } from "../lib/meta-store.js";
 import { downloadExtractRecord } from "../lib/installer.js";
@@ -39,12 +39,12 @@ type DownloadOpts = {
   global?: boolean;
 };
 
-/** skillkit download [author/name[@version]] [--agent copilot|claude|roo|costrict] [--output <path>] [--global] [--force] */
+/** skillkit download [author/name[@version]] [--agent copilot|claude|roo|costrict|hermes] [--output <path>] [--global] [--force] */
 export function registerDownload(program: Command): void {
   program
     .command("download [ref]")
     .description("Download and install a skill (interactive mode when no ref given)")
-    .option("--agent <name>", "target agent (copilot | claude | roo | costrict)")
+    .option("--agent <name>", "target agent (copilot | claude | roo | costrict | hermes)")
     .option("--output <path>", "custom install path (overrides --agent)")
     .option("--global", "install to global home-directory path instead of project-local")
     .option("--force", "overwrite existing installation")
@@ -200,7 +200,13 @@ export function registerDownload(program: Command): void {
         const config = await readConfig();
         const client = new RegistryClient(config.registry, config.token || undefined);
 
-        const installDir = path.join(skillsBase, skillRef.name);
+        const installDir = resolveSkillInstallDir(
+          skillRef.author,
+          skillRef.name,
+          skillsBase,
+          agentName,
+        );
+        const metaKey = resolveMetaKey(skillRef.author, skillRef.name, agentName);
 
         // Resolve version: use specified or fetch latest
         let resolvedVersion: string;
@@ -236,7 +242,7 @@ export function registerDownload(program: Command): void {
 
         // Skip if the same version is already installed AND the directory exists (unless --force)
         if (!opts.force) {
-          const installedVersion = await getInstalledVersion(skillsBase, skillRef.name);
+          const installedVersion = await getInstalledVersion(skillsBase, metaKey);
           if (installedVersion === resolvedVersion) {
             try {
               await fs.promises.access(installDir);
@@ -277,6 +283,7 @@ export function registerDownload(program: Command): void {
           installDir,
           skillsBase,
           ref: `${skillRef.author}/${skillRef.name}`,
+          metaKey,
         });
         process.stdout.write(
           `✓ Installed ${skillRef.author}/${skillRef.name}@${resolvedVersion} → ${installDir}\n`,
@@ -383,6 +390,7 @@ async function runInteractiveBranch(opts: DownloadOpts): Promise<void> {
       client,
       skillsBase: resolvedSkillsBase,
       force: opts.force,
+      agent: selectedAgent,
     });
     session = transitionTo(session, outcomes.every((o) => o.success) ? "completed" : "failed");
 

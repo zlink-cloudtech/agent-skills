@@ -1,5 +1,23 @@
 FROM node:20-slim
 
+# ── China mirror support ─────────────────────────────────────────────────────
+# CN_MODE=true → replace Debian apt sources with TUNA mirror and set npm
+# registry to npmmirror for significantly faster downloads inside China.
+ARG CN_MODE=false
+# Use HTTP (not HTTPS) for the TUNA mirror: node:20-slim has no ca-certificates
+# pre-installed, so HTTPS would fail the very first apt-get update.  HTTP is
+# acceptable here because apt verifies packages via GPG signatures, not TLS.
+RUN if [ "$CN_MODE" = "true" ]; then \
+      sed -i \
+        -e 's|http://deb.debian.org/debian|http://mirrors.tuna.tsinghua.edu.cn/debian|g' \
+        -e 's|http://security.debian.org/debian-security|http://mirrors.tuna.tsinghua.edu.cn/debian-security|g' \
+        /etc/apt/sources.list 2>/dev/null || true; \
+      find /etc/apt/sources.list.d -name '*.sources' -exec sed -i \
+        -e 's|http://deb.debian.org/debian|http://mirrors.tuna.tsinghua.edu.cn/debian|g' \
+        -e 's|http://security.debian.org/debian-security|http://mirrors.tuna.tsinghua.edu.cn/debian-security|g' \
+        {} + 2>/dev/null || true; \
+    fi
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        bash-completion \
@@ -48,6 +66,8 @@ RUN if [ "$KIND_MODE" = "true" ]; then \
 
 ARG TGZ_NAME
 COPY ${TGZ_NAME} /tmp/skillkit.tgz
+# Use npmmirror in China mode so npm install resolves dependencies faster.
+RUN if [ "$CN_MODE" = "true" ]; then npm config set registry https://registry.npmmirror.com; fi
 RUN npm install -g /tmp/skillkit.tgz && rm /tmp/skillkit.tgz
 
 COPY entrypoint.sh /entrypoint.sh

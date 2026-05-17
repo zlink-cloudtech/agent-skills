@@ -10,6 +10,7 @@ const CANONICAL_AGENT_PATHS: Record<string, string> = {
   copilot: ".github/skills",
   claude: ".claude/skills",
   roo: ".roo/skills",
+  hermes: ".hermes/skills",
 };
 
 /**
@@ -20,7 +21,14 @@ const CANONICAL_AGENT_GLOBAL_PATHS: Record<string, string> = {
   copilot: path.join(os.homedir(), ".copilot", "skills"),
   claude: path.join(os.homedir(), ".claude", "skills"),
   roo: path.join(os.homedir(), ".roo", "skills"),
+  hermes: path.join(os.homedir(), ".hermes", "skills"),
 };
+
+/**
+ * Agents that install skills under a namespaced sub-directory structure:
+ * `<skillsBase>/<author>/<name>/` instead of the default `<skillsBase>/<name>/`.
+ */
+export const NAMESPACED_AGENTS: Set<string> = new Set(["hermes"]);
 
 /**
  * Agent aliases: maps an alias name to its canonical agent.
@@ -85,7 +93,32 @@ export function resolveInstallPath(
   opts: { agent?: AgentName; output?: string; global?: boolean },
 ): string {
   const base = resolveSkillsBase(opts);
-  return `${base}/${name}`;
+  return NAMESPACED_AGENTS.has(opts.agent ?? "") ? `${base}/${author}/${name}` : `${base}/${name}`;
+}
+
+/**
+ * Resolve the install directory for a single skill given a pre-computed skillsBase.
+ * For namespaced agents (e.g. hermes), returns `<skillsBase>/<author>/<name>`.
+ * For all other agents (and when agent is unknown/undefined), returns `<skillsBase>/<name>`.
+ */
+export function resolveSkillInstallDir(
+  author: string,
+  name: string,
+  skillsBase: string,
+  agent?: string,
+): string {
+  return NAMESPACED_AGENTS.has(agent ?? "")
+    ? path.join(skillsBase, author, name)
+    : path.join(skillsBase, name);
+}
+
+/**
+ * Resolve the meta store key for a skill.
+ * Namespaced agents use "<author>/<name>" to avoid collisions between
+ * same-named skills from different authors.
+ */
+export function resolveMetaKey(author: string, name: string, agent?: string): string {
+  return NAMESPACED_AGENTS.has(agent ?? "") ? `${author}/${name}` : name;
 }
 
 /**
