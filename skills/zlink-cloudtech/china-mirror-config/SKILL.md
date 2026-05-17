@@ -28,6 +28,7 @@ Follow this unified workflow for all requests:
 
 - **[TUNA Navigation & General Rules](references/index.md)**: How to find help pages, URL patterns, and safety rules.
 - **[Ubuntu Configuration](references/ubuntu.md)**: Specifics for Ubuntu `sources.list`/`ubuntu.sources`, version handling, and security repos.
+- **[Debian Configuration](references/debian.md)**: Specifics for Debian `sources.list`/`debian.sources`, version/component handling, and security repos.
 - **[Python (PyPI) Configuration](references/python.md)**: Guidelines for `pip`, `pdm`, `poetry`, and `uv`.
 - **[Generic Playbook](references/generic-playbook.md)**: How to handle software not covered by specific reference docs (fallback procedure).
 

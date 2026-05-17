@@ -1,6 +1,6 @@
 {
   "name": "zlink-cloudtech/china-mirror-config",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "在中国网络环境下，基于清华 TUNA help 页面，为各类软件源、包管理器或系统镜像进行导航、决策、配置预览与确认后执行。",
   "author": "zlink-cloudtech",
   "tags": ["mirror", "china", "network", "configuration", "tuna"],
