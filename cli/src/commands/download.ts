@@ -277,6 +277,7 @@ export function registerDownload(program: Command): void {
           installDir,
           skillsBase,
           ref: `${skillRef.author}/${skillRef.name}`,
+          readmeFile: (meta as { readme?: string }).readme,
         });
         process.stdout.write(
           `✓ Installed ${skillRef.author}/${skillRef.name}@${resolvedVersion} → ${installDir}\n`,

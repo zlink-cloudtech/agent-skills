@@ -157,6 +157,7 @@ skillkit completion fish > ~/.config/fish/completions/skillkit.fish
   "tags": ["tag1"],
   "license": "MIT",
   "files": ["SKILL.md", "references/"], // optional: explicit include list
+  "readme": "README.md",                 // optional: human-readable README shown by `skillkit show`
   "draft": true                          // optional: prompts confirmation on upload
 }
 ```

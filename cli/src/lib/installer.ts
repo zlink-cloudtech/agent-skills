@@ -21,14 +21,16 @@ export async function downloadExtract(params: {
   version: string;
   sha256: string;
   installDir: string;
+  readmeFile?: string;
 }): Promise<void> {
-  const { client, author, name, version, sha256, installDir } = params;
+  const { client, author, name, version, sha256, installDir, readmeFile } = params;
   const stream = await client.downloadTarball(author, name, version);
   const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.tgz`);
   try {
     const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
     await pipeline(nodeStream, fs.createWriteStream(tempPath));
-    await extractSkill(tempPath, installDir, sha256, ["skill.json"]);
+    const excludeFiles = readmeFile ? ["skill.json", readmeFile] : ["skill.json"];
+    await extractSkill(tempPath, installDir, sha256, excludeFiles);
   } finally {
     await fs.promises.rm(tempPath, { force: true });
   }
@@ -51,6 +53,7 @@ export async function downloadExtractRecord(params: {
   installDir: string;
   skillsBase: string;
   ref: string;
+  readmeFile?: string;
 }): Promise<void> {
   const { skillsBase, ref, name, version } = params;
   await downloadExtract(params);

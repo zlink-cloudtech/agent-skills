@@ -1476,3 +1476,92 @@ describe("skillkit download — skills.local/ support (T015)", () => {
     expect(exists).toBe(false);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// README exclusion: readme field in skill.json must not appear in install dir
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("skillkit download — readme field exclusion", () => {
+  const { getPath } = useTempDir();
+
+  let server: { baseUrl: string; close: () => Promise<void> };
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(async () => {
+    envBackup = { ...process.env };
+    vi.clearAllMocks();
+
+    const tmpDir = getPath();
+    const storageDir = path.join(tmpDir, "storage");
+
+    // Build a skill that has a README.md and declares it via the "readme" field
+    const skillSrcDir = path.join(tmpDir, "skill-src");
+    await fs.promises.mkdir(skillSrcDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "skill.json"),
+      JSON.stringify({
+        name: "anthropics/readme-skill",
+        version: "1.0.0",
+        description: "Skill with readme",
+        author: "anthropics",
+        tags: ["test"],
+        license: "MIT",
+        readme: "README.md",
+      }),
+    );
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "SKILL.md"),
+      "# readme-skill\nInstructions.\n",
+    );
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "README.md"),
+      "# readme-skill README\nHuman-readable docs.\n",
+    );
+
+    const tarball = await packSkill(skillSrcDir);
+    const storage = new StorageService(storageDir);
+    const rawManifest = JSON.parse(
+      await fs.promises.readFile(path.join(skillSrcDir, "skill.json"), "utf8"),
+    ) as SkillManifest;
+    await storage.saveSkill(rawManifest, tarball);
+    await fs.promises.unlink(tarball);
+
+    process.env.STORAGE_DIR = storageDir;
+    process.env.REGISTRY_TOKEN = "test-token";
+    server = await startMockServer();
+    process.env.SKILLKIT_REGISTRY = server.baseUrl;
+    process.env.SKILLKIT_TOKEN = "test-token";
+  });
+
+  afterEach(async () => {
+    await server?.close();
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+    vi.clearAllMocks();
+  });
+
+  async function runDownload(args: string[]): Promise<void> {
+    const program = new Command().exitOverride();
+    registerDownload(program);
+    await program.parseAsync(["node", "skillkit", ...args]);
+  }
+
+  it("README.md is excluded from install dir; SKILL.md is present", async () => {
+    const tmpDir = getPath();
+    const outputPath = path.join(tmpDir, "skills-out");
+
+    vi.mocked(runInteractiveAgentSelect).mockResolvedValueOnce("copilot");
+    await runDownload(["download", "anthropics/readme-skill@1.0.0", "--output", outputPath]);
+
+    const installDir = path.join(outputPath, "readme-skill");
+    // SKILL.md must be present
+    await expect(fs.promises.access(path.join(installDir, "SKILL.md"))).resolves.toBeUndefined();
+    // skill.json must NOT be present
+    await expect(fs.promises.access(path.join(installDir, "skill.json"))).rejects.toThrow();
+    // README.md must NOT be present (excluded by readme field)
+    await expect(fs.promises.access(path.join(installDir, "README.md"))).rejects.toThrow();
+  });
+});

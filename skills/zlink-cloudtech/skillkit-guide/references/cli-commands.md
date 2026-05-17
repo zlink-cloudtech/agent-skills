@@ -56,7 +56,7 @@ skillkit list --search mcp
 
 ## `skillkit show <ref>`
 
-Display all versions and metadata for a skill. For local skills, shows `skill.json` metadata, a `Location:` line, and a `[local]` label.
+Display all versions and metadata for a skill. For local skills, shows `skill.json` metadata, a `Location:` line, and a `[local]` label. When a specific version is requested (`<ref>@<version>`), the content of the skill's `readme` file (or `SKILL.md` if no `readme` is set) is displayed as a preview.
 
 **Arguments:**
 - `<ref>` — `<author>/<name>` or `<name>` (for local-only skills)
@@ -66,6 +66,7 @@ Display all versions and metadata for a skill. For local skills, shows `skill.js
 **Example:**
 ```bash
 skillkit show anthropics/mcp-builder
+skillkit show anthropics/mcp-builder@1.0.0   # shows README.md (or SKILL.md) preview
 skillkit show my-tool    # local skill lookup
 ```
 
@@ -87,6 +88,8 @@ Package and publish a skill to the registry.
 
 **Notes:**
 - If `skill.json` has `"draft": true`, the CLI prompts for confirmation before uploading.
+- If `skill.json` specifies a `"readme"` field (e.g. `"readme": "README.md"`), that file is packaged into the tarball but is **not** extracted when the skill is installed. It is only shown by `skillkit show <ref>@<version>`.
+- When `"files"` is specified together with `"readme"`, the readme file is automatically added to the package even if it is not listed in `"files"`.
 - Requires a valid auth token (set via `skillkit config set-token` or `SKILLKIT_TOKEN`).
 
 **Example:**

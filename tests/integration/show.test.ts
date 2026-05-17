@@ -225,3 +225,209 @@ describe("skillkit show — local skill support (T030)", () => {
     expect(stderr).toMatch(/not found|unknown/i);
   });
 });
+
+describe("skillkit show — readme field support", () => {
+  const { getPath } = useTempDir();
+
+  let server: { baseUrl: string; close: () => Promise<void> };
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(async () => {
+    envBackup = { ...process.env };
+
+    const tmpDir = getPath();
+    const storageDir = path.join(tmpDir, "storage");
+    const storage = new StorageService(storageDir);
+
+    // Build a skill with README.md declared via the "readme" field
+    const skillSrcDir = path.join(tmpDir, "skill-src");
+    await fs.promises.mkdir(skillSrcDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "skill.json"),
+      JSON.stringify({
+        name: "anthropics/readme-skill",
+        version: "1.0.0",
+        description: "Skill with readme",
+        author: "anthropics",
+        tags: ["test"],
+        license: "MIT",
+        readme: "README.md",
+      }),
+    );
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "SKILL.md"),
+      "# readme-skill\nInstructions.\n",
+    );
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "README.md"),
+      "# readme-skill README\nHuman-readable docs.\n",
+    );
+
+    // Also seed a skill WITHOUT a readme field (fallback to SKILL.md)
+    const noReadmeSkillDir = path.join(tmpDir, "skill-src-no-readme");
+    await fs.promises.mkdir(noReadmeSkillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(noReadmeSkillDir, "skill.json"),
+      JSON.stringify({
+        name: "anthropics/no-readme-skill",
+        version: "1.0.0",
+        description: "Skill without readme field",
+        author: "anthropics",
+        tags: ["test"],
+        license: "MIT",
+      }),
+    );
+    await fs.promises.writeFile(
+      path.join(noReadmeSkillDir, "SKILL.md"),
+      "# no-readme-skill\nJust instructions.\n",
+    );
+
+    const { packSkill: packIt } = await import("../../cli/src/lib/packager.js");
+    const tarball1 = await packIt(skillSrcDir);
+    const tarball2 = await packIt(noReadmeSkillDir);
+
+    const m1 = JSON.parse(
+      await fs.promises.readFile(path.join(skillSrcDir, "skill.json"), "utf8"),
+    ) as SkillManifest;
+    const m2 = JSON.parse(
+      await fs.promises.readFile(path.join(noReadmeSkillDir, "skill.json"), "utf8"),
+    ) as SkillManifest;
+
+    await storage.saveSkill(m1, tarball1);
+    await storage.saveSkill(m2, tarball2);
+
+    process.env.STORAGE_DIR = storageDir;
+    process.env.REGISTRY_TOKEN = "test-token";
+    server = await startMockServer();
+    process.env.SKILLKIT_REGISTRY = server.baseUrl;
+    process.env.SKILLKIT_TOKEN = "test-token";
+  });
+
+  afterEach(async () => {
+    await server?.close();
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+  });
+
+  async function runShow(args: string[]): Promise<string> {
+    let output = "";
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => {
+      output += a.join(" ") + "\n";
+    });
+    try {
+      const program = new Command().exitOverride();
+      registerShow(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output;
+  }
+
+  it("shows README.md content when readme field is set in skill.json", async () => {
+    const output = await runShow(["show", "anthropics/readme-skill@1.0.0"]);
+    expect(output).toMatch(/README\.md preview/i);
+    expect(output).toMatch(/Human-readable docs/);
+    // SKILL.md content must NOT be shown as the preview when readme is set
+    expect(output).not.toMatch(/Instructions\./);
+  });
+
+  it("falls back to SKILL.md when no readme field is set", async () => {
+    const output = await runShow(["show", "anthropics/no-readme-skill@1.0.0"]);
+    expect(output).toMatch(/SKILL\.md preview/i);
+    expect(output).toMatch(/Just instructions/);
+  });
+});
+
+describe("skillkit show — readme fallback when readme file missing from tarball", () => {
+  const { getPath } = useTempDir();
+
+  let server: { baseUrl: string; close: () => Promise<void> };
+  let envBackup: NodeJS.ProcessEnv;
+
+  beforeEach(async () => {
+    envBackup = { ...process.env };
+
+    const tmpDir = getPath();
+    const storageDir = path.join(tmpDir, "storage");
+    const storage = new StorageService(storageDir);
+
+    // Build a tarball that has SKILL.md but NOT README.md, yet the manifest declares readme: "README.md"
+    const skillSrcDir = path.join(tmpDir, "skill-src");
+    await fs.promises.mkdir(skillSrcDir, { recursive: true });
+    // skill.json without readme field so packSkill won't require README.md
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "skill.json"),
+      JSON.stringify({
+        name: "anthropics/missing-readme-skill",
+        version: "1.0.0",
+        description: "Skill with missing readme in tarball",
+        author: "anthropics",
+        tags: ["test"],
+        license: "MIT",
+      }),
+    );
+    await fs.promises.writeFile(
+      path.join(skillSrcDir, "SKILL.md"),
+      "# missing-readme-skill\nFallback content.\n",
+    );
+    // Pack without readme (tarball has only SKILL.md + skill.json)
+    const tarballPath = await packSkill(skillSrcDir);
+
+    // Save with a manifest that claims readme: "README.md" — the tarball doesn't have it
+    const manifest: SkillManifest = {
+      name: "anthropics/missing-readme-skill",
+      version: "1.0.0",
+      description: "Skill with missing readme in tarball",
+      author: "anthropics",
+      tags: ["test"],
+      license: "MIT",
+      readme: "README.md",
+    };
+    await storage.saveSkill(manifest, tarballPath);
+    await fs.promises.unlink(tarballPath);
+
+    process.env.STORAGE_DIR = storageDir;
+    process.env.REGISTRY_TOKEN = "test-token";
+    server = await startMockServer();
+    process.env.SKILLKIT_REGISTRY = server.baseUrl;
+    process.env.SKILLKIT_TOKEN = "test-token";
+  });
+
+  afterEach(async () => {
+    await server?.close();
+    for (const key of Object.keys(process.env)) {
+      if (!(key in envBackup)) delete process.env[key];
+    }
+    Object.assign(process.env, envBackup);
+    process.exitCode = undefined;
+  });
+
+  async function runShow(args: string[]): Promise<string> {
+    let output = "";
+    const logSpy = vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => {
+      output += a.join(" ") + "\n";
+    });
+    try {
+      const program = new Command().exitOverride();
+      registerShow(program);
+      await program.parseAsync(["node", "skillkit", ...args]);
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output;
+  }
+
+  it("falls back to SKILL.md when readme is specified but missing from tarball", async () => {
+    const output = await runShow(["show", "anthropics/missing-readme-skill@1.0.0"]);
+    // Should show SKILL.md content as fallback
+    expect(output).toMatch(/SKILL\.md preview/i);
+    expect(output).toMatch(/Fallback content/);
+    // README.md preview label should not appear (we fell back to SKILL.md)
+    expect(output).not.toMatch(/README\.md preview/i);
+    expect(process.exitCode).toBeUndefined();
+  });
+});

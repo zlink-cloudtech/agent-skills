@@ -213,6 +213,7 @@ export async function installSelectedSkills(
         version,
         sha256: (meta as { sha256: string }).sha256,
         installDir,
+        readmeFile: (meta as { readme?: string }).readme,
       });
       return { ref: entry.ref, name, version, installDir, source: "registry" };
     }),
