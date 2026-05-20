@@ -21,6 +21,7 @@
     "lint:all": "pnpm lint && pnpm lint:eslint && pnpm lint:prettier && pnpm lint:md",
     "lint:fix": "eslint . --fix && prettier --write .",
     "sandbox": "bash sandbox/sandbox.sh",
+    "sandbox:cn": "bash sandbox/sandbox.sh --cn",
     "sandbox:nb": "bash sandbox/sandbox.sh --no-build",
     "sandbox:kind": "bash sandbox/sandbox.sh --kind",
     "sandbox:kind:nb": "bash sandbox/sandbox.sh --kind --no-build"
