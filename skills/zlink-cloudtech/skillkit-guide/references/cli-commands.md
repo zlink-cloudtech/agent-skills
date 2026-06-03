@@ -45,7 +45,7 @@ List skills available in the registry and in `skills.local/`.
 | `--search <query>` | Filter by name or tag (includes local skills) |
 | `--registry <url>` | Override registry URL |
 
-**Local skill display:** Skills found in `skills.local/` are merged with registry results, sorted before registry skills, and tagged with a `[local]` badge in the SOURCE column. Draft local skills (`"draft": true` in `skill.json`) also show a `[draft]` annotation. If the registry is unreachable, local skills are shown and a warning is printed to stderr (exit 0).
+**Local skill display:** Skills found in `skills.local/` are merged with registry results, sorted before registry skills, and tagged with a `[local]` badge in the SOURCE column. Draft local skills (`draft: true` in `SKILL.md` frontmatter) also show a `[draft]` annotation. If the registry is unreachable, local skills are shown and a warning is printed to stderr (exit 0).
 
 **Example:**
 ```bash
@@ -56,7 +56,7 @@ skillkit list --search mcp
 
 ## `skillkit show <ref>`
 
-Display all versions and metadata for a skill. For local skills, shows `skill.json` metadata, a `Location:` line, and a `[local]` label.
+Display all versions and metadata for a skill. For local skills, shows `SKILL.md` frontmatter metadata, a `Location:` line, and a `[local]` label.
 
 **Arguments:**
 - `<ref>` — `<author>/<name>` or `<name>` (for local-only skills)
@@ -76,7 +76,7 @@ skillkit show my-tool    # local skill lookup
 Package and publish a skill to the registry.
 
 **Arguments:**
-- `<dir>` — path to the skill project directory containing `skill.json`
+- `<dir>` — path to the skill project directory containing `SKILL.md`
 
 **Options:**
 
@@ -86,7 +86,7 @@ Package and publish a skill to the registry.
 | `--token <token>` | Override auth token |
 
 **Notes:**
-- If `skill.json` has `"draft": true`, the CLI prompts for confirmation before uploading.
+- If `SKILL.md` frontmatter has `draft: true`, the CLI prompts for confirmation before uploading.
 - Requires a valid auth token (set via `skillkit config set-token` or `SKILLKIT_TOKEN`).
 
 **Example:**
@@ -124,7 +124,7 @@ skillkit delete anthropics/mcp-builder@1.2.0 --force
 
 ## `skillkit init <dir>`
 
-Scaffold a new skill project by creating a `skill.json` template in the target directory.
+Scaffold a new skill project by creating a `SKILL.md` template in the target directory.
 
 **Arguments:**
 - `<dir>` — directory to initialize (will be created if it doesn't exist)
@@ -133,9 +133,9 @@ Scaffold a new skill project by creating a `skill.json` template in the target d
 
 | Flag | Description |
 |------|-------------|
-| `--force` | Overwrite an existing `skill.json` without prompting |
+| `--force` | Overwrite an existing `SKILL.md` without prompting |
 
-If `skill.json` already exists in the target directory, the CLI will prompt for confirmation before overwriting (default: no). Pass `--force` to skip the prompt.
+If `SKILL.md` already exists in the target directory, the CLI will prompt for confirmation before overwriting (default: no). Pass `--force` to skip the prompt.
 
 **Example:**
 ```bash
@@ -207,7 +207,7 @@ skillkit add anthropics/mcp-builder@1.2.0
 skillkit add anthropics/skill-creator --agent claude
 skillkit add zlink-cloudtech/readme-creator --config /workspace/.skillkit.yaml
 
-# Add a project-local skill (validates skills.local/my-tool/ exists with a valid skill.json)
+# Add a project-local skill (validates skills.local/my-tool/ exists with a valid SKILL.md)
 skillkit add local:my-tool
 skillkit add local:my-tool --agent claude
 ```
@@ -216,7 +216,7 @@ skillkit add local:my-tool --agent claude
 - Creates `.skillkit.yaml` if it does not exist.
 - If the skill is already listed, the entry is updated; version/agent changes are reflected.
 - If the ref and agent are unchanged, outputs `ℹ already listed` and exits without modifying the file.
-- For `local:<name>` refs: validates that `skills.local/<name>/` exists as a real directory (not a symlink) and contains a parseable `skill.json` with required fields. If validation fails, exits non-zero with a user-friendly error message.
+- For `local:<name>` refs: validates that `skills.local/<name>/` exists as a real directory (not a symlink) and contains a parseable `SKILL.md` with required frontmatter fields. If validation fails, exits non-zero with a user-friendly error message.
 - `version` is **not** allowed alongside a `local:` entry — use it only for registry refs.
 
 ---

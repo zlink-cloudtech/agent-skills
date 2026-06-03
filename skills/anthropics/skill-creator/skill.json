@@ -1,8 +1,0 @@
-{
-  "name": "anthropics/skill-creator",
-  "version": "2.0.1",
-  "description": "Creates and improves AI agent skills with specialized knowledge, workflows, or tool integrations. Use when creating a new skill, updating an existing skill, writing SKILL.md for discoverability, structuring bundled resources for context efficiency, testing discipline-enforcing skills, or packaging for distribution.",
-  "author": "anthropics",
-  "tags": ["skill", "development", "guide", "integration", "agents"],
-  "license": "MIT"
-}

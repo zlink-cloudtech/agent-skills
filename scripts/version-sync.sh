@@ -5,6 +5,7 @@
 #   backend/package.json                    (version)
 #   cli/package.json                        (version)
 #   cli/src/index.ts                        (program.version())
+#   skills/.../templates/cli-index.ts       (template program.version())
 #   charts/skills-registry/Chart.yaml       (version + appVersion)
 #
 # Does NOT commit. Called automatically by version-bump.sh, or run manually
@@ -21,14 +22,16 @@ VERSION_FILE="$REPO_ROOT/VERSION"
 BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
 CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
+TEMPLATE_CLI_INDEX="$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts"
 CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
+VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-dev-[0-9a-f]{8})?$'
 
 [[ -f "$VERSION_FILE" ]] || { echo "ERROR: $VERSION_FILE not found" >&2; exit 1; }
 
 version=$(tr -d '[:space:]' < "$VERSION_FILE")
 
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-  echo "ERROR: VERSION '$version' is not valid semver (expected x.y.z)" >&2
+[[ "$version" =~ $VERSION_RE ]] || {
+  echo "ERROR: VERSION '$version' is not valid version (expected x.y.z or x.y.z-dev-hash8)" >&2
   exit 1
 }
 
@@ -52,6 +55,7 @@ sed -i "s/^appVersion: .*/appVersion: \"$version\"/" "$CHART_YAML"
 
 # ── CLI source: program.version("x.y.z") in index.ts ─────────────────────────
 
-sed -i "s/\.version(\"[0-9]\+\.[0-9]\+\.[0-9]\+\")/.version(\"$version\")/" "$CLI_INDEX"
+sed -i "s/\.version(\"[^\"]*\")/.version(\"$version\")/" "$CLI_INDEX"
+sed -i "s/\.version(\"[^\"]*\")/.version(\"$version\")/" "$TEMPLATE_CLI_INDEX"
 
 echo "Synced all manifests → $version" >&2

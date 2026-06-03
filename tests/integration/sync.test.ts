@@ -7,6 +7,7 @@ import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
 import { packSkill } from "../../cli/src/lib/packager.js";
+import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
 
 /**
@@ -28,31 +29,29 @@ describe("skillkit sync", () => {
     // Seed the storage with two different skills at multiple versions
     const tarball = await packSkill(MOCK_SKILL_DIR);
     const storage = new StorageService(storageDir);
-    const rawManifest = JSON.parse(
-      await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
-    ) as SkillManifest;
+    const rawManifest: SkillManifest = await readSkillManifest(MOCK_SKILL_DIR);
 
     // anthropics/skill-a at 1.0.0 and 2.0.0 (for version pinning / latest tests)
     await storage.saveSkill(
-      { ...rawManifest, name: "anthropics/skill-a", version: "1.0.0" },
+      { ...rawManifest, name: "skill-a", organization: "anthropics", version: "1.0.0" },
       tarball,
     );
     await storage.saveSkill(
-      { ...rawManifest, name: "anthropics/skill-a", version: "2.0.0" },
+      { ...rawManifest, name: "skill-a", organization: "anthropics", version: "2.0.0" },
       tarball,
     );
     // anthropics/skill-b at 1.0.0 (for multi-skill install test)
     await storage.saveSkill(
-      { ...rawManifest, name: "anthropics/skill-b", version: "1.0.0" },
+      { ...rawManifest, name: "skill-b", organization: "anthropics", version: "1.0.0" },
       tarball,
     );
     await fs.promises.unlink(tarball);
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN = "test-token";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(async () => {
@@ -87,12 +86,12 @@ describe("skillkit sync", () => {
     const skillsBase = path.join(tmpDir, ".github", "skills");
     await expect(fs.promises.access(path.join(skillsBase, "skill-a"))).resolves.toBeUndefined();
     await expect(fs.promises.access(path.join(skillsBase, "skill-b"))).resolves.toBeUndefined();
-    // meta store must be written and skill.json must NOT be in install dirs
+    // meta store must be written and SKILL.md must NOT be in install dirs
     await expect(
       fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
     ).resolves.toBeUndefined();
     await expect(
-      fs.promises.access(path.join(skillsBase, "skill-a", "skill.json")),
+      fs.promises.access(path.join(skillsBase, "skill-a", "SKILL.md")),
     ).rejects.toThrow();
   });
 
@@ -270,7 +269,7 @@ describe("skillkit sync — local: ref support (T024)", () => {
   beforeEach(() => {
     envBackup = { ...process.env };
     process.env.SKILLKIT_REGISTRY = "http://localhost:1"; // unreachable
-    process.env.SKILLKIT_TOKEN = "unused";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(() => {
@@ -313,17 +312,20 @@ describe("skillkit sync — local: ref support (T024)", () => {
     const skillDir = path.join(tmpDir, "skills.local", name);
     await fs.promises.mkdir(skillDir, { recursive: true });
     await fs.promises.writeFile(
-      path.join(skillDir, "skill.json"),
-      JSON.stringify({
-        name,
-        version: "1.0.0",
-        description: `Local ${name} skill`,
-        author: "local",
-        tags: [],
-        license: "MIT",
-      }),
+      path.join(skillDir, "SKILL.md"),
+      `---
+name: ${name}
+organization: local
+version: "1.0.0"
+description: "Local ${name} skill"
+author: "local"
+tags: []
+license: "MIT"
+---
+
+# ${name}
+`,
     );
-    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), `# ${name}\n`);
   }
 
   it("T024-AC1: local:my-tool installs from skills.local/, no registry call", async () => {
@@ -347,7 +349,7 @@ describe("skillkit sync — local: ref support (T024)", () => {
       .catch(() => false);
     expect(skillMdExists).toBe(true);
 
-    // skill.json NOT in install path (FR-007)
+    // skill.json must NOT be in the install dir (FR-007)
     const skillJsonExists = await fs.promises
       .access(path.join(installDir, "skill.json"))
       .then(() => true)

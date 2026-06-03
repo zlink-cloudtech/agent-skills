@@ -8,9 +8,18 @@ import * as tar from "tar";
 import { requireAuth } from "../middleware/auth.js";
 import type { StorageService } from "../services/storage.js";
 import type { SkillManifest } from "../types/skill.js";
+import { readSkillManifest } from "../lib/skill-frontmatter.js";
 
-const NAME_REGEX = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
-const REQUIRED_FIELDS = ["name", "version", "description", "author", "tags", "license"] as const;
+const NAME_REGEX = /^[a-z0-9_-]+$/;
+
+function getQualifiedSkillRef(manifest: SkillManifest): { namespace: string; name: string; ref: string } {
+  const namespace = manifest.organization ?? manifest.author;
+  return {
+    namespace,
+    name: manifest.name,
+    ref: `${namespace}/${manifest.name}`,
+  };
+}
 
 /**
  * GET  /skills        — list all skills, supports ?search=  (FR-011)
@@ -44,48 +53,46 @@ export function createSkillsRouter(storage: StorageService, upload: multer.Multe
 
       const tarballPath = req.file.path;
 
-      // Extract only skill.json from the tarball
+      // Extract SKILL.md from the tarball
       await fs.promises.mkdir(extractDir, { recursive: true });
       try {
         await tar.x({
           file: tarballPath,
           cwd: extractDir,
-          filter: (p: string) => path.basename(p) === "skill.json",
         });
       } catch {
         res.status(400).json({ error: "Invalid tarball: cannot extract" });
         return;
       }
 
-      // Parse skill.json
-      const manifestPath = path.join(extractDir, "skill.json");
+      // Parse SKILL.md frontmatter
       let manifest: SkillManifest;
       try {
-        const content = await fs.promises.readFile(manifestPath, "utf8");
-        manifest = JSON.parse(content) as SkillManifest;
+        manifest = await readSkillManifest(extractDir);
       } catch {
-        res.status(400).json({ error: "Invalid tarball: skill.json not found or invalid" });
+        res.status(400).json({ error: "Invalid tarball: SKILL.md not found or invalid" });
         return;
       }
 
       // Validate required fields
+      const REQUIRED_FIELDS = ["name", "version", "description", "author", "tags", "license"] as const;
       for (const field of REQUIRED_FIELDS) {
         if (manifest[field] == null) {
-          res.status(400).json({ error: `skill.json is missing required field: ${field}` });
+          res.status(400).json({ error: `SKILL.md is missing required field: ${field}` });
           return;
         }
       }
 
       // Validate name format
       if (!NAME_REGEX.test(manifest.name)) {
-        res.status(400).json({ error: "skill.json name must match ^[a-z0-9_-]+/[a-z0-9_-]+$" });
+        res.status(400).json({ error: "SKILL.md name must match ^[a-z0-9_-]+$" });
         return;
       }
 
-      const [author, name] = manifest.name.split("/");
+      const { namespace, name, ref } = getQualifiedSkillRef(manifest);
 
       // Check for duplicate version
-      if (await storage.exists(author, name, manifest.version)) {
+      if (await storage.exists(namespace, name, manifest.version)) {
         res.status(409).json({ error: "Version already exists" });
         return;
       }
@@ -94,10 +101,10 @@ export function createSkillsRouter(storage: StorageService, upload: multer.Multe
       await storage.saveSkill(manifest, tarballPath);
 
       // Retrieve stored manifest for sha256
-      const stored = await storage.getVersion(author, name, manifest.version);
+      const stored = await storage.getVersion(namespace, name, manifest.version);
 
       res.status(201).json({
-        name: manifest.name,
+        name: ref,
         version: manifest.version,
         sha256: stored.sha256,
       });

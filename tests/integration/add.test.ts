@@ -7,6 +7,7 @@ import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
 import { packSkill } from "../../cli/src/lib/packager.js";
+import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 import { readMeta } from "../../cli/src/lib/meta-store.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
 
@@ -32,25 +33,23 @@ describe("skillkit add (auto-install)", () => {
 
     const tarball = await packSkill(MOCK_SKILL_DIR);
     const storage = new StorageService(storageDir);
-    const rawManifest = JSON.parse(
-      await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
-    ) as SkillManifest;
+    const rawManifest: SkillManifest = await readSkillManifest(MOCK_SKILL_DIR);
 
     await storage.saveSkill(
-      { ...rawManifest, name: "anthropics/mock-skill", version: "1.0.0" },
+      { ...rawManifest, name: "mock-skill", organization: "anthropics", version: "1.0.0" },
       tarball,
     );
     await storage.saveSkill(
-      { ...rawManifest, name: "anthropics/mock-skill", version: "2.0.0" },
+      { ...rawManifest, name: "mock-skill", organization: "anthropics", version: "2.0.0" },
       tarball,
     );
     await fs.promises.unlink(tarball);
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN = "test-token";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(async () => {
@@ -104,8 +103,8 @@ describe("skillkit add (auto-install)", () => {
     const installDir = path.join(tmpDir, ".github", "skills", "mock-skill");
     await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
 
-    // skill.json must NOT be extracted into the install dir
-    await expect(fs.promises.access(path.join(installDir, "skill.json"))).rejects.toThrow();
+    // SKILL.md must NOT be extracted into the install dir
+    await expect(fs.promises.access(path.join(installDir, "SKILL.md"))).rejects.toThrow();
 
     // Meta store must be updated
     const skillsBase = path.join(tmpDir, ".github", "skills");
@@ -234,17 +233,20 @@ describe("skillkit add — local: ref support (T025)", () => {
     const skillDir = path.join(tmpDir, "skills.local", name);
     await fs.promises.mkdir(skillDir, { recursive: true });
     await fs.promises.writeFile(
-      path.join(skillDir, "skill.json"),
-      JSON.stringify({
-        name,
-        version: "1.0.0",
-        description: `Local ${name} skill`,
-        author: "local",
-        tags: [],
-        license: "MIT",
-      }),
+      path.join(skillDir, "SKILL.md"),
+      `---
+name: ${name}
+organization: local
+version: "1.0.0"
+description: "Local ${name} skill"
+author: "local"
+tags: []
+license: "MIT"
+---
+
+# ${name}
+`,
     );
-    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), `# ${name}\n`);
   }
 
   it("T025-AC1: local:my-tool adds to .skillkit.yaml and installs from skills.local/", async () => {
@@ -269,7 +271,7 @@ describe("skillkit add — local: ref support (T025)", () => {
       .catch(() => false);
     expect(skillMdExists).toBe(true);
 
-    // skill.json NOT in install path (FR-007)
+    // skill.json must NOT be in the install dir (FR-007)
     const skillJsonExists = await fs.promises
       .access(path.join(installDir, "skill.json"))
       .then(() => true)

@@ -7,6 +7,7 @@ import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
 import { packSkill } from "../../cli/src/lib/packager.js";
+import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
 
 /**
@@ -28,18 +29,16 @@ describe("skillkit show", () => {
     // Seed storage: mock-skill with two versions
     const tarball = await packSkill(MOCK_SKILL_DIR);
     const storage = new StorageService(storageDir);
-    const rawManifest = JSON.parse(
-      await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
-    ) as SkillManifest;
+    const rawManifest: SkillManifest = await readSkillManifest(MOCK_SKILL_DIR);
     await storage.saveSkill({ ...rawManifest, version: "1.0.0" }, tarball);
     await storage.saveSkill({ ...rawManifest, version: "2.0.0" }, tarball);
     // Note: tarball is in OS tmpdir — no explicit cleanup needed; useTempDir handles storageDir
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN = "test-token";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(async () => {
@@ -79,7 +78,7 @@ describe("skillkit show", () => {
     // Description, author, and tags from manifest must appear
     expect(output).toMatch(/Mock skill for integration testing/);
     expect(output).toMatch(/anthropics/);
-    expect(output).toMatch(/testing/); // tag from skill.json
+    expect(output).toMatch(/testing/); // tag from SKILL.md frontmatter
   });
 
   it("AC4: shows specific version detail and SKILL.md preview when @version supplied", async () => {
@@ -107,19 +106,17 @@ describe("skillkit show — local skill support (T030)", () => {
     // Seed storage with a registry version of my-tool (for combined local+registry test)
     const tarball = await packSkill(MOCK_SKILL_DIR);
     const storage = new StorageService(storageDir);
-    const rawManifest = JSON.parse(
-      await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
-    ) as SkillManifest;
+    const rawManifest: SkillManifest = await readSkillManifest(MOCK_SKILL_DIR);
     await storage.saveSkill(
-      { ...rawManifest, name: "anthropics/my-tool", version: "2.0.0" },
+      { ...rawManifest, name: "my-tool", organization: "anthropics", version: "2.0.0" },
       tarball,
     );
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN = "test-token";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(async () => {
@@ -167,17 +164,22 @@ describe("skillkit show — local skill support (T030)", () => {
     const skillDir = path.join(tmpDir, "skills.local", name);
     await fs.promises.mkdir(skillDir, { recursive: true });
     await fs.promises.writeFile(
-      path.join(skillDir, "skill.json"),
-      JSON.stringify({
-        name,
-        version: "1.0.0",
-        description: `Local ${name} skill`,
-        author: "local",
-        tags: ["local-tag"],
-        license: "MIT",
-      }),
+      path.join(skillDir, "SKILL.md"),
+      `---
+name: ${name}
+organization: local
+version: "1.0.0"
+description: "Local ${name} skill"
+author: "local"
+tags: ["local-tag"]
+license: "MIT"
+---
+
+# ${name}
+
+Local skill.
+`,
     );
-    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), `# ${name}\nLocal skill.\n`);
   }
 
   it("T030-AC1: local-only skill shows metadata, Location:, [local] label", async () => {

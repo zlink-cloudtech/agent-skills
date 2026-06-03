@@ -313,7 +313,7 @@ _skillkit() {
         init)
           _arguments \\
             '*:directory:_directories' \\
-            '--force[overwrite existing skill.json without prompting]'
+            '--force[overwrite existing SKILL.md without prompting]'
           ;;
         list)
           _arguments '--search[filter by name or tag]:term'
@@ -438,7 +438,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_op
 complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter by name or tag"
 
 # init options
-complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option_seen --force" -l force -d "Overwrite existing skill.json without prompting"
+complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option_seen --force" -l force -d "Overwrite existing SKILL.md without prompting"
 
 # delete: complete skill ref and --force option
 complete -c skillkit -n "__fish_seen_subcommand_from delete; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f

@@ -107,7 +107,8 @@ backend/storage/skills/
 
 ```
 SkillManifest (skill.json inside tarball)
-├── name:        string   "<author>/<skill-name>"  regex: ^[a-z0-9_-]+/[a-z0-9_-]+$
+├── name:        string   "<skill-name>"          regex: ^[a-z0-9_-]+$
+├── organization?: string  optional owner/namespace for published refs
 ├── version:     string   semver e.g. "1.0.0"
 ├── description: string
 ├── author:      string
@@ -127,6 +128,8 @@ SkillRef (CLI parse)
 ├── name:    string
 └── version: string | undefined  (undefined → resolve to latest)
 ```
+
+Published refs are derived as `<organization>/<name>` when `organization` is present; otherwise the system falls back to `<author>/<name>`.
 
 ### Entity Relationships
 

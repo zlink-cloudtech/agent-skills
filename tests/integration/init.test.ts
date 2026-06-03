@@ -1,10 +1,17 @@
 import path from "node:path";
 import fs from "node:fs";
+import * as yaml from "js-yaml";
 import readline from "node:readline";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { Command } from "commander";
 import { registerInit } from "../../cli/src/commands/init.js";
 import { useTempDir } from "../helpers/fixtures.js";
+
+function parseFrontmatter(content: string): Record<string, unknown> {
+  const match = content.match(/^---\n([\s\S]*?)\n---\n?/);
+  if (!match) return {};
+  return (yaml.load(match[1]) as Record<string, unknown> | null) ?? {};
+}
 
 /**
  * User Story 4 — Initialize a new skill project
@@ -24,61 +31,62 @@ describe("skillkit init", () => {
     await program.parseAsync(["node", "skillkit", ...args]);
   }
 
-  it("AC1: creates directory with skill.json when target does not exist", async () => {
+  it("AC1: creates directory with SKILL.md when target does not exist", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "my-new-skill");
 
     await runInit(["init", skillDir]);
 
-    await expect(fs.promises.access(path.join(skillDir, "skill.json"))).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(skillDir, "SKILL.md"))).resolves.toBeUndefined();
   });
 
-  it("AC1b: does not create SKILL.md", async () => {
+  it("AC1b: creates just the SKILL.md scaffold", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "my-new-skill-no-md");
 
     await runInit(["init", skillDir]);
 
-    await expect(fs.promises.access(path.join(skillDir, "SKILL.md"))).rejects.toThrow();
+    await expect(fs.promises.readdir(skillDir)).resolves.toEqual(["SKILL.md"]);
   });
 
-  it("AC2: skill.json contains required placeholder fields with version 0.1.0", async () => {
+  it("AC2: SKILL.md contains required placeholder fields with version 0.1.0", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "my-skill");
 
     await runInit(["init", skillDir]);
 
-    const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
-    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    const manifest = parseFrontmatter(raw) as Record<string, unknown>;
 
     expect(manifest).toHaveProperty("name");
     expect(typeof manifest.name).toBe("string");
     expect(manifest.version).toBe("0.1.0");
     expect(manifest).toHaveProperty("description");
+    expect(manifest.organization).toBe("<organization>");
     expect(manifest).toHaveProperty("author");
     expect(manifest.tags).toEqual([]);
     expect(manifest.license).toBe("MIT");
   });
 
-  it("AC4: skill.json scaffolded by init has draft: true", async () => {
+  it("AC4: SKILL.md scaffolded by init has draft: true", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "draft-skill");
 
     await runInit(["init", skillDir]);
 
-    const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
-    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    const manifest = parseFrontmatter(raw) as Record<string, unknown>;
 
     expect(manifest.draft).toBe(true);
   });
 
-  it("AC3: prompts for confirmation when skill.json already exists and user declines (default)", async () => {
+  it("AC3: prompts for confirmation when SKILL.md already exists and user declines (default)", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "existing-skill");
 
-    // Create target dir with an existing skill.json
+    // Create target dir with an existing SKILL.md
     await fs.promises.mkdir(skillDir, { recursive: true });
-    await fs.promises.writeFile(path.join(skillDir, "skill.json"), '{"name":"existing"}');
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), "---\nname: existing\n---\n");
 
     // Simulate user answering '' (default - no overwrite)
     const mockRl = {
@@ -89,18 +97,18 @@ describe("skillkit init", () => {
 
     await runInit(["init", skillDir]);
 
-    // skill.json should NOT have been overwritten (user declined)
-    const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
-    expect(JSON.parse(raw)).toEqual({ name: "existing" });
+    // SKILL.md should NOT have been overwritten (user declined)
+    const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    expect(parseFrontmatter(raw)).toEqual({ name: "existing" });
   });
 
-  it("AC3b: overwrites skill.json when skill.json exists and user confirms", async () => {
+  it("AC3b: overwrites SKILL.md when it already exists and user confirms", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "confirm-overwrite-skill");
 
-    // Create target dir with an existing skill.json
+    // Create target dir with an existing SKILL.md
     await fs.promises.mkdir(skillDir, { recursive: true });
-    await fs.promises.writeFile(path.join(skillDir, "skill.json"), '{"name":"existing"}');
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), "---\nname: existing\n---\n");
 
     // Simulate user answering 'y'
     const mockRl = {
@@ -111,22 +119,22 @@ describe("skillkit init", () => {
 
     await runInit(["init", skillDir]);
 
-    // skill.json should have been overwritten with the template
-    const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
-    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    // SKILL.md should have been overwritten with the template
+    const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    const manifest = parseFrontmatter(raw) as Record<string, unknown>;
     expect(manifest.version).toBe("0.1.0");
 
     // skills.local should NOT be created when overwriting an existing skill
     await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();
   });
 
-  it("AC3c: --force overwrites existing skill.json without prompting", async () => {
+  it("AC3c: --force overwrites existing SKILL.md without prompting", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "force-overwrite-skill");
 
-    // Create target dir with an existing skill.json
+    // Create target dir with an existing SKILL.md
     await fs.promises.mkdir(skillDir, { recursive: true });
-    await fs.promises.writeFile(path.join(skillDir, "skill.json"), '{"name":"existing"}');
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), "---\nname: existing\n---\n");
 
     const createInterfaceSpy = vi.spyOn(readline, "createInterface");
 
@@ -135,22 +143,22 @@ describe("skillkit init", () => {
     // No prompt should have been shown
     expect(createInterfaceSpy).not.toHaveBeenCalled();
 
-    // skill.json should have been overwritten with the template
-    const raw = await fs.promises.readFile(path.join(skillDir, "skill.json"), "utf8");
-    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    // SKILL.md should have been overwritten with the template
+    const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    const manifest = parseFrontmatter(raw) as Record<string, unknown>;
     expect(manifest.version).toBe("0.1.0");
 
     // skills.local should NOT be created when overwriting an existing skill
     await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();
   });
 
-  it("AC3d: no prompt when skill.json does not exist (even if directory has other files)", async () => {
+  it("AC3d: no prompt when SKILL.md does not exist (even if directory has other files)", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "dir-with-other-files");
 
-    // Create target dir with other files but no skill.json
+    // Create target dir with other files but no SKILL.md
     await fs.promises.mkdir(skillDir, { recursive: true });
-    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), "# My Skill");
+    await fs.promises.writeFile(path.join(skillDir, "README.md"), "# My Skill");
 
     const createInterfaceSpy = vi.spyOn(readline, "createInterface");
 
@@ -159,8 +167,8 @@ describe("skillkit init", () => {
     // No prompt should have been shown
     expect(createInterfaceSpy).not.toHaveBeenCalled();
 
-    // skill.json should have been created
-    await expect(fs.promises.access(path.join(skillDir, "skill.json"))).resolves.toBeUndefined();
+    // SKILL.md should have been created
+    await expect(fs.promises.access(path.join(skillDir, "SKILL.md"))).resolves.toBeUndefined();
   });
 
   it("AC1c: does not create skills.local/ or README.md", async () => {

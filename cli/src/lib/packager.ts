@@ -4,29 +4,16 @@ import os from "node:os";
 import path from "node:path";
 import * as tar from "tar";
 import type { SkillManifest } from "../types/skill.js";
-
-/** Name format: <author>/<skill-name> (lowercase alphanumeric, hyphens, underscores) */
-const NAME_REGEX = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
+import { readSkillManifest } from "./skill-frontmatter.js";
 
 /** Pack a skill directory into a .tgz file in the OS temp dir. Returns path to temp tarball. */
 export async function packSkill(dir: string): Promise<string> {
-  const manifestPath = path.join(dir, "skill.json");
+  // Read manifest from SKILL.md frontmatter
   let manifest: SkillManifest;
   try {
-    const content = await fs.promises.readFile(manifestPath, "utf8");
-    manifest = JSON.parse(content) as SkillManifest;
-  } catch {
-    throw new Error(`Cannot read skill.json in ${dir}`);
-  }
-
-  const required = ["name", "version", "description", "author", "tags", "license"] as const;
-  for (const field of required) {
-    if (manifest[field] == null) {
-      throw new Error(`skill.json is missing required field: ${field}`);
-    }
-  }
-  if (!NAME_REGEX.test(manifest.name)) {
-    throw new Error(`skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`);
+    manifest = await readSkillManifest(dir);
+  } catch (err) {
+    throw new Error(`Failed to read SKILL.md in ${dir}: ${(err as Error).message}`);
   }
 
   const tempFile = path.join(os.tmpdir(), `skill-${crypto.randomBytes(8).toString("hex")}.tgz`);

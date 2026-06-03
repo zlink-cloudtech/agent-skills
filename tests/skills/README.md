@@ -6,7 +6,7 @@ Skill quality tests, split into two layers:
 
 Vitest tests that validate skill files without executing an agent. Each test file covers one skill and checks:
 
-- Required files exist (`SKILL.md`, `skill.json`)
+- Required files exist (`SKILL.md`)
 - Frontmatter is valid (required fields, naming convention, description length)
 - Description does not summarize workflow (prevents agents from short-circuiting SKILL.md)
 - SKILL.md body is under 500 lines

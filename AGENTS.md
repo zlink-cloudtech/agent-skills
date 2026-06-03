@@ -62,17 +62,17 @@ agent-skills/
 │       └── types/
 │
 ├── skills/                    # Skills for external publishing (uploaded to registry)
-│   └── <author>/<name>/       # skill.json + SKILL.md + assets
+│   └── <author>/<name>/       # SKILL.md (with frontmatter) + assets
 │
 ├── skills.local/              # Project-internal skills (not published to the registry)
-│   └── <skill-name>/          # skill.json + SKILL.md + assets; used by agents working on this repo
+│   └── <skill-name>/          # SKILL.md (with frontmatter) + assets; used by agents working on this repo
 │
 ├── charts/                    # Kubernetes deployment
 │   └── skills-registry/       # Helm chart (see charts/skills-registry/README.md)
 │
 └── tests/                     # Integration tests
     ├── vitest.config.ts
-    ├── fixtures/mock-skill/   # skill.json + SKILL.md test fixture
+    ├── fixtures/mock-skill/   # SKILL.md (with frontmatter) test fixture
     ├── helpers/
     └── integration/
 ```
@@ -81,20 +81,25 @@ agent-skills/
 
 ## Key Conventions
 
-### skill.json Manifest
+### SKILL.md Frontmatter
 
-```jsonc
-{
-  "name": "<author>/<skill-name>",  // required, slash-delimited
-  "version": "1.0.0",               // semver
-  "description": "...",
-  "author": "<author>",
-  "tags": [],
-  "license": "MIT",
-  "files": [],                      // optional: explicit file inclusion list
-  "draft": true                     // optional: CLI prompts for confirmation before publishing
-}
+SKILL.md is the single source of truth for skill metadata. The YAML frontmatter contains:
+
+```yaml
+---
+name: "<skill-name>"             # required, plain slug
+organization: "<organization>"   # optional owner/namespace for published refs
+version: "1.0.0"                 # semver
+description: "..."
+author: "<author>"
+tags: []
+license: "MIT"
+files: []                        # optional: explicit file inclusion list
+draft: true                      # optional: CLI prompts for confirmation before publishing
+---
 ```
+
+Published skill refs are derived as `<organization>/<name>` when `organization` is present, otherwise `<author>/<name>`.
 
 ### Skill Ref Format
 
@@ -108,6 +113,7 @@ CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parse
 | `claude` | `.claude/skills/<name>/` |
 | `roo` | `.roo/skills/<name>/` |
 | `costrict` | `.roo/skills/<name>/` _(alias for `roo`)_ |
+| `hermes` | `~/.hermes/skills/<name>/` |
 
 `--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveSkillsBase`).
 
@@ -144,7 +150,7 @@ Each skills base directory contains a `.skillkit-meta.json` that tracks installe
 | `source` | `"registry" \| "local"` | How the skill was installed. Omitted for registry skills (backwards-compatible); explicitly `"local"` for skills installed from `skills.local/`. |
 | `localPath` | `string` | Relative path from the project root to the local skill source directory (e.g. `"skills.local/my-tool"`). Only present when `source` is `"local"`. Used by `skillkit installed` to detect if the source directory still exists. |
 
-`skill.json` is **not** extracted into skill install directories — it remains only in the registry storage. Agent tools (Copilot, Claude, Roo) only see the content files (e.g. `SKILL.md`).
+For non-Hermes agents, `SKILL.md` is **not** extracted into skill install directories — it remains only in the registry storage. Agent tools (Copilot, Claude, Roo) only see the content files (e.g. reference docs, scripts). For the `hermes` agent, `SKILL.md` IS extracted, as it is the primary artifact Hermes uses to discover skills.
 
 ### Version Management (Unified)
 
@@ -188,10 +194,10 @@ VERSION                        ← source of truth (e.g., "0.1.1")
 
 ```
 backend/storage/skills/
-└── <author>/
+└── <namespace>/
     └── <name>/
         └── <version>/
-            ├── skill.json    # manifest
+            ├── SKILL.md      # manifest (frontmatter with sha256 + publishedAt)
             └── skill.tgz     # tarball
 ```
 
@@ -227,7 +233,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit show <ref>` | Show skill versions and metadata |
 | `skillkit upload <dir>` | Package and publish a skill |
 | `skillkit delete <ref> --force` | Delete a specific published skill version from the registry; `<ref>` must include `@version`; `--force` required |
-| `skillkit init <dir> [--force]` | Scaffold a new skill project (creates `skill.json` only; prompts before overwriting an existing `skill.json`, skipped with `--force`) |
+| `skillkit init <dir> [--force]` | Scaffold a new skill project (creates `SKILL.md` with frontmatter; prompts before overwriting, skipped with `--force`) |
 | `skillkit config set-token <token>` | Persist upload token to `~/.skillkitrc.json` |
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
 | `skillkit config set-release-token <token>` | Persist GitHub Releases bearer token to `~/.skillkitrc.json` (for private repos) |
@@ -235,7 +241,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit config set-update-protocol <protocol>` | Set the update-checker protocol plugin (default: `github-release`) |
 | `skillkit sync [--config] [--force]` | Batch install all skills from `.skillkit.yaml` (FR-020 to FR-022) |
 | `skillkit sync init [--force]` | Create a `.skillkit.yaml` template in the current directory (FR-023) |
-| `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml`; also accepts `local:<name>` prefix (`skillkit add local:my-tool`) to add a project-local skill — validates that `skills.local/<name>/` exists and has a valid `skill.json` before writing |
+| `skillkit add <ref> [--agent] [--config]` | Add (or update) a skill dependency in `.skillkit.yaml`; also accepts `local:<name>` prefix (`skillkit add local:my-tool`) to add a project-local skill — validates that `skills.local/<name>/` exists and has a valid `SKILL.md` frontmatter before writing |
 | `skillkit installed [--agent] [--output]` | List locally installed skills from `.skillkit-meta.json` |
 | `skillkit completion [bash\|zsh\|fish\|powershell]` | Output shell completion script (default: bash) |
 
@@ -344,7 +350,7 @@ CI enforces the full suite regardless of local hooks.
 > | Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
 
 > **IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
-> modified, its `version` field in `skill.json` **must be incremented in the same commit** according
+> modified, its `version` field in SKILL.md frontmatter **must be incremented in the same commit** according
 > to the following policy:
 >
 > | Change type | Version segment to bump |

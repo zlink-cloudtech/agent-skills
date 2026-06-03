@@ -1,7 +1,9 @@
-/** Skill manifest — mirrors skill.json on disk */
+/** Skill manifest — mirrors SKILL.md frontmatter on disk */
 export interface SkillManifest {
-  /** Format: "<author>/<skill-name>" */
+  /** Format: "<skill-name>" */
   name: string;
+  /** Optional owner namespace used to derive a qualified skill identifier */
+  organization?: string;
   version: string;
   description: string;
   author: string;

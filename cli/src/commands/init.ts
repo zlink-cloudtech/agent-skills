@@ -3,19 +3,22 @@ import path from "node:path";
 import readline from "node:readline";
 import type { Command } from "commander";
 
-const SKILL_JSON_TEMPLATE = JSON.stringify(
-  {
-    name: "<author>/<skill-name>",
-    version: "0.1.0",
-    description: "TODO: describe what this skill does",
-    author: "<author>",
-    tags: [],
-    license: "MIT",
-    draft: true,
-  },
-  null,
-  2,
-);
+const SKILL_MD_TEMPLATE = `---
+name: "<skill-name>"
+organization: "<organization>"
+version: "0.1.0"
+description: "TODO: describe what this skill does"
+author: "<author>"
+tags: []
+license: "MIT"
+draft: true
+---
+
+# Skill Name
+
+TODO: describe what this skill does and how to use it.
+
+`;
 
 async function confirm(prompt: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -31,23 +34,23 @@ async function confirm(prompt: string): Promise<boolean> {
 export function registerInit(program: Command): void {
   program
     .command("init <dir>")
-    .description("Scaffold a new skill directory with skill.json")
-    .option("--force", "overwrite existing skill.json without prompting")
+    .description("Scaffold a new skill directory with SKILL.md")
+    .option("--force", "overwrite existing SKILL.md without prompting")
     .action(async (dir: string, opts: { force?: boolean }) => {
       const targetDir = path.resolve(dir);
-      const skillJsonPath = path.join(targetDir, "skill.json");
+      const skillMdPath = path.join(targetDir, "SKILL.md");
 
-      // Check if skill.json already exists before creating the directory
-      let skillJsonExists = false;
+      // Check if SKILL.md already exists before creating the directory
+      let skillMdExists = false;
       try {
-        await fs.promises.access(skillJsonPath);
-        skillJsonExists = true;
+        await fs.promises.access(skillMdPath);
+        skillMdExists = true;
       } catch {
-        // skill.json does not exist yet
+        // SKILL.md does not exist yet
       }
 
-      if (skillJsonExists && !opts.force) {
-        const ok = await confirm(`"${skillJsonPath}" already exists. Overwrite? (y/N) `);
+      if (skillMdExists && !opts.force) {
+        const ok = await confirm(`"${skillMdPath}" already exists. Overwrite? (y/N) `);
         if (!ok) {
           console.log("Aborted.");
           return;
@@ -56,7 +59,7 @@ export function registerInit(program: Command): void {
 
       await fs.promises.mkdir(targetDir, { recursive: true });
 
-      await fs.promises.writeFile(skillJsonPath, SKILL_JSON_TEMPLATE + "\n", "utf8");
+      await fs.promises.writeFile(skillMdPath, SKILL_MD_TEMPLATE, "utf8");
 
       console.log(`Initialized skill in ${targetDir}`);
     });

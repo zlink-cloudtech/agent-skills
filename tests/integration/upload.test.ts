@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
+import * as yaml from "js-yaml";
 import readline from "node:readline";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Command } from "commander";
@@ -7,6 +8,46 @@ import { registerUpload } from "../../cli/src/commands/upload.js";
 import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import * as configLib from "../../cli/src/lib/config-file.js";
+
+function parseSkillMd(content: string): { frontmatter: Record<string, unknown>; body: string } {
+  const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!match) {
+    throw new Error("SKILL.md has no valid YAML frontmatter block");
+  }
+
+  return {
+    frontmatter: ((yaml.load(match[1]) as Record<string, unknown> | null) ?? {}),
+    body: match[2],
+  };
+}
+
+function renderSkillMd(frontmatter: Record<string, unknown>, body: string): string {
+  return `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trimEnd()}\n---\n${body}`;
+}
+
+async function createUploadFixture(
+  baseDir: string,
+  overrides: Record<string, unknown>,
+): Promise<string> {
+  const skillDir = path.join(baseDir, `upload-fixture-${Math.random().toString(16).slice(2)}`);
+  await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
+
+  const manifestPath = path.join(skillDir, "SKILL.md");
+  const raw = await fs.promises.readFile(manifestPath, "utf8");
+  const { frontmatter, body } = parseSkillMd(raw);
+  Object.assign(frontmatter, overrides);
+  await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
+
+  return skillDir;
+}
+
+async function createDefaultUploadFixture(baseDir: string): Promise<string> {
+  return createUploadFixture(baseDir, {
+    name: "mock-skill",
+    organization: "anthropics",
+    author: "anthropics",
+  });
+}
 
 /**
  * User Story 3 — Publish a skill to the registry
@@ -26,10 +67,10 @@ describe("skillkit upload", () => {
     storageDir = path.join(tmpDir, "storage");
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN = "test-token";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(async () => {
@@ -49,14 +90,16 @@ describe("skillkit upload", () => {
   }
 
   it("AC1: packages and uploads skill when valid token is configured", async () => {
-    await runUpload(["upload", MOCK_SKILL_DIR]);
+    const skillDir = await createDefaultUploadFixture(getPath());
+    await runUpload(["upload", skillDir]);
     expect(process.exitCode).toBeUndefined();
-    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "skill.json");
+    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
   it("AC2: uploaded skill is downloadable by other users", async () => {
-    await runUpload(["upload", MOCK_SKILL_DIR]);
+    const skillDir = await createDefaultUploadFixture(getPath());
+    await runUpload(["upload", skillDir]);
 
     // Verify the skill appears in the list
     const listRes = await fetch(`${server.baseUrl}/skills`);
@@ -73,9 +116,52 @@ describe("skillkit upload", () => {
     expect(contentType).toMatch(/gzip|octet-stream/);
   });
 
+  it("stores plain manifest names under organization-qualified refs", async () => {
+    const skillDir = await createUploadFixture(getPath(), {
+      name: "mock-skill",
+      organization: "anthropics",
+      author: "test-author",
+    });
+
+    await runUpload(["upload", skillDir]);
+
+    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
+    await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
+
+    const storedSkillMd = await fs.promises.readFile(skillJsonPath, "utf8");
+    const stored = parseSkillMd(storedSkillMd).frontmatter;
+    expect(stored.name).toBe("mock-skill");
+    expect(stored.organization).toBe("anthropics");
+    expect(stored.author).toBe("test-author");
+
+    const listRes = await fetch(`${server.baseUrl}/skills`);
+    const skills = (await listRes.json()) as Array<{ name: string }>;
+    expect(skills.some((s) => s.name === "anthropics/mock-skill")).toBe(true);
+
+    const downloadRes = await fetch(
+      `${server.baseUrl}/skills/anthropics/mock-skill/0.1.0/download`,
+    );
+    expect(downloadRes.ok).toBe(true);
+  });
+
+  it("falls back to author when organization is absent", async () => {
+    const skillDir = await createUploadFixture(getPath(), {
+      name: "mock-skill",
+      author: "anthropics",
+      organization: undefined,
+    });
+
+    await runUpload(["upload", skillDir]);
+
+    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
+    await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
+  });
+
   it("AC3: returns 409 Conflict on duplicate name+version upload", async () => {
+    const skillDir = await createDefaultUploadFixture(getPath());
+
     // First upload succeeds
-    await runUpload(["upload", MOCK_SKILL_DIR]);
+    await runUpload(["upload", skillDir]);
     process.exitCode = undefined;
 
     // Second upload of same version should fail with 409
@@ -85,7 +171,7 @@ describe("skillkit upload", () => {
       return true;
     });
     try {
-      await runUpload(["upload", MOCK_SKILL_DIR]);
+      await runUpload(["upload", skillDir]);
     } finally {
       stderrSpy.mockRestore();
     }
@@ -106,7 +192,10 @@ describe("skillkit upload", () => {
   });
 
   it("AC5: errors with 401 message when token is invalid", async () => {
-    process.env.SKILLKIT_TOKEN = "wrong-token";
+    const skillDir = await createDefaultUploadFixture(getPath());
+
+    // Set a wrong token that doesn't match REGISTRY_TOKEN ("***")
+    process.env.SKILLKIT_TOKEN = "wrong_token";
 
     let stderrOutput = "";
     const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
@@ -114,7 +203,7 @@ describe("skillkit upload", () => {
       return true;
     });
     try {
-      await runUpload(["upload", MOCK_SKILL_DIR]);
+      await runUpload(["upload", skillDir]);
     } finally {
       stderrSpy.mockRestore();
     }
@@ -123,8 +212,10 @@ describe("skillkit upload", () => {
   });
 
   it("AC6: allows upload with --no-auth flag even without token", async () => {
-    // For this test, disable token requirement on backend (dev mode)
-    process.env.REGISTRY_TOKEN = "";
+    const skillDir = await createDefaultUploadFixture(getPath());
+
+    // Clear REGISTRY_TOKEN so backend skips auth (dev mode)
+    delete process.env.REGISTRY_TOKEN;
 
     // Mock readConfig to return no token
     vi.spyOn(configLib, "readConfig").mockResolvedValue({
@@ -136,23 +227,23 @@ describe("skillkit upload", () => {
       env: {},
     });
 
-    await runUpload(["upload", "--no-auth", MOCK_SKILL_DIR]);
+    await runUpload(["upload", "--no-auth", skillDir]);
     expect(process.exitCode).toBeUndefined();
-    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "skill.json");
+    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
-  it("draft: prompts when skill.json has draft:true and proceeds on confirm", async () => {
+  it("draft: prompts when SKILL.md frontmatter has draft:true and proceeds on confirm", async () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "draft-skill-confirm");
 
-    // Copy mock-skill to a tmp dir and mark as draft
-    await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
-    const manifestPath = path.join(skillDir, "skill.json");
+    const preparedDir = await createDefaultUploadFixture(getPath());
+    await fs.promises.cp(preparedDir, skillDir, { recursive: true });
+    const manifestPath = path.join(skillDir, "SKILL.md");
     const raw = await fs.promises.readFile(manifestPath, "utf8");
-    const manifest = JSON.parse(raw) as Record<string, unknown>;
-    manifest.draft = true;
-    await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    const { frontmatter, body } = parseSkillMd(raw);
+    frontmatter.draft = true;
+    await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
 
     // Simulate user answering 'y' (promote to formal)
     const mockRl = {
@@ -165,13 +256,13 @@ describe("skillkit upload", () => {
 
     expect(process.exitCode).toBeUndefined();
 
-    // skill.json on disk should be rewritten with draft: false
+    // SKILL.md on disk should be rewritten with draft: false
     const updatedRaw = await fs.promises.readFile(manifestPath, "utf8");
-    const updatedManifest = JSON.parse(updatedRaw) as Record<string, unknown>;
+    const updatedManifest = parseSkillMd(updatedRaw).frontmatter;
     expect(updatedManifest.draft).toBe(false);
 
     // Skill should be published in registry storage
-    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "skill.json");
+    const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
@@ -179,13 +270,13 @@ describe("skillkit upload", () => {
     const tmpDir = getPath();
     const skillDir = path.join(tmpDir, "draft-skill-decline");
 
-    // Copy mock-skill to a tmp dir and mark as draft
-    await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
-    const manifestPath = path.join(skillDir, "skill.json");
+    const preparedDir = await createDefaultUploadFixture(getPath());
+    await fs.promises.cp(preparedDir, skillDir, { recursive: true });
+    const manifestPath = path.join(skillDir, "SKILL.md");
     const raw = await fs.promises.readFile(manifestPath, "utf8");
-    const manifest = JSON.parse(raw) as Record<string, unknown>;
-    manifest.draft = true;
-    await fs.promises.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    const { frontmatter, body } = parseSkillMd(raw);
+    frontmatter.draft = true;
+    await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
 
     // Simulate user answering 'n' (abort)
     const mockRl = {

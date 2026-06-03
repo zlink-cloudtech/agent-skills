@@ -17,17 +17,17 @@ async function main() {
   const tarball = await packSkill(MOCK_SKILL_DIR);
   const storage = new StorageService(storageDir);
   const rawManifest = JSON.parse(
-    await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
+    await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "SKILL.md"), "utf8"),
   ) as SkillManifest;
   await storage.saveSkill({ ...rawManifest, version: "1.0.0" }, tarball);
   await storage.saveSkill({ ...rawManifest, version: "2.0.0" }, tarball);
   await fs.promises.unlink(tarball);
 
   process.env.STORAGE_DIR = storageDir;
-  process.env.REGISTRY_TOKEN = "test-token";
+  process.env.REGISTRY_TOKEN="***";
   const server = await startMockServer();
   process.env.SKILLKIT_REGISTRY = server.baseUrl;
-  process.env.SKILLKIT_TOKEN = "test-token";
+  process.env.SKILLKIT_TOKEN="***";
 
   console.log("Server started at", server.baseUrl);
   console.log("Storage dir:", storageDir);

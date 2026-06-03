@@ -1,8 +1,15 @@
 import path from "node:path";
 import fs from "node:fs";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import yaml from "js-yaml";
+import {
+  parseSkillMd as parseCliSkillMd,
+  readSkillManifest,
+  renderSkillMd as renderCliSkillMd,
+} from "../../cli/src/lib/skill-frontmatter.js";
+import { readSkillManifest as readBackendSkillManifest } from "../../backend/src/lib/skill-frontmatter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(__dirname, "../../skills/anthropics/skill-creator");
@@ -10,18 +17,27 @@ const SKILL_MD_PATH = path.join(SKILL_DIR, "SKILL.md");
 
 interface Frontmatter {
   name?: unknown;
+  organization?: unknown;
   description?: unknown;
   license?: unknown;
   [key: string]: unknown;
 }
 
+const tempDirs: string[] = [];
+
 function parseSkillMd(content: string): { frontmatter: Frontmatter; body: string } {
-  const match = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!match) throw new Error("SKILL.md has no valid YAML frontmatter block");
-  return {
-    frontmatter: yaml.load(match[1]) as Frontmatter,
-    body: match[2],
-  };
+  return parseCliSkillMd(content) as { frontmatter: Frontmatter; body: string };
+}
+
+function renderSkillMd(frontmatter: Frontmatter, body = "# Test Skill\n"): string {
+  return `---\n${yaml.dump(frontmatter).trimEnd()}\n---\n${body}`;
+}
+
+function makeTempSkillDir(frontmatter: Frontmatter): string {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-test-"));
+  tempDirs.push(tempDir);
+  fs.writeFileSync(path.join(tempDir, "SKILL.md"), renderSkillMd(frontmatter));
+  return tempDir;
 }
 
 // ---------------------------------------------------------------------------
@@ -32,14 +48,10 @@ describe("skill-creator: structure", () => {
     expect(fs.existsSync(SKILL_MD_PATH)).toBe(true);
   });
 
-  it("skill.json exists", () => {
-    expect(fs.existsSync(path.join(SKILL_DIR, "skill.json"))).toBe(true);
-  });
-
-  it("skill.json has valid semver version", () => {
-    const raw = fs.readFileSync(path.join(SKILL_DIR, "skill.json"), "utf8");
-    const json = JSON.parse(raw) as Record<string, unknown>;
-    expect(json.version).toMatch(/^\d+\.\d+\.\d+$/);
+  it("SKILL.md has valid semver version", () => {
+    const raw = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8");
+    const { frontmatter } = parseSkillMd(raw);
+    expect(frontmatter.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it("no extraneous doc files in skill root (README, CHANGELOG, etc.)", () => {
@@ -61,13 +73,328 @@ describe("skill-creator: frontmatter", () => {
     ({ frontmatter } = parseSkillMd(content));
   });
 
+  afterEach(() => {
+    for (const tempDir of tempDirs.splice(0)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it("has 'name' field", () => {
     expect(typeof frontmatter.name).toBe("string");
     expect((frontmatter.name as string).trim()).toBeTruthy();
   });
 
-  it("'name' is hyphen-case (lowercase, digits, hyphens only)", () => {
-    expect(frontmatter.name).toMatch(/^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/);
+  it("parses a plain skill slug for 'name'", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).resolves.toMatchObject({
+      name: "skill-creator",
+      organization: "anthropics",
+    });
+  });
+
+  it("'organization' is optional but must be a slug when present", () => {
+    if (frontmatter.organization != null) {
+      expect(frontmatter.organization).toMatch(/^[a-z0-9_-]+$/);
+    }
+  });
+
+  it("rejects an explicit empty-string organization during manifest parsing", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      'SKILL.md organization "" must match ^[a-z0-9_-]+$'
+    );
+  });
+
+  it("rejects non-string name and organization values during manifest parsing", async () => {
+    const tempDir = makeTempSkillDir({
+      name: 123,
+      organization: 456,
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md frontmatter is missing required field: name"
+    );
+  });
+
+  it("rejects non-string tags and files elements", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      tags: ["workflow", 1],
+      files: ["references/workflows.md", false],
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md tags must be an array of strings"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md tags must be an array of strings"
+    );
+  });
+
+  it("rejects non-string required text fields", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: 123,
+      version: frontmatter.version,
+      author: false,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md frontmatter is missing required field: description"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md frontmatter is missing required field: description"
+    );
+  });
+
+  it("rejects malformed top-level tags even when metadata fallback exists", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      tags: "bad-tags",
+      metadata: {
+        hermes: {
+          tags: ["workflow"],
+        },
+      },
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md tags must be an array of strings"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md tags must be an array of strings"
+    );
+  });
+
+  it("rejects blank tags and files entries", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      tags: ["workflow", "   "],
+      files: ["references/workflows.md", ""],
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md tags must be an array of strings"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md tags must be an array of strings"
+    );
+  });
+
+  it("rejects malformed organization values explicitly", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "Anthropics Inc",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      'SKILL.md organization "Anthropics Inc" must match ^[a-z0-9_-]+$'
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      'SKILL.md organization "Anthropics Inc" must match ^[a-z0-9_-]+$'
+    );
+  });
+
+  it("rejects malformed files arrays explicitly", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      files: ["references/workflows.md", false],
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md files must be an array of strings"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md files must be an array of strings"
+    );
+  });
+
+  it("rejects malformed author values explicitly", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: false,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md frontmatter is missing required field: author"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md frontmatter is missing required field: author"
+    );
+  });
+
+  it("rejects malformed draft values explicitly", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      draft: "yes",
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md draft must be a boolean"
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      "SKILL.md draft must be a boolean"
+    );
+  });
+
+  it("backend parser accepts CRLF frontmatter delimiters", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-crlf-"));
+    tempDirs.push(tempDir);
+    fs.writeFileSync(
+      path.join(tempDir, "SKILL.md"),
+      [
+        "---",
+        "name: skill-creator",
+        "organization: anthropics",
+        `description: ${frontmatter.description}`,
+        `version: ${frontmatter.version}`,
+        `author: ${frontmatter.author}`,
+        `license: ${frontmatter.license}`,
+        "---",
+        "# Body",
+      ].join("\r\n"),
+    );
+
+    await expect(readBackendSkillManifest(tempDir)).resolves.toMatchObject({
+      name: "skill-creator",
+      organization: "anthropics",
+    });
+  });
+
+  it("round-trips body and metadata objects without corruption", () => {
+    const content = [
+      "---",
+      'name: skill-creator',
+      'organization: anthropics',
+      'description: test skill',
+      'version: "1.0.0"',
+      'author: zlink-cloudtech',
+      'license: MIT',
+      'metadata:',
+      '  hermes:',
+      '    tags: ["workflow"]',
+      "---",
+      "# Body",
+      "line 2",
+      "",
+    ].join("\n");
+
+    const parsed = parseCliSkillMd(content);
+    const rendered = renderCliSkillMd(parsed.frontmatter, parsed.body);
+    const reparsed = parseCliSkillMd(rendered);
+
+    expect(reparsed.body).toBe(parsed.body);
+    expect(reparsed.frontmatter.metadata).toEqual(parsed.frontmatter.metadata);
+  });
+
+  it("backend parser preserves block-list tags", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      tags: ["local", "tool"],
+    });
+
+    const manifest = await readBackendSkillManifest(tempDir);
+    expect(manifest.tags).toEqual(["local", "tool"]);
+  });
+
+  it("backend parser falls back to metadata.hermes.tags", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: frontmatter.version,
+      author: frontmatter.author,
+      license: frontmatter.license,
+      metadata: {
+        hermes: {
+          tags: ["workflow", "parser"],
+        },
+      },
+    });
+
+    const cliManifest = await readSkillManifest(tempDir);
+    const backendManifest = await readBackendSkillManifest(tempDir);
+
+    expect(cliManifest.tags).toEqual(["workflow", "parser"]);
+    expect(backendManifest.tags).toEqual(["workflow", "parser"]);
+  });
+
+  it("rejects near-miss semver values", async () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: frontmatter.description,
+      version: "1.2.3beta",
+      author: frontmatter.author,
+      license: frontmatter.license,
+    });
+
+    await expect(readSkillManifest(tempDir)).rejects.toThrow(
+      'SKILL.md version "1.2.3beta" is not valid semver'
+    );
+    await expect(readBackendSkillManifest(tempDir)).rejects.toThrow(
+      'SKILL.md version "1.2.3beta" is not valid semver'
+    );
   });
 
   it("has 'description' field", () => {
@@ -89,7 +416,19 @@ describe("skill-creator: frontmatter", () => {
   });
 
   it("only contains allowed frontmatter keys", () => {
-    const ALLOWED = new Set(["name", "description", "license", "allowed-tools", "metadata"]);
+    const ALLOWED = new Set([
+      "name",
+      "organization",
+      "description",
+      "version",
+      "author",
+      "license",
+      "files",
+      "draft",
+      "allowed-tools",
+      "metadata",
+      "tags",
+    ]);
     const unexpected = Object.keys(frontmatter).filter((k) => !ALLOWED.has(k));
     expect(unexpected).toEqual([]);
   });

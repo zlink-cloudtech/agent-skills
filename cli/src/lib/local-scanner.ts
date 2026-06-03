@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { SkillManifest } from "../types/skill.js";
+import { readSkillManifest } from "./skill-frontmatter.js";
 
 /** Loose semver check: major.minor.patch with optional pre-release/build metadata */
 const SEMVER_LOOSE = /^\d+\.\d+\.\d+/;
@@ -16,7 +17,7 @@ function isValidSemver(version: string): boolean {
 export interface LocalSkillEntry {
   /** Directory name under `skills.local/` — used as the lookup key (e.g. "my-tool") */
   dirName: string;
-  /** Parsed and validated `skill.json` content */
+  /** Parsed and validated `SKILL.md` frontmatter content */
   manifest: SkillManifest;
   /** Relative path from CWD to the skill directory (e.g. "skills.local/my-tool") */
   localPath: string;
@@ -31,7 +32,7 @@ const LOCAL_SKILLS_DIR = "skills.local";
  * - Only direct subdirectories are scanned (non-recursive).
  * - Symlinked entries are skipped with a stderr warning (FR-016).
  * - Non-directory entries (files) are skipped silently.
- * - Entries without `skill.json`, with invalid JSON, missing `name`/`version`,
+ * - Entries without `SKILL.md`, with invalid frontmatter, missing `name`/`version`,
  *   or with non-semver `version` are skipped with a stderr warning (FR-002, FR-012).
  * - Permission errors are handled gracefully with a stderr warning (FR-011).
  * - Missing `skills.local/` returns empty array (no error).
@@ -93,15 +94,13 @@ export async function scanLocalSkills(cwd: string = process.cwd()): Promise<Loca
       return null;
     }
 
-    // Parse skill.json
-    const manifestPath = path.join(entryPath, "skill.json");
+    // Parse SKILL.md frontmatter
     let manifest: SkillManifest;
     try {
-      const raw = await fs.promises.readFile(manifestPath, "utf8");
-      manifest = JSON.parse(raw) as SkillManifest;
+      manifest = await readSkillManifest(entryPath);
     } catch (err) {
       process.stderr.write(
-        `Warning: local skill "${dirent.name}" skipped — could not read skill.json: ${(err as Error).message}\n`,
+        `Warning: local skill "${dirent.name}" skipped — could not read SKILL.md: ${(err as Error).message}\n`,
       );
       return null;
     }
@@ -109,13 +108,13 @@ export async function scanLocalSkills(cwd: string = process.cwd()): Promise<Loca
     // Validate required fields
     if (!manifest.name || typeof manifest.name !== "string") {
       process.stderr.write(
-        `Warning: local skill "${dirent.name}" skipped — skill.json missing required field: name\n`,
+        `Warning: local skill "${dirent.name}" skipped — SKILL.md missing required field: name\n`,
       );
       return null;
     }
     if (!manifest.version || typeof manifest.version !== "string") {
       process.stderr.write(
-        `Warning: local skill "${dirent.name}" skipped — skill.json missing required field: version\n`,
+        `Warning: local skill "${dirent.name}" skipped — SKILL.md missing required field: version\n`,
       );
       return null;
     }
@@ -123,7 +122,7 @@ export async function scanLocalSkills(cwd: string = process.cwd()): Promise<Loca
     // Validate semver version
     if (!isValidSemver(manifest.version)) {
       process.stderr.write(
-        `Warning: local skill "${dirent.name}" skipped — skill.json version "${manifest.version}" is not valid semver\n`,
+        `Warning: local skill "${dirent.name}" skipped — SKILL.md version "${manifest.version}" is not valid semver\n`,
       );
       return null;
     }

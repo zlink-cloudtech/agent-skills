@@ -24,10 +24,10 @@ describe("skillkit delete", () => {
     const tmpDir = getPath();
     storageDir = path.join(tmpDir, "storage");
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN = "test-token";
+    process.env.SKILLKIT_TOKEN="***";
   });
 
   afterEach(async () => {
@@ -72,7 +72,7 @@ describe("skillkit delete", () => {
 
   it("AC1: deletes a specific version when --force is provided", async () => {
     await runUpload();
-    const skillJson = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "skill.json");
+    const skillJson = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJson)).resolves.toBeUndefined();
 
     const { stdout } = await runDelete(["delete", "anthropics/mock-skill@0.1.0", "--force"]);
@@ -83,7 +83,7 @@ describe("skillkit delete", () => {
 
   it("AC2: exits with error and no deletion when --force is omitted", async () => {
     await runUpload();
-    const skillJson = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "skill.json");
+    const skillJson = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
 
     const { stderr } = await runDelete(["delete", "anthropics/mock-skill@0.1.0"]);
 
@@ -124,7 +124,8 @@ describe("skillkit delete", () => {
 
   it("AC6: exits with 401 error when token is wrong", async () => {
     await runUpload();
-    process.env.SKILLKIT_TOKEN = "wrong-token";
+    // Set a wrong token that doesn't match REGISTRY_TOKEN ("***")
+    process.env.SKILLKIT_TOKEN = "wrong_token";
 
     const { stderr } = await runDelete(["delete", "anthropics/mock-skill@0.1.0", "--force"]);
 

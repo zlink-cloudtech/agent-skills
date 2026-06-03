@@ -5,6 +5,7 @@ import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
 import { packSkill } from "../../cli/src/lib/packager.js";
+import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
 import type { SkillSummary, SkillVersion } from "../../backend/src/types/skill.js";
 
@@ -26,14 +27,12 @@ describe("download count", () => {
 
     const tarball = await packSkill(MOCK_SKILL_DIR);
     const storage = new StorageService(storageDir);
-    const rawManifest = JSON.parse(
-      await fs.promises.readFile(path.join(MOCK_SKILL_DIR, "skill.json"), "utf8"),
-    ) as SkillManifest;
+    const rawManifest: SkillManifest = await readSkillManifest(MOCK_SKILL_DIR);
     await storage.saveSkill({ ...rawManifest, version: "1.0.0" }, tarball);
     await storage.saveSkill({ ...rawManifest, version: "2.0.0" }, tarball);
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.REGISTRY_TOKEN="***";
     server = await startMockServer();
   });
 

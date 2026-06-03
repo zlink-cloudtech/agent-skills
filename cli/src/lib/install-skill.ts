@@ -85,6 +85,7 @@ export async function installSkill(
     installDir,
     skillsBase,
     ref: `${skillRef.author}/${skillRef.name}`,
+    agent,
   });
 
   return { version: resolvedVersion, alreadyInstalled: false };

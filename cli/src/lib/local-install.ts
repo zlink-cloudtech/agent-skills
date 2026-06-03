@@ -6,9 +6,15 @@ import * as tar from "tar";
 import type { SkillManifest } from "../types/skill.js";
 import { extractSkill, packSkill } from "./packager.js";
 import { setInstalledEntry } from "./meta-store.js";
+import { readSkillManifest } from "./skill-frontmatter.js";
 
-/** Name format: <author>/<skill-name> (lowercase alphanumeric, hyphens, underscores) */
-const NAME_REGEX = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
+/** Name format: <skill-name> (lowercase alphanumeric, hyphens, underscores) */
+const NAME_REGEX = /^[a-z0-9_-]+$/;
+
+function getQualifiedSkillRef(manifest: SkillManifest): string {
+  const namespace = manifest.organization ?? manifest.author;
+  return `${namespace}/${manifest.name}`;
+}
 
 /**
  * Resolve a `file://` URI to an absolute filesystem path.
@@ -35,7 +41,7 @@ export function skillShortName(fullName: string): string {
 }
 
 /**
- * Read skill.json from a local directory or .tgz tarball and validate required fields.
+ * Read SKILL.md frontmatter from a local directory or .tgz tarball and validate required fields.
  * Exported so callers can inspect the manifest (e.g. to check --force).
  *
  * Validates the same required fields and name format that `packSkill` enforces,
@@ -62,31 +68,34 @@ export async function readLocalManifest(localPath: string): Promise<SkillManifes
   const required = ["name", "version", "description", "author", "tags", "license"] as const;
   for (const field of required) {
     if (manifest[field] == null) {
-      throw new Error(`skill.json is missing required field: ${field}`);
+      throw new Error(`SKILL.md is missing required field: ${field}`);
     }
   }
   if (!NAME_REGEX.test(manifest.name)) {
-    throw new Error(`skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$`);
+    throw new Error(`SKILL.md name "${manifest.name}" must match ^[a-z0-9_-]+$`);
   }
 
   return manifest;
 }
 
 /**
- * Read skill.json from a local directory.
+ * Read SKILL.md frontmatter from a local directory.
  */
 async function readManifestFromDir(dir: string): Promise<SkillManifest> {
-  const manifestPath = path.join(dir, "skill.json");
   try {
-    const raw = await fs.promises.readFile(manifestPath, "utf8");
-    return JSON.parse(raw) as SkillManifest;
-  } catch {
-    throw new Error(`Cannot read skill.json in ${dir}`);
+    return await readSkillManifest(dir);
+  } catch (err) {
+    // Preserve the original error message if it's descriptive
+    const msg = (err as Error).message;
+    if (msg.includes("missing required field") || msg.includes("not valid semver") || msg.includes("must match")) {
+      throw err;
+    }
+    throw new Error(`Cannot read SKILL.md in ${dir}`);
   }
 }
 
 /**
- * Read skill.json from a .tgz tarball (extracts it to a temp dir).
+ * Read SKILL.md frontmatter from a .tgz tarball (extracts it to a temp dir).
  */
 async function readManifestFromTarball(tarballPath: string): Promise<SkillManifest> {
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "skillkit-local-"));
@@ -94,14 +103,13 @@ async function readManifestFromTarball(tarballPath: string): Promise<SkillManife
     await tar.x({
       file: tarballPath,
       cwd: tmpDir,
-      filter: (p: string) => path.basename(p) === "skill.json",
+      filter: (p: string) => path.basename(p) === "SKILL.md",
     });
-    const manifestPath = path.join(tmpDir, "skill.json");
+    const skillMdPath = path.join(tmpDir, "SKILL.md");
     try {
-      const raw = await fs.promises.readFile(manifestPath, "utf8");
-      return JSON.parse(raw) as SkillManifest;
+      return await readSkillManifest(tmpDir);
     } catch {
-      throw new Error(`Cannot extract skill.json from tarball: ${tarballPath}`);
+      throw new Error(`Cannot extract SKILL.md from tarball: ${tarballPath}`);
     }
   } finally {
     await fs.promises.rm(tmpDir, { recursive: true, force: true });
@@ -111,7 +119,7 @@ async function readManifestFromTarball(tarballPath: string): Promise<SkillManife
 /**
  * Install a skill from a local path (directory or .tgz tarball).
  *
- * Extracts the skill content (excluding `skill.json`) into `installDir` and
+ * Extracts the skill content into `installDir` and
  * records the installation in the `.skillkit-meta.json` meta store.
  *
  * The caller is responsible for resolving `installDir` and performing any
@@ -145,7 +153,7 @@ export async function installFromLocalPath(params: {
 
   try {
     // Extract to the install directory; skip sha256 check (local source);
-    // exclude skill.json (consistent with registry installs)
+    // exclude legacy skill.json (FR-007) — SKILL.md is the canonical manifest
     await extractSkill(tarballPath, installDir, undefined, ["skill.json"]);
   } finally {
     if (ownsTarball) {
@@ -153,12 +161,13 @@ export async function installFromLocalPath(params: {
     }
   }
 
-  // Derive the short skill name (the part after the slash in "author/name")
+  // Derive the install directory name from the manifest slug.
   const skillName = skillShortName(manifest.name);
+  const qualifiedRef = getQualifiedSkillRef(manifest);
 
   // Record the installation in the meta store
   await setInstalledEntry(skillsBase, skillName, {
-    ref: manifest.name,
+    ref: qualifiedRef,
     version: manifest.version,
     installedAt: new Date().toISOString(),
   });
@@ -167,6 +176,7 @@ export async function installFromLocalPath(params: {
 /**
  * Recursively copy files from a `skills.local/<dirName>/` directory to
  * `destDir`, excluding `skill.json` (FR-007) and symlink files (FR-016a).
+ * SKILL.md IS copied — it's the canonical manifest for installed skills.
  *
  * @param srcDir    Absolute path to the source skill directory.
  * @param destDir   Absolute path to the target install directory.
@@ -176,7 +186,7 @@ export async function copyLocalSkillFiles(srcDir: string, destDir: string): Prom
   await fs.promises.mkdir(destDir, { recursive: true });
   const entries = await fs.promises.readdir(srcDir, { withFileTypes: true });
   for (const entry of entries) {
-    // Always skip skill.json (FR-007)
+    // Skip legacy skill.json (FR-007) — SKILL.md is the canonical manifest
     if (entry.name === "skill.json") continue;
 
     const srcPath = path.join(srcDir, entry.name);
@@ -204,7 +214,7 @@ export async function copyLocalSkillFiles(srcDir: string, destDir: string): Prom
  * @param opts.skillsBase  Absolute path to the skills base (for meta store).
  * @param opts.dirName     The directory name key (e.g. "my-tool").
  * @param opts.localPath   Relative `localPath` to record in meta (e.g. "skills.local/my-tool").
- * @param opts.manifest    Parsed skill.json manifest.
+ * @param opts.manifest    Parsed SKILL.md manifest.
  * @param opts.force       When true, clears destDir first.
  */
 export async function installFromLocalSkillsDir(opts: {

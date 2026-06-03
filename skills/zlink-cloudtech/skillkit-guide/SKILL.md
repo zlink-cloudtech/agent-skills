@@ -1,6 +1,19 @@
 ---
 name: skillkit-guide
 description: Guide for AI agents to fluently use the skillkit CLI tool. Use when users want to (1) install or configure skillkit, (2) discover, download, or manage skills from the registry, (3) create and publish a new skill, (4) batch-install skills via .skillkit.yaml sync, or (5) understand the skill manifest format and project structure. This skill covers the complete skillkit workflow end-to-end.
+organization: zlink-cloudtech
+version: "1.5.0"
+author: zlink-cloudtech
+license: Complete terms in LICENSE.txt
+metadata:
+  hermes:
+    tags:
+      - skillkit
+      - cli
+      - skills
+      - registry
+      - workflow
+      - agent
 ---
 
 # Skillkit Guide
@@ -67,13 +80,13 @@ skillkit download anthropics/mcp-builder --output ./my-skills/
 # Scaffold a new skill project in ./my-skill/
 skillkit init my-skill
 
-# Edit skill.json and SKILL.md, then publish
+# Edit SKILL.md frontmatter and body, then publish
 skillkit upload ./my-skill
 ```
 
-`skillkit init` creates only `skill.json` (with `"draft": true`). It does **not** create or overwrite `SKILL.md`, so any existing content is preserved. If `skill.json` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
+`skillkit init` creates `SKILL.md` with YAML frontmatter metadata (including `draft: true`). If `SKILL.md` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
 
-Remove or set `"draft": false` before uploading to production.
+Remove `draft: true` or set `draft: false` before uploading to production.
 
 ### Batch Install via Sync
 
@@ -100,18 +113,16 @@ Projects can maintain a `skills.local/` directory for skills that should not be 
 ```
 skills.local/
 ├── my-tool/
-│   ├── skill.json    ← required manifest (name, version, description, author, tags, license)
-│   └── SKILL.md      ← AI instructions
+│   └── SKILL.md      ← manifest + AI instructions
 └── another-skill/
-    ├── skill.json
-    └── SKILL.md
+  └── SKILL.md
 ```
 
-**`local:` ref format:** Use `local:<dirName>` wherever a skill ref is accepted. The `<dirName>` is the **directory name** under `skills.local/` — not the `name` field in `skill.json`.
+**`local:` ref format:** Use `local:<dirName>` wherever a skill ref is accepted. The `<dirName>` is the **directory name** under `skills.local/` — not the `name` field in `SKILL.md` frontmatter.
 
 **Key behaviors:**
-- `skillkit list` — local skills appear first with a `[local]` badge; draft local skills (`"draft": true`) show `[draft]` annotation; registry unreachable → shows local skills + stderr warning (exit 0)
-- `skillkit download <name>` — local skills take priority over same-named registry skills; prints `Using local version of "<name>" from skills.local/<name>`; `skill.json` is **never** copied to the agent install path
+- `skillkit list` — local skills appear first with a `[local]` badge; draft local skills (`draft: true` in frontmatter) show `[draft]` annotation; registry unreachable → shows local skills + stderr warning (exit 0)
+- `skillkit download <name>` — local skills take priority over same-named registry skills; prints `Using local version of "<name>" from skills.local/<name>`; legacy manifest files are never copied to the agent install path
 - `skillkit show <name>` — shows local metadata first (`[local]` label + `Location:` line), then registry versions if present
 - `skillkit installed` — shows `[local]` badge + `localPath` column for local-source entries; `[missing]` if source directory was removed
 - `skillkit add local:<name>` — validates `skills.local/<name>/` before writing to `.skillkit.yaml`; idempotent
@@ -146,27 +157,34 @@ skillkit completion zsh > "${fpath[1]}/_skillkit"
 skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 ```
 
-## Skill Manifest (`skill.json`)
+## Skill Manifest (`SKILL.md` frontmatter)
 
-```jsonc
-{
-  "name": "<author>/<skill-name>",   // required, matches ^[a-z0-9_-]+/[a-z0-9_-]+$
-  "version": "1.0.0",                // semver
-  "description": "...",
-  "author": "<author>",
-  "tags": ["tag1"],
-  "license": "MIT",
-  "files": ["SKILL.md", "references/"], // optional: explicit include list
-  "draft": true                          // optional: prompts confirmation on upload
-}
+```yaml
+---
+name: <skill-name>
+organization: <author>
+description: ...
+version: "1.0.0"
+author: <author>
+license: MIT
+files:
+  - SKILL.md
+  - references/
+draft: true
+metadata:
+  hermes:
+    tags:
+      - tag1
+---
+
+# Skill content
 ```
 
 ## Skill Project Structure
 
 ```
 my-skill/
-├── skill.json        ← manifest (required)
-├── SKILL.md          ← AI instructions (required)
+├── SKILL.md          ← manifest + AI instructions (required)
 ├── LICENSE.txt       ← optional but recommended
 └── references/       ← optional reference docs loaded on demand
 ```

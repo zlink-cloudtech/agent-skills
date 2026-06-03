@@ -1,7 +1,18 @@
 ---
 name: skill-creator
+organization: anthropics
 description: Creates and improves AI agent skills with specialized knowledge, workflows, or tool integrations. Use when (1) creating a new skill from scratch, (2) updating or iterating on an existing skill, (3) writing SKILL.md frontmatter and description for discoverability, (4) deciding how to structure scripts, references, and assets for context efficiency, (5) testing or bulletproofing a discipline-enforcing skill against rationalization, or (6) packaging a skill for distribution.
+version: "2.1.0"
+author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
+metadata:
+    hermes:
+        tags:
+            - skill
+            - development
+            - guide
+            - integration
+            - agents
 ---
 
 # Skill Creator

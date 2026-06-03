@@ -98,9 +98,9 @@ seed_skills() {
     local skilldir
     skilldir=$(dirname "$manifest")
 
-    # Skip draft skills (draft: true in skill.json)
+    # Skip draft skills (draft: true in SKILL.md frontmatter)
     if node -e \
-      "process.exitCode = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).draft===true?0:1;" \
+      "const fs=require('fs'); const raw=fs.readFileSync(process.argv[1],'utf8'); const match=raw.match(/^---\\n([\\s\\S]*?)\\n---/); if(!match){process.exitCode=1;} else { const yaml=require('js-yaml'); const frontmatter=yaml.load(match[1]) ?? {}; process.exitCode = frontmatter.draft===true ? 0 : 1; }" \
       -- "$manifest" 2>/dev/null; then
       echo "  ↷ Skipping $(basename "$skilldir") (draft)"
       continue
@@ -110,7 +110,7 @@ seed_skills() {
       MYTOOL_REGISTRY="http://localhost:$SANDBOX_PORT" \
       node "$REPO_ROOT/cli/bin/mytool.js" upload "$skilldir" > /dev/null 2>&1 || true
     count=$((count + 1))
-  done < <(find "$skills_dir" -mindepth 3 -maxdepth 3 -name "skill.json" | sort)
+  done < <(find "$skills_dir" -mindepth 3 -maxdepth 3 -name "SKILL.md" | sort)
 
   echo "  Seeded $count skill(s)."
 }
@@ -159,7 +159,7 @@ SANDBOX_LOG=""
 | **Background Node.js registry** | Faster than Docker-in-Docker; no extra container lifecycle to manage |
 | **Temp storage + EXIT trap** | Registry data in `mktemp -d`; always cleaned up even on Ctrl-C |
 | **`--network=host`** | Container reaches host-side registry on `127.0.0.1` without bridge plumbing |
-| **Draft skill filter** | Node one-liner reads `skill.json`; skips `draft: true` to keep the seed set clean |
+| **Draft skill filter** | Node one-liner reads `SKILL.md` frontmatter; skips `draft: true` to keep the seed set clean |
 
 ## Use Cases
 

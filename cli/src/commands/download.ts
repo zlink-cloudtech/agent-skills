@@ -39,6 +39,10 @@ type DownloadOpts = {
   global?: boolean;
 };
 
+function getQualifiedSkillRef(manifest: { name: string; author: string; organization?: string }): string {
+  return `${manifest.organization ?? manifest.author}/${manifest.name}`;
+}
+
 /** skillkit download [author/name[@version]] [--agent copilot|claude|roo|costrict|hermes] [--output <path>] [--global] [--force] */
 export function registerDownload(program: Command): void {
   program
@@ -144,7 +148,7 @@ export function registerDownload(program: Command): void {
 
           await installFromLocalPath({ localPath, installDir, skillsBase, manifest });
           process.stdout.write(
-            `✓ Installed ${manifest.name}@${manifest.version} → ${installDir}\n`,
+            `✓ Installed ${getQualifiedSkillRef(manifest)}@${manifest.version} → ${installDir}\n`,
           );
           return;
         }
@@ -283,6 +287,7 @@ export function registerDownload(program: Command): void {
           installDir,
           skillsBase,
           ref: `${skillRef.author}/${skillRef.name}`,
+          agent: opts.agent as AgentName | undefined,
           metaKey,
         });
         process.stdout.write(

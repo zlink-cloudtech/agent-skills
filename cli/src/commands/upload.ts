@@ -5,7 +5,9 @@ import type { Command } from "commander";
 import { packSkill } from "../lib/packager.js";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
-import type { SkillManifest } from "../types/skill.js";
+import { readSkillManifest } from "../lib/skill-frontmatter.js";
+
+const NAME_REGEX = /^[a-z0-9_-]+$/;
 
 /** skillkit upload <dir> */
 export function registerUpload(program: Command): void {
@@ -27,22 +29,19 @@ export function registerUpload(program: Command): void {
           return;
         }
 
-        // Read and validate skill.json name format before packing
-        const manifestPath = path.resolve(dir, "skill.json");
-        let manifest: SkillManifest;
+        // Read and validate SKILL.md name format before packing
+        let manifest;
         try {
-          const content = await fs.promises.readFile(manifestPath, "utf8");
-          manifest = JSON.parse(content) as SkillManifest;
+          manifest = await readSkillManifest(dir);
         } catch {
-          process.stderr.write(`Error: cannot read skill.json in ${dir}\n`);
+          process.stderr.write(`Error: cannot read SKILL.md in ${dir}\n`);
           process.exitCode = 1;
           return;
         }
 
-        const NAME_REGEX = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
         if (!NAME_REGEX.test(manifest.name)) {
           process.stderr.write(
-            `Error: skill.json name "${manifest.name}" must match ^[a-z0-9_-]+/[a-z0-9_-]+$\n`,
+            `Error: SKILL.md name "${manifest.name}" must match ^[a-z0-9_-]+$\n`,
           );
           process.exitCode = 1;
           return;
@@ -61,15 +60,17 @@ export function registerUpload(program: Command): void {
             );
           });
           if (!proceed) {
-            process.stdout.write("Aborted — set draft: false in skill.json before publishing.\n");
+            process.stdout.write("Aborted — set draft: false in SKILL.md before publishing.\n");
             return;
           }
-          manifest.draft = false;
-          await fs.promises.writeFile(
-            manifestPath,
-            JSON.stringify(manifest, null, 2) + "\n",
-            "utf8",
-          );
+          // Rewrite SKILL.md with draft: false before publishing
+          const skillMdPath = path.join(dir, "SKILL.md");
+          const raw = await fs.promises.readFile(skillMdPath, "utf8");
+          const { renderSkillMd } = await import("../lib/skill-frontmatter.js");
+          const { parseSkillMd } = await import("../lib/skill-frontmatter.js");
+          const parsed = parseSkillMd(raw);
+          parsed.frontmatter.draft = false;
+          await fs.promises.writeFile(skillMdPath, renderSkillMd(parsed.frontmatter, parsed.body), "utf8");
         }
 
         tarballPath = await packSkill(dir);

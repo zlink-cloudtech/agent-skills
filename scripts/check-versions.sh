@@ -6,6 +6,7 @@
 #   backend/package.json    version
 #   cli/package.json        version
 #   cli/src/index.ts        program.version()
+#   template cli-index.ts   program.version()
 #   Chart.yaml              version
 #   Chart.yaml              appVersion
 #
@@ -24,9 +25,10 @@ VERSION_FILE="$REPO_ROOT/VERSION"
 BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
 CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
+TEMPLATE_CLI_INDEX="$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts"
 CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
-SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
+VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-dev-[0-9a-f]{8})?$'
 
 # ── Read source of truth ───────────────────────────────────────────────────────
 
@@ -34,8 +36,8 @@ SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 
 source_version=$(tr -d '[:space:]' < "$VERSION_FILE")
 
-if [[ ! "$source_version" =~ $SEMVER_RE ]]; then
-  echo "✗ VERSION: '$source_version' is not valid semver (expected x.y.z)" >&2
+if [[ ! "$source_version" =~ $VERSION_RE ]]; then
+  echo "✗ VERSION: '$source_version' is not valid version (expected x.y.z or x.y.z-dev-hash8)" >&2
   exit 1
 fi
 
@@ -67,6 +69,7 @@ echo "── Consistency checks ────────────────
 check "backend/package.json"     "$(read_json_version "$BACKEND_PKG")"
 check "cli/package.json"         "$(read_json_version "$CLI_PKG")"
 check "cli/src/index.ts version" "$(read_cli_src_version "$CLI_INDEX")"
+check "template cli-index.ts version" "$(read_cli_src_version "$TEMPLATE_CLI_INDEX")"
 check "Chart.yaml version"       "$(read_yaml_field   "$CHART_YAML" version)"
 check "Chart.yaml appVersion"    "$(read_yaml_field   "$CHART_YAML" appVersion)"
 echo ""

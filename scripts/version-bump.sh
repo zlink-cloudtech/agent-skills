@@ -57,7 +57,15 @@ done
 [[ -f "$VERSION_FILE" ]] || { echo "ERROR: $VERSION_FILE not found" >&2; exit 1; }
 
 current=$(tr -d '[:space:]' < "$VERSION_FILE")
-IFS='.' read -r major minor patch <<< "$current"
+if [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-dev-[0-9a-f]{8})?$ ]]; then
+  major="${BASH_REMATCH[1]}"
+  minor="${BASH_REMATCH[2]}"
+  patch="${BASH_REMATCH[3]}"
+  base_version="$major.$minor.$patch"
+else
+  echo "ERROR: VERSION must be x.y.z or x.y.z-dev-hash8, got: $current" >&2
+  exit 1
+fi
 
 if [[ -n "$EXPLICIT_VERSION" ]]; then
   new_version="$EXPLICIT_VERSION"
@@ -89,6 +97,7 @@ git add \
   "$REPO_ROOT/backend/package.json" \
   "$REPO_ROOT/cli/package.json" \
   "$REPO_ROOT/cli/src/index.ts" \
+  "$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts" \
   "$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 git commit -m "chore: release $new_version [skip ci]"

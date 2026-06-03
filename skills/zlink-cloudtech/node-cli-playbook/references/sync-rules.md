@@ -82,5 +82,5 @@ Add these when the corresponding artifact exists in the project:
 | Project docs (`docs/` dir) | `docs/` directory exists | Command/config/env var/route added or removed | `quickstart.md`, `configuration.md`, `api-reference.md` in `docs/` |
 | User-facing docs skill | A skill under `skills/` documents the CLI | Command/config/env var added or removed | `SKILL.md` + `references/cli-commands.md` in the skill |
 | Developer guide skill | A skill documents a plugin API | Plugin interface modified | Interface tables and code examples in the guide skill |
-| Skill content | Any skill under `skills/` or `skills.local/` | Any modification | Bump `version` in `skill.json` (patch / minor / major) |
+| Skill content | Any skill under `skills/` or `skills.local/` | Any modification | Bump `version` in `SKILL.md` frontmatter (patch / minor / major) |
 | Brand profiles | `brand.config.yaml` + `brand-inventory.yaml` exist | Profile field added or removed | Run `brand:apply` after the field change |

@@ -1,7 +1,18 @@
 ---
 name: mcp-builder
+organization: anthropics
 description: Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools. Use when building MCP servers to integrate external APIs or services, whether in Python (FastMCP) or Node/TypeScript (MCP SDK).
+version: "1.1.0"
+author: anthropics
 license: Complete terms in LICENSE.txt
+metadata:
+  hermes:
+    tags:
+      - mcp
+      - protocol
+      - llm
+      - tools
+      - integration
 ---
 
 # MCP Server Development Guide

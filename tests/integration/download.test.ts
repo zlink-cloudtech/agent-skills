@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
+import { spawnSync } from "node:child_process";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Command } from "commander";
 import { registerDownload } from "../../cli/src/commands/download.js";
@@ -8,7 +9,9 @@ import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
 import { packSkill } from "../../cli/src/lib/packager.js";
+import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
+import * as yaml from "js-yaml";
 import {
   runInteractiveAgentSelect,
   runInstallTypeSelect,
@@ -18,6 +21,10 @@ import {
   installSelectedSkills,
   reportOutcomes,
 } from "../../cli/src/lib/interactive-flow.js";
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
+const TSX_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "tsx");
+const CLI_ENTRY = path.join(REPO_ROOT, "cli", "src", "index.ts");
 
 // ─── Mock interactive-flow.ts so @inquirer/prompts is never invoked ──────────
 // (Mocking a local transformed module is reliable in forks pool; mocking ESM
@@ -33,6 +40,35 @@ vi.mock("../../cli/src/lib/interactive-flow.js", () => ({
   installSelectedSkills: vi.fn(),
   reportOutcomes: vi.fn(),
 }));
+
+function parseSkillMd(content: string): { frontmatter: Record<string, unknown>; body: string } {
+  const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!match) {
+    throw new Error("SKILL.md has no valid YAML frontmatter block");
+  }
+
+  return {
+    frontmatter: ((yaml.load(match[1]) as Record<string, unknown> | null) ?? {}),
+    body: match[2],
+  };
+}
+
+function renderSkillMd(frontmatter: Record<string, unknown>, body: string): string {
+  return `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trimEnd()}\n---\n${body}`;
+}
+
+async function createLocalFileSkillFixture(baseDir: string): Promise<string> {
+  const skillDir = path.join(baseDir, "local-file-skill");
+  await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
+  const manifestPath = path.join(skillDir, "SKILL.md");
+  const raw = await fs.promises.readFile(manifestPath, "utf8");
+  const { frontmatter, body } = parseSkillMd(raw);
+  frontmatter.name = "mock-skill";
+  frontmatter.organization = "anthropics";
+  frontmatter.author = "anthropics";
+  await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
+  return skillDir;
+}
 
 /**
  * User Story 1 — Download and install a skill
@@ -95,8 +131,8 @@ describe("skillkit download", () => {
     const skillsBase = path.join(tmpDir, ".github", "skills");
     const installPath = path.join(skillsBase, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    // skill.json must NOT be extracted into the install dir
-    await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
+    // SKILL.md must NOT be extracted into the install dir (non-hermes agent)
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).rejects.toThrow();
     // meta store must be written at the skills base
     await expect(
       fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
@@ -135,8 +171,8 @@ describe("skillkit download", () => {
     await runDownload(["download", "anthropics/mock-skill", "--output", outputPath]);
     const installPath = path.join(outputPath, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    // skill.json must NOT be extracted into the install dir
-    await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
+    // SKILL.md must NOT be extracted into the install dir (non-hermes agent)
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).rejects.toThrow();
     // meta store must be written at the output base
     await expect(
       fs.promises.access(path.join(outputPath, ".skillkit-meta.json")),
@@ -149,8 +185,8 @@ describe("skillkit download", () => {
     await runDownload(["download", "anthropics/mock-skill@1.0.0", "--output", outputPath]);
     const installPath = path.join(outputPath, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    // skill.json must NOT be extracted
-    await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
+    // SKILL.md must NOT be extracted (non-hermes agent)
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).rejects.toThrow();
     // meta store records the pinned version
     const meta = JSON.parse(
       await fs.promises.readFile(path.join(outputPath, ".skillkit-meta.json"), "utf8"),
@@ -295,7 +331,8 @@ describe("skillkit download file:// (local install)", () => {
   it("local-dir: installs from a local skill directory using file:// URI", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "skills-output");
-    const ref = `file://${MOCK_SKILL_DIR}`;
+    const skillDir = await createLocalFileSkillFixture(tmpDir);
+    const ref = `file://${skillDir}`;
 
     const { stdout } = await runDownload(["download", ref, "--output", outputPath]);
 
@@ -303,10 +340,7 @@ describe("skillkit download file:// (local install)", () => {
     const installPath = path.join(outputPath, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
 
-    // skill.json must NOT be extracted into the install dir
-    await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
-
-    // SKILL.md (or other content files) should be present
+    // SKILL.md IS extracted into the install dir (canonical manifest)
     await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
 
     // Meta store recorded
@@ -325,16 +359,17 @@ describe("skillkit download file:// (local install)", () => {
   it("local-tgz: installs from a pre-built .tgz tarball using file:// URI", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "skills-tgz");
+    const skillDir = await createLocalFileSkillFixture(tmpDir);
 
     // Pack the mock skill into a tarball
-    const tarball = await packSkill(MOCK_SKILL_DIR);
+    const tarball = await packSkill(skillDir);
     try {
       const ref = `file://${tarball}`;
       const { stdout } = await runDownload(["download", ref, "--output", outputPath]);
 
       const installPath = path.join(outputPath, "mock-skill");
       await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-      await expect(fs.promises.access(path.join(installPath, "skill.json"))).rejects.toThrow();
+      // SKILL.md IS extracted (canonical manifest)
       await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
 
       const metaRaw = await fs.promises.readFile(
@@ -353,7 +388,8 @@ describe("skillkit download file:// (local install)", () => {
   it("local-force: --force reinstalls even when same version already installed", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "skills-force");
-    const ref = `file://${MOCK_SKILL_DIR}`;
+    const skillDir = await createLocalFileSkillFixture(tmpDir);
+    const ref = `file://${skillDir}`;
 
     // First install — should succeed
     const { stdout: stdout1 } = await runDownload(["download", ref, "--output", outputPath]);
@@ -413,16 +449,22 @@ describe("skillkit download file:// (local install)", () => {
     expect(stderr).toMatch(/Invalid file:\/\/ URI|does not exist/i);
   });
 
-  it("local-error-invalid-manifest: errors when skill.json is missing required fields", async () => {
+  it("local-error-invalid-manifest: errors when SKILL.md is missing required fields", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "skills-manifest-err");
 
-    // Create a skill dir with an incomplete skill.json (missing 'version', 'license', etc.)
+    // Create a skill dir with incomplete SKILL.md frontmatter (missing version, license, etc.)
     const badSkillDir = path.join(tmpDir, "bad-skill");
     await fs.promises.mkdir(badSkillDir);
     await fs.promises.writeFile(
-      path.join(badSkillDir, "skill.json"),
-      JSON.stringify({ name: "anthropics/bad-skill" }),
+      path.join(badSkillDir, "SKILL.md"),
+      `---
+name: anthropics/bad-skill
+description: "Bad skill"
+---
+
+# Bad Skill
+`,
     );
 
     const ref = `file://${badSkillDir}`;
@@ -463,11 +505,12 @@ describe("skillkit download (interactive mode — US1)", () => {
     ) as SkillManifest;
 
     for (let i = 1; i <= 11; i++) {
-      const skillName = `testorg/skill-${String(i).padStart(2, "0")}`;
+      const skillName = `skill-${String(i).padStart(2, "0")}`;
       await storage.saveSkill(
         {
           ...rawManifest,
           name: skillName,
+          organization: "testorg",
           author: "testorg",
           description: `Test skill ${i}`,
           version: "1.0.0",
@@ -744,7 +787,8 @@ describe("skillkit download (interactive mode — US2)", () => {
     await storage.saveSkill(
       {
         ...rawManifest,
-        name: "testorg/skill-with-desc",
+        name: "skill-with-desc",
+        organization: "testorg",
         author: "testorg",
         version: "1.2.3",
         description: "A skill that does cool things",
@@ -754,7 +798,8 @@ describe("skillkit download (interactive mode — US2)", () => {
     await storage.saveSkill(
       {
         ...rawManifest,
-        name: "testorg/skill-no-desc",
+        name: "skill-no-desc",
+        organization: "testorg",
         author: "testorg",
         version: "2.0.0",
         description: "",
@@ -933,7 +978,8 @@ describe("skillkit download (interactive mode — US3)", () => {
     await storage.saveSkill(
       {
         ...rawManifest,
-        name: "testorg/skill-a",
+        name: "skill-a",
+        organization: "testorg",
         author: "testorg",
         version: "1.0.0",
         description: "Skill A description",
@@ -943,7 +989,8 @@ describe("skillkit download (interactive mode — US3)", () => {
     await storage.saveSkill(
       {
         ...rawManifest,
-        name: "testorg/skill-b",
+        name: "skill-b",
+        organization: "testorg",
         author: "testorg",
         version: "1.0.0",
         description: "Skill B description",
@@ -1219,17 +1266,20 @@ describe("skillkit download (interactive mode — US3)", () => {
     const localSkillDir = path.join(tmpDir, "skills.local", "local-only-tool");
     await fs.promises.mkdir(localSkillDir, { recursive: true });
     await fs.promises.writeFile(
-      path.join(localSkillDir, "skill.json"),
-      JSON.stringify({
-        name: "local-only-tool",
-        version: "1.0.0",
-        description: "A local tool",
-        author: "local",
-        tags: [],
-        license: "MIT",
-      }),
+      path.join(localSkillDir, "SKILL.md"),
+      `---
+name: local-only-tool
+organization: local
+version: "1.0.0"
+description: "A local tool"
+author: "local"
+tags: []
+license: "MIT"
+---
+
+# Local Only Tool
+`,
     );
-    await fs.promises.writeFile(path.join(localSkillDir, "SKILL.md"), "# Local Only Tool\n");
 
     await runInteractiveDownload([], tmpDir);
 
@@ -1256,15 +1306,19 @@ describe("skillkit download (interactive mode — US3)", () => {
     const localSkillDir = path.join(tmpDir, "skills.local", "skill-a");
     await fs.promises.mkdir(localSkillDir, { recursive: true });
     await fs.promises.writeFile(
-      path.join(localSkillDir, "skill.json"),
-      JSON.stringify({
-        name: "skill-a",
-        version: "0.9.0",
-        description: "Local version of skill-a",
-        author: "local",
-        tags: [],
-        license: "MIT",
-      }),
+      path.join(localSkillDir, "SKILL.md"),
+      `---
+name: skill-a
+organization: local
+version: "0.9.0"
+description: "Local version of skill-a"
+author: "local"
+tags: []
+license: "MIT"
+---
+
+# Skill A
+`,
     );
 
     await runInteractiveDownload([], tmpDir);
@@ -1307,54 +1361,69 @@ describe("skillkit download — skills.local/ support (T015)", () => {
   ): Promise<{ stdout: string; stderr: string }> {
     let stdout = "";
     let stderr = "";
-    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
-      stdout += String(chunk);
-      return true;
-    });
-    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
-      stderr += String(chunk);
-      return true;
-    });
     const originalCwd = process.cwd();
+    const originalStdoutWrite = process.stdout.write.bind(process.stdout);
+    const originalStderrWrite = process.stderr.write.bind(process.stderr);
+
+    process.stdout.write = ((chunk, ...rest) => {
+      stdout += String(chunk);
+      return originalStdoutWrite(chunk, ...rest);
+    }) as typeof process.stdout.write;
+    process.stderr.write = ((chunk, ...rest) => {
+      stderr += String(chunk);
+      return originalStderrWrite(chunk, ...rest);
+    }) as typeof process.stderr.write;
+
     if (cwd) process.chdir(cwd);
     try {
       const program = new Command().exitOverride();
       registerDownload(program);
       await program.parseAsync(["node", "skillkit", ...args]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
     } finally {
-      stdoutSpy.mockRestore();
-      stderrSpy.mockRestore();
+      process.stdout.write = originalStdoutWrite;
+      process.stderr.write = originalStderrWrite;
       if (cwd) process.chdir(originalCwd);
     }
+
     return { stdout, stderr };
   }
 
   /**
    * Set up a project dir with skills.local/<name>/ containing skill fixture files.
    */
-  async function setupProjectWithLocalSkill(
+async function setupProjectWithLocalSkill(
     tmpDir: string,
     skillName: string,
-    extraFiles: Record<string, string> = { "SKILL.md": "# Local skill\n" },
+    extraFiles: Record<string, string> = {},
   ): Promise<string> {
     const skillDir = path.join(tmpDir, "skills.local", skillName);
     await fs.promises.mkdir(skillDir, { recursive: true });
-    // Write skill.json
-    const manifest = {
-      name: skillName,
-      version: "1.0.0",
-      description: `Local ${skillName} skill`,
-      author: "local",
-      tags: ["local"],
-      license: "MIT",
-    };
+    // Write SKILL.md with proper YAML frontmatter (replaces skill.json)
+    const skillMdContent = `---
+name: ${skillName}
+organization: local
+version: "1.0.0"
+description: "Local ${skillName} skill"
+author: "local"
+tags: ["local"]
+license: "MIT"
+---
+
+# ${skillName}
+
+Local skill for testing.
+`;
     await fs.promises.writeFile(
-      path.join(skillDir, "skill.json"),
-      JSON.stringify(manifest, null, 2),
+      path.join(skillDir, "SKILL.md"),
+      skillMdContent,
     );
-    // Write extra content files
+    // Write extra content files (can override SKILL.md if needed)
     for (const [filename, content] of Object.entries(extraFiles)) {
-      await fs.promises.writeFile(path.join(skillDir, filename), content);
+      await fs.promises.writeFile(
+        path.join(skillDir, filename),
+        content,
+      );
     }
     return skillDir;
   }
@@ -1362,7 +1431,17 @@ describe("skillkit download — skills.local/ support (T015)", () => {
   it("T015-AC1: copies files to agent install path, skill.json NOT copied", async () => {
     const tmpDir = getPath();
     await setupProjectWithLocalSkill(tmpDir, "my-tool", {
-      "SKILL.md": "# My Tool\n",
+      "SKILL.md": `---
+name: my-tool
+organization: local
+version: "1.0.0"
+description: "My Tool for testing"
+author: "local"
+license: "MIT"
+---
+
+# My Tool
+`,
       "helper.sh": "#!/bin/bash\necho hi\n",
     });
 
@@ -1418,15 +1497,15 @@ describe("skillkit download — skills.local/ support (T015)", () => {
 
   it("T015-AC4b: --force clears target dir before copy", async () => {
     const tmpDir = getPath();
-    await setupProjectWithLocalSkill(tmpDir, "my-tool", { "SKILL.md": "v1 content\n" });
+    await setupProjectWithLocalSkill(tmpDir, "my-tool");
 
     // First install
     await runDownload(["download", "my-tool", "--agent", "copilot"], tmpDir);
 
-    // Modify local skill
+    // Modify local skill SKILL.md with different content (valid frontmatter)
     await fs.promises.writeFile(
       path.join(tmpDir, "skills.local", "my-tool", "SKILL.md"),
-      "v2 content\n",
+      "---\nname: my-tool\norganization: local\nversion: \"2.0.0\"\ndescription: \"Updated local skill\"\nauthor: \"local\"\ntags: [\"local\"]\nlicense: \"MIT\"\n---\n\n# my-tool v2\n\nUpdated content.\n",
     );
 
     // Reinstall with --force
@@ -1436,7 +1515,9 @@ describe("skillkit download — skills.local/ support (T015)", () => {
       path.join(tmpDir, ".github", "skills", "my-tool", "SKILL.md"),
       "utf8",
     );
-    expect(content).toBe("v2 content\n");
+    // Should contain the updated content, not the original
+    expect(content).toContain("v2");
+    expect(content).toContain("Updated content");
   });
 
   it("T015-AC5: skill not found locally or in registry → non-zero exit + error message", async () => {

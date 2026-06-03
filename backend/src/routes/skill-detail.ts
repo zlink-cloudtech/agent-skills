@@ -30,6 +30,11 @@ export function createSkillDetailRouter(storage: StorageService): Router {
   router.get("/:author/:name/:version", async (req, res, next) => {
     try {
       const { author, name, version } = req.params;
+      const exists = await storage.exists(author, name, version);
+      if (!exists) {
+        res.status(404).json({ error: "Version not found" });
+        return;
+      }
       const meta = await storage.getVersion(author, name, version);
       res.json(meta);
     } catch (err) {
@@ -46,7 +51,11 @@ export function createSkillDetailRouter(storage: StorageService): Router {
     try {
       const { author, name, version } = req.params;
       // Verify version exists before streaming
-      await storage.getVersion(author, name, version);
+      const exists = await storage.exists(author, name, version);
+      if (!exists) {
+        res.status(404).json({ error: "Version not found" });
+        return;
+      }
       const tarballPath = await storage.getTarballPath(author, name, version);
       // Increment download count before streaming
       await storage.incrementDownloadCount(author, name, version).catch(() => {});

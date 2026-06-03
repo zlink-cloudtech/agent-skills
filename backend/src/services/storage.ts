@@ -2,16 +2,24 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import semver from "semver";
+import { readSkillManifest } from "../lib/skill-frontmatter.js";
 import type { SkillManifest, SkillSummary, SkillVersion } from "../types/skill.js";
 
 /** On-disk manifest includes sha256 + publishedAt written at upload time. */
 export type StoredManifest = SkillManifest & { sha256: string; publishedAt: string };
 
+function getManifestCoordinates(manifest: SkillManifest): { namespace: string; name: string } {
+  return {
+    namespace: manifest.organization ?? manifest.author,
+    name: manifest.name,
+  };
+}
+
 /**
  * Local filesystem storage service.
  *
  * Layout:
- *   <storageDir>/<author>/<name>/<version>/skill.json
+ *   <storageDir>/<author>/<name>/<version>/SKILL.md
  *   <storageDir>/<author>/<name>/<version>/skill.tgz
  */
 export class StorageService {
@@ -27,6 +35,10 @@ export class StorageService {
 
   private versionDir(author: string, name: string, version: string): string {
     return path.join(this.storageDir, author, name, version);
+  }
+
+  private skillMdPath(author: string, name: string, version: string): string {
+    return path.join(this.versionDir(author, name, version), "SKILL.md");
   }
 
   /** List all skills, optionally filtered by search term. FR-011 */
@@ -104,9 +116,7 @@ export class StorageService {
     name: string,
     version: string,
   ): Promise<StoredManifest & { downloads: number }> {
-    const manifestPath = path.join(this.versionDir(author, name, version), "skill.json");
-    const content = await fs.promises.readFile(manifestPath, "utf8");
-    const manifest = JSON.parse(content) as StoredManifest;
+    const manifest = await readStoredManifest(this.versionDir(author, name, version));
     const downloads = await this.getDownloadCount(author, name, version);
     return { ...manifest, downloads };
   }
@@ -144,8 +154,8 @@ export class StorageService {
 
   /** Persist an uploaded skill tarball + manifest. FR-015/FR-016 */
   async saveSkill(manifest: SkillManifest, tarballPath: string): Promise<void> {
-    const [author, name] = manifest.name.split("/");
-    const dir = this.versionDir(author, name, manifest.version);
+    const { namespace, name } = getManifestCoordinates(manifest);
+    const dir = this.versionDir(namespace, name, manifest.version);
     await fs.promises.mkdir(dir, { recursive: true });
 
     const sha256 = await computeFileSha256(tarballPath);
@@ -156,18 +166,17 @@ export class StorageService {
     };
 
     await fs.promises.writeFile(
-      path.join(dir, "skill.json"),
-      JSON.stringify(storedManifest, null, 2),
+      this.skillMdPath(namespace, name, manifest.version),
+      serializeStoredManifest(storedManifest),
     );
     await fs.promises.copyFile(tarballPath, path.join(dir, "skill.tgz"));
   }
 
   /** Check if a version already exists. FR-016 */
   async exists(author: string, name: string, version: string): Promise<boolean> {
-    const manifestPath = path.join(this.versionDir(author, name, version), "skill.json");
     try {
-      await fs.promises.access(manifestPath);
-      return true;
+      const manifest = await readSkillManifest(this.versionDir(author, name, version));
+      return manifest.version === version;
     } catch {
       return false;
     }
@@ -227,10 +236,8 @@ export class StorageService {
 
     const versions: SkillVersion[] = [];
     for (const v of versionDirs) {
-      const manifestPath = path.join(dir, v, "skill.json");
       try {
-        const content = await fs.promises.readFile(manifestPath, "utf8");
-        const m = JSON.parse(content) as StoredManifest;
+        const m = await readStoredManifest(path.join(dir, v));
         versions.push({
           version: m.version,
           description: m.description,
@@ -258,4 +265,68 @@ async function computeFileSha256(filePath: string): Promise<string> {
     stream.on("end", () => resolve(hash.digest("hex")));
     stream.on("error", reject);
   });
+}
+
+async function readStoredManifest(dir: string): Promise<StoredManifest> {
+  const manifest = await readSkillManifest(dir);
+  const raw = await fs.promises.readFile(path.join(dir, "SKILL.md"), "utf8");
+  const sha256 = readQuotedFrontmatterField(raw, "sha256");
+  const publishedAt = readQuotedFrontmatterField(raw, "publishedAt");
+
+  return {
+    ...manifest,
+    sha256,
+    publishedAt,
+  };
+}
+
+function readQuotedFrontmatterField(content: string, field: string): string {
+  const match = content.match(new RegExp(`^${field}:\\s*(.+)$`, "m"));
+  if (!match) {
+    throw new Error(`SKILL.md is missing required stored field: ${field}`);
+  }
+
+  const rawValue = match[1].trim();
+  if (rawValue.startsWith('"')) {
+    return JSON.parse(rawValue) as string;
+  }
+
+  if (rawValue.startsWith("'") && rawValue.endsWith("'")) {
+    return rawValue.slice(1, -1);
+  }
+
+  return rawValue;
+}
+
+function serializeStoredManifest(manifest: StoredManifest): string {
+  const lines = [
+    "---",
+    `name: ${JSON.stringify(manifest.name)}`,
+    `version: ${JSON.stringify(manifest.version)}`,
+    `description: ${JSON.stringify(manifest.description)}`,
+    `author: ${JSON.stringify(manifest.author)}`,
+    `tags: ${JSON.stringify(manifest.tags)}`,
+    `license: ${JSON.stringify(manifest.license)}`,
+  ];
+
+  if (manifest.organization) {
+    lines.push(`organization: ${JSON.stringify(manifest.organization)}`);
+  }
+
+  if (manifest.files) {
+    lines.push(`files: ${JSON.stringify(manifest.files)}`);
+  }
+
+  if (manifest.draft !== undefined) {
+    lines.push(`draft: ${String(manifest.draft)}`);
+  }
+
+  lines.push(
+    `sha256: ${JSON.stringify(manifest.sha256)}`,
+    `publishedAt: ${JSON.stringify(manifest.publishedAt)}`,
+    "---",
+    "",
+  );
+
+  return `${lines.join("\n")}\n`;
 }

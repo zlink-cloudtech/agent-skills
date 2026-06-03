@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { AgentName } from "./agent-paths.js";
 import type { RegistryClient } from "./registry-client.js";
 import { extractSkill } from "./packager.js";
 import { setInstalledEntry } from "./meta-store.js";
@@ -21,14 +22,16 @@ export async function downloadExtract(params: {
   version: string;
   sha256: string;
   installDir: string;
+  agent?: AgentName;
 }): Promise<void> {
-  const { client, author, name, version, sha256, installDir } = params;
+  const { client, author, name, version, sha256, installDir, agent } = params;
   const stream = await client.downloadTarball(author, name, version);
   const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.tgz`);
   try {
     const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
     await pipeline(nodeStream, fs.createWriteStream(tempPath));
-    await extractSkill(tempPath, installDir, sha256, ["skill.json"]);
+    const excludeFiles = agent === "hermes" ? [] : ["SKILL.md"];
+    await extractSkill(tempPath, installDir, sha256, excludeFiles);
   } finally {
     await fs.promises.rm(tempPath, { force: true });
   }
@@ -51,6 +54,7 @@ export async function downloadExtractRecord(params: {
   installDir: string;
   skillsBase: string;
   ref: string;
+  agent?: AgentName;
   /** Override the meta store key (default: `name`). Use for namespaced agents (e.g. "author/name"). */
   metaKey?: string;
 }): Promise<void> {

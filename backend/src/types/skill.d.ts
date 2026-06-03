@@ -1,7 +1,9 @@
-/** Skill manifest — mirrors skill.json on disk */
+/** Skill manifest — mirrors SKILL.md frontmatter on disk */
 export interface SkillManifest {
-  /** Format: "<author>/<skill-name>" */
+  /** Format: "<skill-name>" */
   name: string;
+  /** Optional owner namespace used to derive a qualified skill identifier */
+  organization?: string;
   version: string;
   description: string;
   author: string;
@@ -9,6 +11,8 @@ export interface SkillManifest {
   license: string;
   /** Optional explicit file list for packaging */
   files?: string[];
+  /** When true, the skill is a draft and will not be published without confirmation */
+  draft?: boolean;
 }
 /** A single published version entry returned by list/show endpoints */
 export interface SkillVersion {
@@ -18,6 +22,8 @@ export interface SkillVersion {
   tags: string[];
   license: string;
   publishedAt: string;
+  /** Number of times this version has been downloaded */
+  downloads?: number;
 }
 /** Response shape for GET /skills */
 export interface SkillSummary {
@@ -26,5 +32,7 @@ export interface SkillSummary {
   description: string;
   author: string;
   tags: string[];
+  /** Total number of downloads across all versions */
+  downloads?: number;
 }
 //# sourceMappingURL=skill.d.ts.map

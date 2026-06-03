@@ -7,7 +7,7 @@ import { scanLocalSkills } from "./local-scanner.js";
 
 /** One selectable item in the interactive skill list (latest version only) */
 export interface SkillCatalogEntry {
-  /** Format: "<author>/<name>" for registry; "<dirName>" for local */
+  /** Format: "<namespace>/<name>" for registry and local published refs */
   ref: string;
   name: string;
   author: string;
@@ -22,7 +22,7 @@ export interface SkillCatalogEntry {
   source: "registry" | "local";
   /** For local skills: relative path from CWD to the skill dir (e.g. "skills.local/my-tool") */
   localPath?: string;
-  /** True when the local skill.json has draft: true */
+  /** True when the local SKILL.md has draft: true */
   isDraft?: boolean;
 }
 
@@ -81,10 +81,11 @@ export async function buildCatalogEntries(
       const installedVersion = await getInstalledVersion(skillsBase, local.dirName).catch(
         () => undefined,
       );
+      const namespace = local.manifest.organization ?? local.manifest.author ?? "local";
       return {
-        ref: local.dirName,
-        name: local.dirName,
-        author: (local.manifest.author as string) || "local",
+        ref: `${namespace}/${local.manifest.name}`,
+        name: local.manifest.name,
+        author: namespace,
         latestVersion: local.manifest.version,
         description:
           (local.manifest.description as string | undefined)?.trim() || DESCRIPTION_FALLBACK,
@@ -98,7 +99,7 @@ export async function buildCatalogEntries(
   );
 
   // Build set of local dirNames for dedup (FR-006)
-  const localDirNames = new Set(localEntries.map((l) => l.dirName));
+  const localSkillNames = new Set(localEntries.map((l) => l.manifest.name));
 
   // Fetch enriched description + check install state in parallel for registry skills
   const entries = await Promise.allSettled(
@@ -106,7 +107,7 @@ export async function buildCatalogEntries(
       const [author, name] = summary.name.split("/");
 
       // Skip registry entries whose name matches a local dirName (FR-006)
-      if (localDirNames.has(name)) {
+      if (localSkillNames.has(name)) {
         return null as unknown as SkillCatalogEntry;
       }
 
