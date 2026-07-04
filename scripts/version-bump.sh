@@ -7,7 +7,7 @@
 # are kept in sync via version-sync.sh.
 #
 # Usage:
-#   scripts/version-bump.sh [patch|minor|major|<version>] [--patch|--minor|--major] [--preview] [--push-ref <branch>] [--no-commit]
+#   scripts/version-bump.sh [patch|minor|major|<version>] [--patch|--minor|--major] [--preview] [--local-commit] [--push-ref <branch>] [--no-commit]
 #
 #   patch|minor|major   Semver bump type (default: patch)
 #   <version>           Explicit target version, e.g. 1.0.0 or v1.0.0 (skip bump calculation)
@@ -15,6 +15,8 @@
 #                       Flag-style bump selection for local pnpm passthrough usage.
 #   --preview           Print the computed release version without mutating files
 #                       or performing any git operations.
+#   --local-commit      Require a clean worktree, then update VERSION + manifests
+#                       and create a local commit tagged as a CI bump.
 #   --push-ref <branch> Branch ref to push to (default: main).
 #                       Required in CI when HEAD is detached.
 #   --no-commit         Update VERSION + manifests only; print new version to
@@ -42,6 +44,7 @@ EXPLICIT_VERSION=""
 PUSH_REF="main"
 NO_COMMIT=false
 PREVIEW_ONLY=false
+LOCAL_COMMIT=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -50,6 +53,7 @@ while [[ $# -gt 0 ]]; do
     --minor) BUMP_TYPE="minor"; shift ;;
     --major) BUMP_TYPE="major"; shift ;;
     --preview) PREVIEW_ONLY=true; shift ;;
+    --local-commit) LOCAL_COMMIT=true; shift ;;
     --push-ref)  PUSH_REF="${2:?--push-ref requires a value}"; shift 2 ;;
     --no-commit) NO_COMMIT=true; shift ;;
     *)
@@ -62,6 +66,11 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "$LOCAL_COMMIT" == "true" && "$NO_COMMIT" == "true" ]]; then
+  echo "ERROR: --local-commit and --no-commit cannot be used together" >&2
+  exit 1
+fi
 
 [[ -f "$VERSION_FILE" ]] || { echo "ERROR: $VERSION_FILE not found" >&2; exit 1; }
 
@@ -91,6 +100,13 @@ if [[ "$PREVIEW_ONLY" == "true" ]]; then
   exit 0
 fi
 
+if [[ "$LOCAL_COMMIT" == "true" ]]; then
+  if [[ -n "$(git -C "$REPO_ROOT" status --short)" ]]; then
+    echo "ERROR: version bump requires a clean worktree before running --local-commit" >&2
+    exit 1
+  fi
+fi
+
 # ── Update VERSION + sync all manifests ──────────────────────────────────────
 
 echo "$new_version" > "$VERSION_FILE"
@@ -98,6 +114,21 @@ bash "$REPO_ROOT/scripts/version-sync.sh"
 
 if [[ "$NO_COMMIT" == "true" ]]; then
   echo "$new_version"
+  exit 0
+fi
+
+if [[ "$LOCAL_COMMIT" == "true" ]]; then
+  git -C "$REPO_ROOT" add \
+    "$VERSION_FILE" \
+    "$REPO_ROOT/backend/package.json" \
+    "$REPO_ROOT/cli/package.json" \
+    "$REPO_ROOT/cli/src/index.ts" \
+    "$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts" \
+    "$REPO_ROOT/skills.local/skillkit-update-protocol-guide/SKILL.md" \
+    "$REPO_ROOT/charts/skills-registry/Chart.yaml"
+
+  git -C "$REPO_ROOT" commit -m "ci: bump version to $new_version"
+  echo "Committed: $current → $new_version"
   exit 0
 fi
 

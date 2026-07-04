@@ -346,8 +346,8 @@ describe("VERSION file", () => {
 });
 
 describe("root version commands", () => {
-  it("exposes pnpm version:bump as a local no-commit workflow", () => {
-    expect(readRootScript("version:bump")).toBe("bash scripts/version-bump.sh --no-commit");
+  it("exposes pnpm version:bump as a local auto-commit workflow", () => {
+    expect(readRootScript("version:bump")).toBe("bash scripts/version-bump.sh --local-commit");
   });
 
   it("exposes pnpm version:preview as a dry-run workflow", () => {
@@ -471,6 +471,68 @@ describe("version consistency across manifests", () => {
 // ── Patch bump arithmetic (mirrors version-bump.sh logic) ─────────────────────
 
 describe("patch version bump", () => {
+  it("creates a ci commit for local version bumps", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+    const expectedVersion = bumpPatch(
+      fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim(),
+    );
+
+    initializeFixtureGitRepo(fixtureRoot);
+
+    const output = execFileSync(
+      "bash",
+      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--local-commit"],
+      {
+        cwd: fixtureRoot,
+        env: {
+          ...process.env,
+          GIT_CONFIG_NOSYSTEM: "1",
+          HOME: fixtureRoot,
+          HUSKY: "0",
+          XDG_CONFIG_HOME: fixtureRoot,
+        },
+        stdio: "pipe",
+      },
+    )
+      .toString()
+      .trim();
+
+    expect(output).toContain("Committed:");
+    expectVersionState(fixtureRoot, expectedVersion);
+    expect(readFixtureGitStdout(fixtureRoot, ["log", "-1", "--pretty=%s"])).toBe(
+      `ci: bump version to ${expectedVersion}`,
+    );
+    expect(readFixtureGitStdout(fixtureRoot, ["status", "--short"])).toBe("");
+  });
+
+  it("refuses local commit bumps when the worktree is dirty", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+    const currentVersion = fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim();
+
+    initializeFixtureGitRepo(fixtureRoot);
+    fs.writeFileSync(path.join(fixtureRoot, "README.tmp"), "dirty\n");
+
+    expect(() =>
+      execFileSync(
+        "bash",
+        [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--local-commit"],
+        {
+          cwd: fixtureRoot,
+          env: {
+            ...process.env,
+            GIT_CONFIG_NOSYSTEM: "1",
+            HOME: fixtureRoot,
+            HUSKY: "0",
+            XDG_CONFIG_HOME: fixtureRoot,
+          },
+          stdio: "pipe",
+        },
+      ),
+    ).toThrow(/worktree|dirty|clean/i);
+
+    expect(fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim()).toBe(currentVersion);
+  });
+
   it("supports flag-style minor bumps without git operations when --no-commit is set", () => {
     const fixtureRoot = makeVersionSyncFixture();
 

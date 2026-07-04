@@ -29,9 +29,9 @@ VERSION                                  <- source of truth
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm version:bump` | Normalize the current version into the next patch release without creating a commit or tag. |
-| `pnpm version:bump -- --minor` | Normalize the current version into the next minor release without creating a commit or tag. |
-| `pnpm version:bump -- --major` | Normalize the current version into the next major release without creating a commit or tag. |
+| `pnpm version:bump` | Require a clean worktree, normalize the current version into the next patch release, and create a local `ci: bump version to <version>` commit. |
+| `pnpm version:bump -- --minor` | Require a clean worktree, normalize the current version into the next minor release, and create a local `ci: bump version to <version>` commit. |
+| `pnpm version:bump -- --major` | Require a clean worktree, normalize the current version into the next major release, and create a local `ci: bump version to <version>` commit. |
 | `pnpm version:preview` | Print the next normalized patch release version without mutating `VERSION` or manifests. |
 | `pnpm version:check` | Verify all synced version surfaces match `VERSION`. |
 | `pnpm version:dev` | Rewrite `VERSION` as `x.y.z-dev-<hash8>` from the current `HEAD` hash and sync all manifests. |
@@ -109,6 +109,7 @@ The npm publish job validates version consistency with `bash scripts/check-versi
 pnpm test
 pnpm version:check
 pnpm version:preview
+git status --short   # must be empty before pnpm version:bump
 pnpm version:bump
 pnpm version:bump -- --minor
 bash scripts/version-bump.sh patch --no-commit
