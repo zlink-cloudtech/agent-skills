@@ -9,7 +9,7 @@ await readConfig();
 
 const program = new Command();
 
-program.name("{{BIN_NAME}}").description("{{NAME}} CLI").version("1.0.25-dev-5688f2db");
+program.name("{{BIN_NAME}}").description("{{NAME}} CLI").version("1.0.26");
 
 registerConfig(program);
 
