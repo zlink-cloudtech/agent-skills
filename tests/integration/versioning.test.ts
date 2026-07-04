@@ -19,6 +19,7 @@ import yaml from "js-yaml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
+const ROOT_PACKAGE_JSON = path.join(REPO_ROOT, "package.json");
 const VERSION_FILE = path.join(REPO_ROOT, "VERSION");
 const BACKEND_PKG = path.join(REPO_ROOT, "backend", "package.json");
 const CLI_PKG = path.join(REPO_ROOT, "cli", "package.json");
@@ -58,6 +59,13 @@ function readProgramVersion(filePath: string): string | undefined {
 function readPackageVersion(filePath: string): string {
   const pkg = JSON.parse(fs.readFileSync(filePath, "utf8")) as { version: string };
   return pkg.version;
+}
+
+function readRootScript(command: string): string | undefined {
+  const pkg = JSON.parse(fs.readFileSync(ROOT_PACKAGE_JSON, "utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  return pkg.scripts?.[command];
 }
 
 function readChartVersions(filePath: string): { version: string; appVersion: string } {
@@ -304,6 +312,16 @@ describe("VERSION file", () => {
   });
 });
 
+describe("root version commands", () => {
+  it("exposes pnpm version:bump as a local no-commit workflow", () => {
+    expect(readRootScript("version:bump")).toBe("bash scripts/version-bump.sh --no-commit");
+  });
+
+  it("exposes pnpm version:preview as a dry-run workflow", () => {
+    expect(readRootScript("version:preview")).toBe("bash scripts/version-bump.sh --preview");
+  });
+});
+
 // ── Cross-manifest consistency ────────────────────────────────────────────────
 
 describe("version consistency across manifests", () => {
@@ -390,6 +408,47 @@ describe("version consistency across manifests", () => {
 // ── Patch bump arithmetic (mirrors version-bump.sh logic) ─────────────────────
 
 describe("patch version bump", () => {
+  it("supports flag-style minor bumps without git operations when --no-commit is set", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    writeFixtureVersionState(fixtureRoot, "1.2.3-dev-deadbeef");
+
+    const output = execFileSync(
+      "bash",
+      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--minor", "--no-commit"],
+      {
+        cwd: fixtureRoot,
+        stdio: "pipe",
+      },
+    )
+      .toString()
+      .trim();
+
+    expect(output).toBe("1.3.0");
+    expectVersionState(fixtureRoot, "1.3.0");
+  });
+
+  it("prints the next release without mutating files when --preview is set", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+    const devVersion = "1.2.3-dev-deadbeef";
+
+    writeFixtureVersionState(fixtureRoot, devVersion);
+
+    const output = execFileSync(
+      "bash",
+      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--preview"],
+      {
+        cwd: fixtureRoot,
+        stdio: "pipe",
+      },
+    )
+      .toString()
+      .trim();
+
+    expect(output).toBe("1.2.4");
+    expectVersionState(fixtureRoot, devVersion);
+  });
+
   it("stages the synced node-cli-playbook template during a release bump", () => {
     const fixtureRoot = makeVersionSyncFixture();
     const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agent-skills-version-remote-"));

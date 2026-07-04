@@ -7,10 +7,14 @@
 # are kept in sync via version-sync.sh.
 #
 # Usage:
-#   scripts/version-bump.sh [patch|minor|major|<version>] [--push-ref <branch>] [--no-commit]
+#   scripts/version-bump.sh [patch|minor|major|<version>] [--patch|--minor|--major] [--preview] [--push-ref <branch>] [--no-commit]
 #
 #   patch|minor|major   Semver bump type (default: patch)
 #   <version>           Explicit target version, e.g. 1.0.0 or v1.0.0 (skip bump calculation)
+#   --patch|--minor|--major
+#                       Flag-style bump selection for local pnpm passthrough usage.
+#   --preview           Print the computed release version without mutating files
+#                       or performing any git operations.
 #   --push-ref <branch> Branch ref to push to (default: main).
 #                       Required in CI when HEAD is detached.
 #   --no-commit         Update VERSION + manifests only; print new version to
@@ -37,10 +41,15 @@ BUMP_TYPE="patch"
 EXPLICIT_VERSION=""
 PUSH_REF="main"
 NO_COMMIT=false
+PREVIEW_ONLY=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     patch|minor|major) BUMP_TYPE="$1"; shift ;;
+    --patch) BUMP_TYPE="patch"; shift ;;
+    --minor) BUMP_TYPE="minor"; shift ;;
+    --major) BUMP_TYPE="major"; shift ;;
+    --preview) PREVIEW_ONLY=true; shift ;;
     --push-ref)  PUSH_REF="${2:?--push-ref requires a value}"; shift 2 ;;
     --no-commit) NO_COMMIT=true; shift ;;
     *)
@@ -75,6 +84,11 @@ else
     minor) new_version="$major.$((minor + 1)).0" ;;
     major) new_version="$((major + 1)).0.0" ;;
   esac
+fi
+
+if [[ "$PREVIEW_ONLY" == "true" ]]; then
+  echo "$new_version"
+  exit 0
 fi
 
 # ── Update VERSION + sync all manifests ──────────────────────────────────────
