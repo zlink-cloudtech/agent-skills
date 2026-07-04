@@ -280,6 +280,17 @@ run_sandbox_smoke() {
     "unsupported scheme" \
     bash "$REPO_ROOT/sandbox/sandbox.sh" --no-build --helm-url "ftp://bad.example.com/helm.tar.gz"
 
+  # ── US4: sandbox mounts both publishable and local skill directories ─────
+  info "US4: sandbox bind-mounts skills/ and skills.local/"
+
+  sandbox_assert_pass \
+    "sandbox.sh declares a read-only skills/ mount" \
+    grep -qF 'DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills:/workspace/skills:ro")' "$REPO_ROOT/sandbox/sandbox.sh"
+
+  sandbox_assert_pass \
+    "sandbox.sh declares a read-only skills.local/ mount" \
+    grep -qF 'DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills.local:/workspace/skills.local:ro")' "$REPO_ROOT/sandbox/sandbox.sh"
+
   # ── SC-006: zero-flags regression ─────────────────────────────────────────
   info "SC-006: regression — zero-flags path does not error on prepare_tool_binaries"
   warn "  Full regression tested manually via ./sandbox/sandbox.sh --no-build"

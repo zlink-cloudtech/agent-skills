@@ -6,7 +6,7 @@ import type { StorageService } from "../services/storage.js";
 /**
  * GET /skills/:author/:name             — list versions        (FR-012)
  * GET /skills/:author/:name/:version    — version metadata     (FR-013)
- * GET /skills/:author/:name/:version/download — tarball stream (FR-014)
+ * GET /skills/:author/:name/:version/download — package stream (FR-014)
  */
 export function createSkillDetailRouter(storage: StorageService): Router {
   const router = Router({ mergeParams: true });
@@ -46,7 +46,7 @@ export function createSkillDetailRouter(storage: StorageService): Router {
     }
   });
 
-  /** T017 — Stream the skill tarball. */
+  /** T017 — Stream the skill package. */
   router.get("/:author/:name/:version/download", async (req, res, next) => {
     try {
       const { author, name, version } = req.params;
@@ -60,7 +60,7 @@ export function createSkillDetailRouter(storage: StorageService): Router {
       // Increment download count before streaming
       await storage.incrementDownloadCount(author, name, version).catch(() => {});
       res.setHeader("Content-Type", "application/octet-stream");
-      res.setHeader("Content-Disposition", 'attachment; filename="skill.tgz"');
+      res.setHeader("Content-Disposition", 'attachment; filename="skill.skill"');
       const readStream = fs.createReadStream(tarballPath);
       readStream.on("error", next);
       readStream.pipe(res);

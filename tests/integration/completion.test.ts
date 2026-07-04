@@ -45,6 +45,7 @@ describe("skillkit completion", () => {
     const commands = [
       "download",
       "upload",
+      "pack",
       "list",
       "show",
       "init",
@@ -109,6 +110,7 @@ describe("skillkit completion", () => {
     const commands = [
       "download",
       "upload",
+      "pack",
       "list",
       "show",
       "init",
@@ -182,6 +184,34 @@ describe("skillkit completion", () => {
     expect(zsh).toContain("--global");
     expect(fish).toContain("--global");
     expect(ps).toContain("--global");
+  });
+
+  it("AC10b: `pack` command is present in all four shell completion scripts", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
+
+    expect(bash).toContain("pack");
+    expect(zsh).toContain("pack");
+    expect(fish).toContain("pack");
+    expect(ps).toContain("pack");
+  });
+
+  it("AC10c: upload and pack completion include their new path-related flags", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
+
+    expect(bash).toContain("--no-auth");
+    expect(bash).toContain("--out");
+    expect(zsh).toContain("--no-auth");
+    expect(zsh).toContain("--out");
+    expect(fish).toContain("--no-auth");
+    expect(fish).toContain("--out");
+    expect(ps).toContain("--no-auth");
+    expect(ps).toContain("--out");
   });
 
   it("AC11: `show` command completes skill refs from registry in all four shell completion scripts", async () => {

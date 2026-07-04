@@ -307,59 +307,71 @@ CI enforces the full suite regardless of local hooks.
 > | `pnpm lint:eslint` | ESLint code quality check |
 > | `pnpm lint:prettier` | Prettier format check |
 > | `pnpm lint:md` | Markdown lint (`markdownlint-cli2`) |
+**IMPORTANT — Shell completion sync rule:** `cli/src/commands/completion.ts` contains
+the embedded bash, zsh, and fish completion scripts. Whenever a CLI command or option
+is **added, removed, or renamed**, the completion scripts **must be updated in the same
+commit**. The three sources of truth are:
 
-> **IMPORTANT — Shell completion sync rule:** `cli/src/commands/completion.ts` contains
-> the embedded bash, zsh, and fish completion scripts. Whenever a CLI command or option
-> is **added, removed, or renamed**, the completion scripts **must be updated in the same
-> commit**. The three sources of truth are:
->
-> | Change | What to update in `completion.ts` |
-> |--------|-----------------------------------|
-> | New subcommand added | Add to `commands` variable (bash), `_describe` list (zsh), `complete … -a <cmd>` lines (fish) |
-> | New option on a subcommand | Add to the `case` block for that subcommand (bash), `_arguments` list (zsh), `complete … -l <opt>` lines (fish); if the option takes a value, also handle `prev` matching (bash) |
-> | Option removed or renamed | Remove/rename in all three shell blocks and update `_filter_used_options` (bash) / `__fish_option_seen` guards (fish) |
-> | Subcommand removed | Remove its `case` entry (bash), `args` block (zsh), and all `complete … __fish_seen_subcommand_from` lines (fish) |
->
-> Always add or update the corresponding test in `tests/integration/completion.test.ts`
-> to assert the new flag/command is present in all affected shell scripts.
+| Change | What to update in `completion.ts` |
+|--------|-----------------------------------|
+| New subcommand added | Add to `commands` variable (bash), `_describe` list (zsh), `complete … -a <cmd>` lines (fish) |
+| New option on a subcommand | Add to the `case` block for that subcommand (bash), `_arguments` list (zsh), `complete … -l <opt>` lines (fish); if the option takes a value, also handle `prev` matching (bash) |
+| Option removed or renamed | Remove/rename in all three shell blocks and update `_filter_used_options` (bash) / `__fish_option_seen` guards (fish) |
+| Subcommand removed | Remove its `case` entry (bash), `args` block (zsh), and all `complete … __fish_seen_subcommand_from` lines (fish) |
 
-> **IMPORTANT — skillkit-guide skill sync rule:** `skills/zlink-cloudtech/skillkit-guide/`
-> contains user-facing documentation for the CLI in skill form. Whenever a CLI command,
-> subcommand option, config field, or environment variable is **added, removed, or renamed**,
-> the following files in that skill **must be updated in the same commit**:
->
-> | Change | What to update in `skillkit-guide/` |
-> |--------|-------------------------------------|
-> | New subcommand added | Add to the workflow section in `SKILL.md` and add a full entry in `references/cli-commands.md` |
-> | New `config` subcommand | Add entry in `references/cli-commands.md` under the `config` section |
-> | New config field in `~/.skillkitrc.json` | Add to the config fields table in `references/configuration.md` |
-> | New environment variable | Add to the env vars table in `references/configuration.md` and the list in `SKILL.md` |
-> | Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
-> | New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
+Always add or update the corresponding test in `tests/integration/completion.test.ts`
+to assert the new flag/command is present in all affected shell scripts.
 
-> **IMPORTANT — skillkit-update-protocol-guide skill sync rule:** `skills.local/skillkit-update-protocol-guide/`
-> contains developer-facing guidance for building custom update-checker protocol plugins. Update this skill
-> whenever the plugin API changes:
->
-> | Change | What to update in `skillkit-update-protocol-guide/` |
-> |--------|------------------------------------------------------|
-> | `UpdateCheckerPlugin` or `UpdateCheckerContext` interface modified | Update the interface tables and code examples in `SKILL.md` |
-> | `registerUpdateChecker` / `getUpdateChecker` / `listUpdateCheckerProtocols` signature changed | Update the Registry API Reference table in `SKILL.md` |
-> | New built-in protocol added (e.g. `npm-registry`) | Add a reference file under `references/` and link from `SKILL.md` |
-> | Built-in `github-release` protocol behaviour changed | Update `references/github-release.md` |
-> | Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
+**IMPORTANT — skillkit-guide skill sync rule:** `skills/zlink-cloudtech/skillkit-guide/`
+contains user-facing documentation for the CLI in skill form. Whenever a CLI command,
+subcommand option, config field, or environment variable is **added, removed, or renamed**,
+the following files in that skill **must be updated in the same commit**:
 
-> **IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
-> modified, its `version` field in SKILL.md frontmatter **must be incremented in the same commit** according
-> to the following policy:
->
-> | Change type | Version segment to bump |
-> |-------------|------------------------|
-> | Bug fix, typo, wording correction, minor clarification | **patch** (e.g. `1.0.0` → `1.0.1`) |
-> | New content, new section, new reference file, new capability | **minor** (e.g. `1.0.1` → `1.1.0`) |
-> | Breaking restructure or removal of content | **major** — bump manually by the author |
->
-> Use semantic versioning (`x.y.z`). Never leave `version` unchanged when the skill content changes.
+| Change | What to update in `skillkit-guide/` |
+|--------|-------------------------------------|
+| New subcommand added | Add to the workflow section in `SKILL.md` and add a full entry in `references/cli-commands.md` |
+| New `config` subcommand | Add entry in `references/cli-commands.md` under the `config` section |
+| New config field in `~/.skillkitrc.json` | Add to the config fields table in `references/configuration.md` |
+| New environment variable | Add to the env vars table in `references/configuration.md` and the list in `SKILL.md` |
+| Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
+| New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
+
+**IMPORTANT — skillkit-update-protocol-guide skill sync rule:** `skills.local/skillkit-update-protocol-guide/`
+contains developer-facing guidance for building custom update-checker protocol plugins. Update this skill
+whenever the plugin API changes:
+
+| Change | What to update in `skillkit-update-protocol-guide/` |
+|--------|------------------------------------------------------|
+| `UpdateCheckerPlugin` or `UpdateCheckerContext` interface modified | Update the interface tables and code examples in `SKILL.md` |
+| `registerUpdateChecker` / `getUpdateChecker` / `listUpdateCheckerProtocols` signature changed | Update the Registry API Reference table in `SKILL.md` |
+| New built-in protocol added (e.g. `npm-registry`) | Add a reference file under `references/` and link from `SKILL.md` |
+| Built-in `github-release` protocol behaviour changed | Update `references/github-release.md` |
+| Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
+
+**IMPORTANT — skill-creator skill sync rule:** `skills/anthropics/skill-creator/`
+contains the reusable workflow and guardrails for creating and updating skills. Whenever
+this repository's skill conventions, required metadata, packaging rules, testing expectations,
+or bundled-resource guidance change, the following files in that skill **must be updated in the same commit**:
+
+| Convention change | What to update in `skill-creator/` |
+|-------------------|------------------------------------|
+| Frontmatter or required metadata changed | Update the metadata guidance and examples in `SKILL.md`, and update `scripts/check_metadata.py` if the gate logic must enforce the new rule |
+| Skill creation or update workflow changed | Update the creation/update process in `SKILL.md` |
+| Resource organization guidance changed (`scripts/`, `references/`, `assets/`) | Update the structure guidance in `SKILL.md` |
+| Testing or packaging expectations changed | Update the testing/packaging sections in `SKILL.md` and any affected helper scripts |
+| New validation rule added for skills | Update `SKILL.md` and add or adjust deterministic checks under `scripts/` when the rule can be enforced automatically |
+
+**IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
+modified, its `version` field in SKILL.md frontmatter **must be incremented in the same commit** according
+to the following policy:
+
+| Change type | Version segment to bump |
+|-------------|------------------------|
+| Bug fix, typo, wording correction, minor clarification | **patch** (e.g. `1.0.0` → `1.0.1`) |
+| New content, new section, new reference file, new capability | **minor** (e.g. `1.0.1` → `1.1.0`) |
+| Breaking restructure or removal of content | **major** — bump manually by the author |
+
+Use semantic versioning (`x.y.z`). Never leave `version` unchanged when the skill content changes.
 
 ---
 

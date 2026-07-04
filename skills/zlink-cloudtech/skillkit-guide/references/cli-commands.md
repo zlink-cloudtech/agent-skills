@@ -71,9 +71,9 @@ skillkit show my-tool    # local skill lookup
 
 ---
 
-## `skillkit upload <dir>`
+## `skillkit pack <dir> [options]`
 
-Package and publish a skill to the registry.
+Package a skill directory into a `.skill` archive without uploading it.
 
 **Arguments:**
 - `<dir>` — path to the skill project directory containing `SKILL.md`
@@ -82,16 +82,39 @@ Package and publish a skill to the registry.
 
 | Flag | Description |
 |------|-------------|
-| `--registry <url>` | Override registry URL |
-| `--token <token>` | Override auth token |
+| `-o, --out <path>` | Write the package to an explicit output path |
+
+**Example:**
+```bash
+skillkit pack ./my-skill
+skillkit pack ./my-skill --out ./dist/my-skill.skill
+```
+
+---
+
+## `skillkit upload <path>`
+
+Package and publish a skill to the registry.
+
+**Arguments:**
+- `<path>` — either a skill project directory containing `SKILL.md`, a `.skill` package, or a legacy `.tgz` package
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `--no-auth` | Skip auth token requirement for local development only |
 
 **Notes:**
-- If `SKILL.md` frontmatter has `draft: true`, the CLI prompts for confirmation before uploading.
+- If the input is a directory, the CLI prints `Packing skill...`, builds a `.skill` package, and then uploads it.
+- If the input is an existing `.skill` or `.tgz` file, the CLI uploads it directly.
+- If `SKILL.md` frontmatter has `draft: true`, the CLI prompts for confirmation before uploading a directory.
 - Requires a valid auth token (set via `skillkit config set-token` or `SKILLKIT_TOKEN`).
 
 **Example:**
 ```bash
 skillkit upload ./my-skill
+skillkit upload ./dist/my-skill.skill
 ```
 
 ---

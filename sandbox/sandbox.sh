@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CLI sandbox: builds the CLI, starts a local registry, seeds it with all publishable
 # skills from skills/, and drops into a Docker container where skillkit is installed
-# globally with skills.local/ accessible — exactly as an end-user would experience it.
+# globally with both skills/ and skills.local/ accessible for local registry flows.
 #
 # Modes:
 #   default  — backend runs as a local Node.js process on the host (fast, no K8s)
@@ -40,6 +40,8 @@ KUBECTL_SUPPLIED="false"
 HELM_SUPPLIED="false"
 KUBECONFIG_TMP=""
 KIND_CONFIG_TMP=""
+KUBECTL_SOURCE=""
+HELM_SOURCE=""
 
 # --- Parse flags ---
 while [[ $# -gt 0 ]]; do
@@ -59,9 +61,11 @@ while [[ $# -gt 0 ]]; do
       echo "  --port <n>          Local registry port (default: 13000)."
       echo "  --kubectl-url <url> URL to download kubectl binary at image build time."
       echo "                      Accepted schemes: http://, https://, file://."
+      echo "                      If omitted in --kind mode, auto-detects kubectl from host PATH first."
       echo "                      Default: https://dl.k8s.io/release/v1.31.0/bin/linux/amd64/kubectl"
       echo "  --helm-url <url>    URL to download helm archive at image build time."
       echo "                      Accepted schemes: http://, https://, file://."
+      echo "                      If omitted in --kind mode, auto-detects helm from host PATH first."
       echo "                      Default: https://get.helm.sh/helm-v3.17.0-linux-amd64.tar.gz"
       echo ""
       echo "  For --kubectl-url / --helm-url with file://, the local path is validated before"
@@ -104,9 +108,48 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- Dependency check ---
-check_deps() {
+# --- Preflight checks ---
+print_install_hint() {
+  case "$1" in
+    docker)    echo "  docker    — https://docs.docker.com/get-docker/" >&2 ;;
+    node|npm)  echo "  node/npm  — https://nodejs.org/ or nvm" >&2 ;;
+    pnpm)      echo "  pnpm      — npm install -g pnpm" >&2 ;;
+    curl)      echo "  curl      — apt install curl / brew install curl" >&2 ;;
+    sha256sum) echo "  sha256sum — apt install coreutils / brew install coreutils" >&2 ;;
+    kind)      echo "  kind      — https://kind.sigs.k8s.io/docs/user/quick-start/" >&2 ;;
+    kubectl)   echo "  kubectl   — https://kubernetes.io/docs/tasks/tools/" >&2 ;;
+    helm)      echo "  helm      — https://helm.sh/docs/intro/install/" >&2 ;;
+  esac
+}
+
+resolve_kind_tool_source() {
+  local tool="$1"
+  local flag_name="$2"
+  local -n url_ref="$3"
+  local -n source_ref="$4"
+  local detected_path=""
+
+  if [[ -n "$url_ref" ]]; then
+    source_ref="flag (${url_ref})"
+    return 0
+  fi
+
+  detected_path="$(command -v "$tool" 2>/dev/null || true)"
+  if [[ -n "$detected_path" && -f "$detected_path" && -x "$detected_path" ]]; then
+    url_ref="file://${detected_path}"
+    source_ref="PATH (${detected_path})"
+    return 0
+  fi
+
+  echo "Error: unable to resolve '${tool}' for --kind mode." >&2
+  echo "  Pass ${flag_name} explicitly, or install '${tool}' so it can be auto-detected from PATH." >&2
+  exit 1
+}
+
+run_preflight_checks() {
   local missing=()
+
+  echo "▶ Running preflight checks..."
 
   # Always required
   for cmd in docker node npm pnpm curl sha256sum; do
@@ -118,6 +161,11 @@ check_deps() {
     for cmd in kind kubectl helm; do
       command -v "$cmd" > /dev/null 2>&1 || missing+=("$cmd")
     done
+
+    if [[ ${#missing[@]} -eq 0 ]]; then
+      resolve_kind_tool_source kubectl --kubectl-url KUBECTL_URL KUBECTL_SOURCE
+      resolve_kind_tool_source helm --helm-url HELM_URL HELM_SOURCE
+    fi
   fi
 
   if [[ ${#missing[@]} -gt 0 ]]; then
@@ -125,16 +173,7 @@ check_deps() {
     echo "" >&2
     echo "Install hints:" >&2
     for dep in "${missing[@]}"; do
-      case "$dep" in
-        docker)    echo "  docker    — https://docs.docker.com/get-docker/" >&2 ;;
-        node|npm)  echo "  node/npm  — https://nodejs.org/ or nvm" >&2 ;;
-        pnpm)      echo "  pnpm      — npm install -g pnpm" >&2 ;;
-        curl)      echo "  curl      — apt install curl / brew install curl" >&2 ;;
-        sha256sum) echo "  sha256sum — apt install coreutils / brew install coreutils" >&2 ;;
-        kind)      echo "  kind      — https://kind.sigs.k8s.io/docs/user/quick-start/" >&2 ;;
-        kubectl)   echo "  kubectl   — https://kubernetes.io/docs/tasks/tools/" >&2 ;;
-        helm)      echo "  helm      — https://helm.sh/docs/intro/install/" >&2 ;;
-      esac
+      print_install_hint "$dep"
     done
     exit 1
   fi
@@ -145,13 +184,21 @@ check_deps() {
     echo "  Start Docker Desktop, or run: sudo systemctl start docker" >&2
     exit 1
   fi
+
+  if [[ "$KIND_MODE" == true ]]; then
+    echo "  • kubectl source: $KUBECTL_SOURCE"
+    echo "  • helm source: $HELM_SOURCE"
+  fi
+
+  echo "  ✓ Preflight checks passed."
 }
-check_deps
+run_preflight_checks
 
 # --- prepare_tool_binaries: validate/copy custom URL sources, create build-context placeholders ---
 # Called before docker build. Creates sandbox/__kubectl_local and sandbox/__helm_local:
-#   - empty files when using the default upstream URL (no --kubectl-url / --helm-url flag)
+#   - empty files when using an http(s) URL
 #   - copy of the local binary when file:// was given (KUBECTL_SUPPLIED/HELM_SUPPLIED → true)
+# In --kind mode, run_preflight_checks() auto-fills omitted kubectl/helm URLs from host PATH.
 # Also computes KUBE_TAG and HELM_TAG for docker image cache-busting, and sets IMAGE_TAG.
 prepare_tool_binaries() {
   local tool url local_path placeholder tag_val
@@ -222,12 +269,20 @@ TGZ_PATH="$REPO_ROOT/cli/$TGZ_NAME"
 # Purely structural changes (backend, tests, docs) leave the hash unchanged → cache hit.
 TGZ_HASH=$(sha256sum "$TGZ_PATH" | awk '{print $1}' | head -c 12)
 
+# Include files baked into the sandbox image so entrypoint/Dockerfile edits
+# also invalidate the cached image tag.
+SANDBOX_CONTEXT_HASH=$(sha256sum \
+  "$REPO_ROOT/sandbox/Dockerfile" \
+  "$REPO_ROOT/sandbox/entrypoint.sh" \
+  | sha256sum | awk '{print $1}' | head -c 12)
+
 # --- Phase 3: Compute image tag ---
-# Default mode: tag = skillkit-sandbox:<TGZ_HASH>          (no tools embedded)
-# Kind mode:    tag = skillkit-sandbox:<TGZ_HASH>-kind-k<KUBE_TAG>-h<HELM_TAG>
+# Default mode: tag = skillkit-sandbox:<TGZ_HASH>-ctx<CTX_HASH>          (no tools embedded)
+# Kind mode:    tag = skillkit-sandbox:<TGZ_HASH>-ctx<CTX_HASH>-kind-k<KUBE_TAG>-h<HELM_TAG>
 #
 # The -kind- infix ensures default and kind images never collide in the local cache,
 # even when built from the same CLI source. Tool source changes bust only kind tags.
+# Build-context changes bust both default and kind tags.
 # Append -cn suffix so CN and non-CN builds cache independently
 CN_SUFFIX=""
 [[ "$CN_MODE" == true ]] && CN_SUFFIX="-cn"
@@ -236,12 +291,12 @@ if [[ "$KIND_MODE" == true ]]; then
   KUBE_TAG="default"
   HELM_TAG="default"
   prepare_tool_binaries  # sets KUBE_TAG, HELM_TAG, KUBECTL_SUPPLIED, HELM_SUPPLIED
-  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-kind-k${KUBE_TAG}-h${HELM_TAG}${CN_SUFFIX}"
+  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-ctx${SANDBOX_CONTEXT_HASH}-kind-k${KUBE_TAG}-h${HELM_TAG}${CN_SUFFIX}"
 else
   # Write empty placeholder files so Dockerfile COPY never fails even in default mode
   > "$REPO_ROOT/sandbox/__kubectl_local"
   > "$REPO_ROOT/sandbox/__helm_local"
-  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}${CN_SUFFIX}"
+  IMAGE_TAG="skillkit-sandbox:${TGZ_HASH}-ctx${SANDBOX_CONTEXT_HASH}${CN_SUFFIX}"
 fi
 
 # --- Phase 4: Docker build (skipped on cache hit) ---
@@ -448,9 +503,13 @@ echo ""
 echo "▶ Entering sandbox (type 'exit' to quit)..."
 echo ""
 
-# Build volume list: always mount mock-skill fixture; add skills.local if it exists
+# Build volume list: always mount mock-skill fixture; add skills/ and skills.local/
+# when present so sandbox sessions can exercise publishable and local skill flows.
 DOCKER_VOLS=()
 DOCKER_VOLS+=("--volume" "$REPO_ROOT/tests/fixtures/mock-skill:/fixtures/mock-skill:ro")
+if [[ -d "$REPO_ROOT/skills" ]]; then
+  DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills:/workspace/skills:ro")
+fi
 if [[ -d "$REPO_ROOT/skills.local" ]]; then
   DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills.local:/workspace/skills.local:ro")
 fi

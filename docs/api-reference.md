@@ -65,7 +65,7 @@ Type: `SkillSummary[]`. Returns `[]` for an empty registry (never 404).
 
 ### POST /skills
 
-Upload a new skill version tarball. **Authentication always required.**
+Upload a new skill version package. **Authentication always required.**
 
 **Request:**
 ```
@@ -76,9 +76,9 @@ Content-Type: multipart/form-data
 
 | Form field | Type | Required | Description |
 |------------|------|----------|-------------|
-| `tarball` | file | Yes | The `.tgz` skill package. Maximum size: **10 MB**. |
+| `tarball` | file | Yes | The skill package. Standard extension: `.skill`; `.tgz` remains accepted for compatibility. Maximum size: **10 MB**. |
 
-The server extracts `skill.json` from the uploaded tarball to read the manifest.
+The server extracts `SKILL.md` from the uploaded archive to read the manifest.
 
 **Success `201 Created`:**
 ```json
@@ -93,14 +93,14 @@ The server extracts `skill.json` from the uploaded tarball to read the manifest.
 
 | Status | Condition | Body |
 |--------|-----------|------|
-| `400 Bad Request` | Missing tarball, invalid `skill.json`, name format mismatch | `{ "error": "<reason>" }` |
+| `400 Bad Request` | Missing package, invalid `SKILL.md`, name format mismatch | `{ "error": "<reason>" }` |
 | `401 Unauthorized` | Missing or invalid Bearer token | `{ "error": "Unauthorized" }` |
 | `409 Conflict` | Same `name` + `version` already exists (versions are immutable) | `{ "error": "Version already exists" }` |
-| `413 Payload Too Large` | Tarball exceeds 10 MB | `{ "error": "File too large" }` |
+| `413 Payload Too Large` | Package exceeds 10 MB | `{ "error": "File too large" }` |
 | `500 Internal Server Error` | Unhandled server-side error | `{ "error": "Internal server error" }` |
 
 > [!NOTE]
-> The CLI (`skillkit upload`) enforces the `draft` flag client-side before sending the request. If `skill.json` contains `"draft": true`, the CLI prompts for confirmation and writes `"draft": false` locally before packaging and uploading. The registry itself does not inspect the `draft` field.
+> The CLI (`skillkit upload`) enforces the `draft` flag client-side before sending the request. If `SKILL.md` contains `draft: true`, the CLI prompts for confirmation and writes `draft: false` locally before packaging and uploading. The registry itself does not inspect the `draft` field.
 
 ---
 
@@ -189,16 +189,16 @@ Type: `SkillManifest & { sha256: string; publishedAt: string }`.
 
 ### GET /skills/:author/:name/:version/download
 
-Stream the skill tarball as a binary download.
+Stream the skill package as a binary download.
 
 **Path parameters:** Same as `GET /skills/:author/:name/:version`.
 
 **Success `200 OK`:**
 ```
 Content-Type: application/octet-stream
-Content-Disposition: attachment; filename="skill.tgz"
+Content-Disposition: attachment; filename="skill.skill"
 
-[binary tarball data]
+[binary skill package data]
 ```
 
 **Error `404 Not Found`:**
@@ -213,11 +213,11 @@ Content-Disposition: attachment; filename="skill.tgz"
 The CLI follows this sequence to ensure download integrity (SHA256 verification):
 
 1. `GET /skills/:author/:name/:version` → obtain expected `sha256`
-2. `GET /skills/:author/:name/:version/download` → stream tarball to temp file
+2. `GET /skills/:author/:name/:version/download` → stream package to a temp file
 3. Compute SHA256 of the downloaded temp file using `node:crypto`
 4. Compare computed hash against expected hash from step 1
 5. If mismatch → delete temp file, report error, exit non-zero
-6. If match → extract tarball to destination agent directory
+6. If match → unpack the package into the destination agent directory
 
 ---
 
@@ -231,7 +231,7 @@ The CLI follows this sequence to ensure download integrity (SHA256 verification)
 | `401` | Unauthorized — missing or invalid Bearer token |
 | `404` | Not found — skill or version doesn't exist |
 | `409` | Conflict — version already exists (semver immutability) |
-| `413` | Payload too large — tarball exceeds 10 MB limit |
+| `413` | Payload too large — package exceeds 10 MB limit |
 | `500` | Internal server error — unhandled server-side failure |
 
 ---
@@ -254,11 +254,12 @@ interface SkillVersion {
   tags: string[];
   license: string;
   publishedAt: string;    // ISO 8601 UTC timestamp
-  sha256: string;         // hex SHA256 of skill.tgz
+  sha256: string;         // hex SHA256 of the uploaded package
 }
 
 interface SkillManifest {
-  name: string;           // "<author>/<skill-name>", matches ^[a-z0-9_-]+/[a-z0-9_-]+$
+  name: string;           // plain skill slug, matches ^[a-z0-9_-]+$
+  organization?: string;  // optional owning namespace
   version: string;        // semver
   description: string;
   author: string;
@@ -274,7 +275,7 @@ Source of truth for these types: `backend/src/types/skill.ts`.
 
 ## Sync Command Routes (FR-020 to FR-023)
 
-The `skillkit sync` command uses the existing REST endpoints — there are no additional routes. Sync orchestrates multiple calls to `GET /skills/:author/:name` (version resolution) and `GET /skills/:author/:name/:version/download` (tarball streaming) in sequence, one per entry in `.skillkit.yaml`.
+The `skillkit sync` command uses the existing REST endpoints — there are no additional routes. Sync orchestrates multiple calls to `GET /skills/:author/:name` (version resolution) and `GET /skills/:author/:name/:version/download` (package streaming) in sequence, one per entry in `.skillkit.yaml`.
 
 - **FR-020**: Batch install reads `.skillkit.yaml` and calls download logic for each entry.
 - **FR-021**: Version resolution: if no version specified, uses `GET /:author/:name` → takes `versions[0]` (highest semver).

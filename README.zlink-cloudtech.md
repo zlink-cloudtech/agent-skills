@@ -147,7 +147,8 @@ The primary tool for users to interact with the skill registry.
 skillkit list [--search pattern]           # Discover available skills
 skillkit download                          # Interactive skill browser (ASCII header + multi-select)
 skillkit download <author>/<skill>         # Download a skill directly (non-interactive)
-skillkit upload <path-to-skill>            # Share a skill (requires auth)
+skillkit pack <path-to-skill>              # Build a .skill package
+skillkit upload <path-to-skill-or-package> # Share a skill directory or package (requires auth)
 skillkit config set-token <token>          # Save authentication token
 skillkit completion [bash|zsh|fish]        # Output shell completion script
 ```
@@ -179,8 +180,8 @@ REST API server for storing and serving skills (deployed by administrators).
 
 **Key Endpoints:**
 - `GET /skills` — Discover skills
-- `POST /skills` — Upload a skill
-- `GET /skills/:author/:name/:version/download` — Download tarball
+- `POST /skills` — Upload a skill package
+- `GET /skills/:author/:name/:version/download` — Download skill package
 
 **Environment Configuration:**
 | Variable | Purpose | Default |
@@ -196,26 +197,32 @@ Comprehensive Vitest suite covering all user workflows. Run with `npm test` (see
 
 ---
 
-## Skill Manifest Format
+## Skill Frontmatter Format
 
-Each skill includes a `skill.json` manifest:
+Each skill is described by `SKILL.md` frontmatter and can be packaged into a `.skill` archive:
 
-```json
-{
-  "name": "<author>/<skill-name>",
-  "version": "1.0.0",
-  "description": "Brief description of what this skill does",
-  "author": "<your-name>",
-  "tags": ["agent", "integration"],
-  "license": "MIT",
-  "files": ["src/", "README.md"],
-  "draft": false
-}
+```yaml
+---
+name: skill-name
+organization: your-org
+version: "1.0.0"
+description: Brief description of what this skill does
+author: your-name
+tags:
+  - agent
+  - integration
+license: MIT
+files:
+  - references/
+  - scripts/
+draft: false
+---
 ```
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `name` | ✅ | `<author>/<skill-name>` — must match `^[a-z0-9_-]+/[a-z0-9_-]+$` |
+| `name` | ✅ | Plain skill slug — must match `^[a-z0-9_-]+$` |
+| `organization` | — | Optional owning namespace used for qualified refs and package naming |
 | `version` | ✅ | Semantic version (e.g. `1.0.0`) |
 | `description` | ✅ | Short description of what the skill does |
 | `author` | ✅ | Author namespace |
@@ -225,7 +232,7 @@ Each skill includes a `skill.json` manifest:
 | `draft` | — | When `true`, skill is a draft. `skillkit init` sets this by default. Must be `false` (or absent) before publishing. |
 
 > [!NOTE]
-> `skillkit init` creates `skill.json` with `"draft": true` by default. When you run `skillkit upload`, the CLI will detect the draft flag and prompt you to promote it to a formal release before publishing.
+> `skillkit upload` reads the `draft` flag from `SKILL.md` frontmatter. When `draft: true`, the CLI prompts you to promote the skill to a formal release before packaging and publishing.
 
 ---
 

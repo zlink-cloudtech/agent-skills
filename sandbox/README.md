@@ -1,6 +1,6 @@
 # sandbox — CLI 沙盒环境
 
-`sandbox/sandbox.sh` 构建一个 Docker 容器，预装 skillkit CLI、kubectl 和 helm，并可选择通过 kind 部署后端 Registry。
+`sandbox/sandbox.sh` 构建一个 Docker 容器，预装 skillkit CLI、kubectl 和 helm，并可选择通过 kind 部署后端 Registry。进入沙盒后，仓库中的 `skills/` 与 `skills.local/` 都会以只读方式挂载到 `/workspace/`，便于联调上传、下载和本地技能流程。
 
 ## 文件结构
 
@@ -39,7 +39,8 @@ pnpm sandbox:kind:nb   # kind + --no-build
 
 ## 自定义 kubectl / helm 下载源
 
-在网络受限（离线/代理）环境中，可以通过 `--kubectl-url` 和 `--helm-url` 指定下载源：
+在网络受限（离线/代理）环境中，可以通过 `--kubectl-url` 和 `--helm-url` 指定下载源。
+若 `--kind` 模式下未显式指定，脚本会在前置检查阶段优先自动感知宿主机 PATH 中的 `kubectl` / `helm`，并复用本地二进制作为镜像构建来源；自动感知失败时会直接报错：
 
 | 场景 | 示例 |
 |------|------|
@@ -57,8 +58,14 @@ pnpm sandbox:kind:nb   # kind + --no-build
 
 ## kind 模式说明
 
-`--kind` 模式额外需要 `kind`、`kubectl`、`helm` 在宿主机 PATH 中。进入沙盒容器后，
-`kubectl` 和 `helm` 已自动配置为操作 kind 集群（kubeconfig 通过 bind-mount 注入）：
+`--kind` 模式会先执行前置检查：
+
+- 检查基础依赖与 Docker daemon 可用性
+- 检查宿主机 `kind`、`kubectl`、`helm` 是否可用
+- 若未传 `--kubectl-url` / `--helm-url`，自动从宿主机 PATH 感知对应二进制并回填为 `file://...`
+- 若未显式指定且也无法自动感知到 `kubectl` / `helm`，立即失败并提示修复方式
+
+进入沙盒容器后，`kubectl` 和 `helm` 已自动配置为操作 kind 集群（kubeconfig 通过 bind-mount 注入）：
 
 ```bash
 # 在沙盒 shell 内

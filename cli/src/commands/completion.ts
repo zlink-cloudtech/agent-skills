@@ -14,7 +14,7 @@ _skillkit_completion() {
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
   }
 
-  local commands="download upload list show init config add sync installed delete completion help"
+  local commands="download upload pack list show init config add sync installed delete completion help"
 
   # top-level command completion
   if [[ \${COMP_CWORD} -eq 1 ]]; then
@@ -114,8 +114,30 @@ _skillkit_completion() {
       esac
       ;;
     upload)
-      COMPREPLY=($(compgen -d -- "\${cur}"))
-      compopt -o filenames 2>/dev/null
+      if [[ "\${cur}" == -* ]]; then
+        local opts=$(_filter_used_options "--no-auth")
+        COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+      else
+        COMPREPLY=($(compgen -f -d -- "\${cur}"))
+        compopt -o filenames 2>/dev/null
+      fi
+      return 0
+      ;;
+    pack)
+      case "\${prev}" in
+        --out|-o)
+          COMPREPLY=($(compgen -f -- "\${cur}"))
+          compopt -o filenames 2>/dev/null
+          return 0
+          ;;
+      esac
+      if [[ "\${cur}" == -* ]]; then
+        local opts=$(_filter_used_options "--out -o")
+        COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+      else
+        COMPREPLY=($(compgen -d -- "\${cur}"))
+        compopt -o dirnames 2>/dev/null
+      fi
       return 0
       ;;
     list)
@@ -283,7 +305,8 @@ _skillkit() {
     command)
       local commands=(
         'download:Download and install a skill'
-        'upload:Package and publish a skill'
+        'upload:Package and publish a skill directory or package'
+        'pack:Package a skill directory into a .skill archive'
         'list:List available skills in the registry'
         'show:Show skill versions and metadata'
         'init:Scaffold a new skill project'
@@ -308,7 +331,15 @@ _skillkit() {
             '--force[overwrite existing installation]'
           ;;
         upload)
-          _arguments '*:directory:_directories'
+          _arguments \
+            '--no-auth[skip auth token requirement for local development]' \
+            '*:path:_files -/'
+          ;;
+        pack)
+          _arguments \
+            '--out[write package to an explicit path]:file:_files' \
+            '-o[write package to an explicit path]:file:_files' \
+            '*:directory:_directories'
           ;;
         init)
           _arguments \\
@@ -368,7 +399,7 @@ _skillkit "$@"
 const FISH_COMPLETION = `# fish completion for skillkit
 # Usage: skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 
-set -l commands download upload list show init config add sync installed delete completion help
+set -l commands download upload pack list show init config add sync installed delete completion help
 
 function __skillkit_download_skills
   set -l registry ""
@@ -403,7 +434,8 @@ complete -c skillkit -f
 
 # top-level commands
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a download   -d "Download and install a skill"
-complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a upload     -d "Package and publish a skill"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a upload     -d "Package and publish a skill directory or package"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a pack       -d "Package a skill directory into a .skill archive"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a list       -d "List available skills in the registry"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a show       -d "Show skill versions and metadata"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a init       -d "Scaffold a new skill project"
@@ -433,6 +465,15 @@ complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_op
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --output"  -l output -d "Custom install path" -F
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --global"  -l global -d "Install to global home-directory path"
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installation"
+
+# upload options and file/directory inputs
+complete -c skillkit -n "__fish_seen_subcommand_from upload; and not __fish_option_seen --no-auth" -l no-auth -d "Skip auth token requirement for local development"
+complete -c skillkit -n "__fish_seen_subcommand_from upload; and not string match -q -- '-*' (commandline -ct)" -a "(__fish_complete_path)" -f
+
+# pack options
+complete -c skillkit -n "__fish_seen_subcommand_from pack; and not __fish_option_seen --out" -l out -d "Write package to an explicit path" -F
+complete -c skillkit -n "__fish_seen_subcommand_from pack" -s o -d "Write package to an explicit path" -F
+complete -c skillkit -n "__fish_seen_subcommand_from pack; and not string match -q -- '-*' (commandline -ct)" -a "(__fish_complete_directories)" -f
 
 # list options
 complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter by name or tag"
@@ -525,7 +566,8 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
   if ($nElements -le 2 -and $subcommand -eq $wordToComplete) {
     $commands = @(
       @{ name = 'download';   help = 'Download and install a skill' }
-      @{ name = 'upload';     help = 'Package and publish a skill' }
+      @{ name = 'upload';     help = 'Package and publish a skill directory or package' }
+      @{ name = 'pack';       help = 'Package a skill directory into a .skill archive' }
       @{ name = 'list';       help = 'List available skills in the registry' }
       @{ name = 'show';       help = 'Show skill versions and metadata' }
       @{ name = 'init';       help = 'Scaffold a new skill project' }
@@ -563,7 +605,30 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
       $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
     }
     'upload' {
-      Get-ChildItem -Directory | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'Directory' }
+      if ('--no-auth' -like "$wordToComplete*" -and -not (Test-FlagUsed '--no-auth')) {
+        New-Completion '--no-auth' 'Skip auth token requirement for local development'
+      }
+      if (-not $wordToComplete.StartsWith('-')) {
+        Get-ChildItem | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object {
+          $kind = if ($_.PSIsContainer) { 'Directory' } else { 'File' }
+          New-Completion $_.Name $kind
+        }
+      }
+    }
+    'pack' {
+      if ($prevToken -eq '--out' -or $prevToken -eq '-o') {
+        Get-ChildItem | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'File' }
+        return
+      }
+      if (-not (Test-FlagUsed '--out') -and '--out' -like "$wordToComplete*") {
+        New-Completion '--out' 'Write package to an explicit path'
+      }
+      if ('-o' -like "$wordToComplete*") {
+        New-Completion '-o' 'Write package to an explicit path'
+      }
+      if (-not $wordToComplete.StartsWith('-')) {
+        Get-ChildItem -Directory | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object { New-Completion $_.Name 'Directory' }
+      }
     }
     'list' {
       if (-not (Test-FlagUsed '--search') -and '--search' -like "$wordToComplete*") {

@@ -2,7 +2,7 @@
 name: skillkit-guide
 description: Guide for AI agents to fluently use the skillkit CLI tool. Use when users want to (1) install or configure skillkit, (2) discover, download, or manage skills from the registry, (3) create and publish a new skill, (4) batch-install skills via .skillkit.yaml sync, or (5) understand the skill manifest format and project structure. This skill covers the complete skillkit workflow end-to-end.
 organization: zlink-cloudtech
-version: "1.5.0"
+version: "1.6.0"
 author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
 metadata:
@@ -80,13 +80,17 @@ skillkit download anthropics/mcp-builder --output ./my-skills/
 # Scaffold a new skill project in ./my-skill/
 skillkit init my-skill
 
-# Edit SKILL.md frontmatter and body, then publish
+# Edit SKILL.md frontmatter and body, then build or publish
+skillkit pack ./my-skill
 skillkit upload ./my-skill
+skillkit upload ./zlink-cloudtech-my-skill-1.0.0.skill
 ```
 
 `skillkit init` creates `SKILL.md` with YAML frontmatter metadata (including `draft: true`). If `SKILL.md` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
 
 Remove `draft: true` or set `draft: false` before uploading to production.
+
+`skillkit pack` creates a `.skill` archive. `skillkit upload` accepts either a skill directory or an existing `.skill` package; legacy `.tgz` packages remain supported for compatibility.
 
 ### Batch Install via Sync
 

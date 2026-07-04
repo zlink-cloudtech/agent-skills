@@ -1365,13 +1365,25 @@ describe("skillkit download — skills.local/ support (T015)", () => {
     const originalStdoutWrite = process.stdout.write.bind(process.stdout);
     const originalStderrWrite = process.stderr.write.bind(process.stderr);
 
-    process.stdout.write = ((chunk, ...rest) => {
+    function forwardWrite(
+      write: typeof process.stdout.write,
+      chunk: Parameters<typeof process.stdout.write>[0],
+      encoding?: BufferEncoding | ((error?: Error | null) => void),
+      callback?: (error?: Error | null) => void,
+    ): boolean {
+      if (typeof encoding === "function") {
+        return write(chunk, encoding);
+      }
+      return write(chunk, encoding, callback);
+    }
+
+    process.stdout.write = ((chunk, encoding, callback) => {
       stdout += String(chunk);
-      return originalStdoutWrite(chunk, ...rest);
+      return forwardWrite(originalStdoutWrite, chunk, encoding, callback);
     }) as typeof process.stdout.write;
-    process.stderr.write = ((chunk, ...rest) => {
+    process.stderr.write = ((chunk, encoding, callback) => {
       stderr += String(chunk);
-      return originalStderrWrite(chunk, ...rest);
+      return forwardWrite(originalStderrWrite, chunk, encoding, callback);
     }) as typeof process.stderr.write;
 
     if (cwd) process.chdir(cwd);

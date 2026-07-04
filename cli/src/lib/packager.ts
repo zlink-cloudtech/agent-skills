@@ -6,8 +6,13 @@ import * as tar from "tar";
 import type { SkillManifest } from "../types/skill.js";
 import { readSkillManifest } from "./skill-frontmatter.js";
 
-/** Pack a skill directory into a .tgz file in the OS temp dir. Returns path to temp tarball. */
-export async function packSkill(dir: string): Promise<string> {
+export interface PackSkillOptions {
+  extension?: ".skill" | ".tgz";
+  outFile?: string;
+}
+
+/** Pack a skill directory into a skill package. Returns the package path. */
+export async function packSkill(dir: string, options: PackSkillOptions = {}): Promise<string> {
   // Read manifest from SKILL.md frontmatter
   let manifest: SkillManifest;
   try {
@@ -16,7 +21,12 @@ export async function packSkill(dir: string): Promise<string> {
     throw new Error(`Failed to read SKILL.md in ${dir}: ${(err as Error).message}`);
   }
 
-  const tempFile = path.join(os.tmpdir(), `skill-${crypto.randomBytes(8).toString("hex")}.tgz`);
+  const extension = options.extension ?? ".skill";
+  const namespace = manifest.organization ?? manifest.author;
+  const tempFile = options.outFile ?? path.join(
+    os.tmpdir(),
+    `${namespace}-${manifest.name}-${manifest.version}-${crypto.randomBytes(4).toString("hex")}${extension}`,
+  );
   const fileList = manifest.files?.length ? manifest.files : await defaultFileList(dir);
 
   await tar.c(

@@ -45,7 +45,8 @@ function readVersion(): string {
 }
 
 function bumpPatch(version: string): string {
-  const [major, minor, patch] = version.split(".").map(Number);
+  const releaseVersion = version.replace(/-dev-[0-9a-f]{8}$/, "");
+  const [major, minor, patch] = releaseVersion.split(".").map(Number);
   return `${major}.${minor}.${patch + 1}`;
 }
 
@@ -143,6 +144,71 @@ function copyVersionDevScriptToFixture(fixtureRoot: string): void {
   }
 
   copyFixtureFile(fixtureRoot, relativePath);
+}
+
+function copyBuildDevImageScriptToFixture(fixtureRoot: string): void {
+  const relativePath = path.join("scripts", "build-dev-image.sh");
+  const sourcePath = path.join(REPO_ROOT, relativePath);
+
+  if (!fs.existsSync(sourcePath)) {
+    throw new Error("Dev image workflow test requires scripts/build-dev-image.sh to exist");
+  }
+
+  copyFixtureFile(fixtureRoot, relativePath);
+}
+
+function installFakeDocker(fixtureRoot: string): void {
+  const binDir = path.join(fixtureRoot, "bin");
+  const dockerPath = path.join(binDir, "docker");
+  const logPath = path.join(fixtureRoot, ".docker-log");
+
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.writeFileSync(
+    dockerPath,
+    `#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> ${JSON.stringify(logPath)}
+`,
+    { mode: 0o755 },
+  );
+}
+
+function installFakePnpm(fixtureRoot: string): void {
+  const binDir = path.join(fixtureRoot, "bin");
+  const pnpmPath = path.join(binDir, "pnpm");
+  const logPath = path.join(fixtureRoot, ".pnpm-log");
+
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.writeFileSync(
+    pnpmPath,
+    `#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> ${JSON.stringify(logPath)}
+if [[ "\${1:-}" == "version:dev" ]]; then
+  exec bash "$PWD/scripts/version-dev.sh"
+fi
+echo "unexpected pnpm invocation: $*" >&2
+exit 1
+`,
+    { mode: 0o755 },
+  );
+}
+
+function readFakeDockerLog(fixtureRoot: string): string {
+  const logPath = path.join(fixtureRoot, ".docker-log");
+  return fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "";
+}
+
+function readFakePnpmLog(fixtureRoot: string): string {
+  const logPath = path.join(fixtureRoot, ".pnpm-log");
+  return fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "";
+}
+
+function fixtureEnv(fixtureRoot: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    PATH: `${path.join(fixtureRoot, "bin")}${path.delimiter}${process.env.PATH ?? ""}`,
+  };
 }
 
 function runFixtureGit(fixtureRoot: string, args: string[]): void {
@@ -499,6 +565,131 @@ describe("dev version workflow", () => {
         stdio: "pipe",
       }),
     ).not.toThrow();
+  });
+
+  it("requires a docker registry target when build-dev-image.sh is asked to push", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    copyVersionDevScriptToFixture(fixtureRoot);
+    copyBuildDevImageScriptToFixture(fixtureRoot);
+    initializeFixtureGitRepo(fixtureRoot);
+    installFakeDocker(fixtureRoot);
+    installFakePnpm(fixtureRoot);
+
+    expect(() =>
+      execFileSync(
+        "bash",
+        [path.join(fixtureRoot, "scripts", "build-dev-image.sh"), "--push"],
+        {
+          cwd: fixtureRoot,
+          env: fixtureEnv(fixtureRoot),
+          stdio: "pipe",
+        },
+      ),
+    ).toThrow(/registry/i);
+  });
+
+  it("builds a local skills-registry image tag when no registry is provided", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    copyVersionDevScriptToFixture(fixtureRoot);
+    copyBuildDevImageScriptToFixture(fixtureRoot);
+    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    initializeFixtureGitRepo(fixtureRoot);
+    installFakeDocker(fixtureRoot);
+    installFakePnpm(fixtureRoot);
+
+    execFileSync("bash", [path.join(fixtureRoot, "scripts", "build-dev-image.sh")], {
+      cwd: fixtureRoot,
+      env: fixtureEnv(fixtureRoot),
+      stdio: "pipe",
+    });
+
+    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+      "rev-parse",
+      "--short=8",
+      "HEAD",
+    ])}`;
+
+    expectVersionState(fixtureRoot, expectedVersion);
+    expect(readFakeDockerLog(fixtureRoot)).toContain(
+      `build --file backend/Dockerfile --tag skills-registry:${expectedVersion}`,
+    );
+    expect(readFakeDockerLog(fixtureRoot)).not.toContain(`push skills-registry:${expectedVersion}`);
+  });
+
+  it("normalizes VERSION and builds an exact x.y.z-dev-hash8 image tag without pushing by default", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    copyVersionDevScriptToFixture(fixtureRoot);
+    copyBuildDevImageScriptToFixture(fixtureRoot);
+    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    initializeFixtureGitRepo(fixtureRoot);
+    installFakeDocker(fixtureRoot);
+    installFakePnpm(fixtureRoot);
+
+    execFileSync(
+      "bash",
+      [
+        path.join(fixtureRoot, "scripts", "build-dev-image.sh"),
+        "repo.zlinkcloudtech.com/library/skills-registry",
+      ],
+      {
+        cwd: fixtureRoot,
+        env: fixtureEnv(fixtureRoot),
+        stdio: "pipe",
+      },
+    );
+
+    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+      "rev-parse",
+      "--short=8",
+      "HEAD",
+    ])}`;
+
+    expectVersionState(fixtureRoot, expectedVersion);
+    expect(readFakePnpmLog(fixtureRoot)).toContain("version:dev");
+    expect(readFakeDockerLog(fixtureRoot)).toContain(
+      `build --file backend/Dockerfile --tag repo.zlinkcloudtech.com/library/skills-registry:${expectedVersion}`,
+    );
+    expect(readFakeDockerLog(fixtureRoot)).not.toContain(
+      `push repo.zlinkcloudtech.com/library/skills-registry:${expectedVersion}`,
+    );
+  });
+
+  it("pushes the exact x.y.z-dev-hash8 image tag only when --push is set", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    copyVersionDevScriptToFixture(fixtureRoot);
+    copyBuildDevImageScriptToFixture(fixtureRoot);
+    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    initializeFixtureGitRepo(fixtureRoot);
+    installFakeDocker(fixtureRoot);
+    installFakePnpm(fixtureRoot);
+
+    execFileSync(
+      "bash",
+      [
+        path.join(fixtureRoot, "scripts", "build-dev-image.sh"),
+        "repo.zlinkcloudtech.com/library/skills-registry",
+        "--push",
+      ],
+      {
+        cwd: fixtureRoot,
+        env: fixtureEnv(fixtureRoot),
+        stdio: "pipe",
+      },
+    );
+
+    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+      "rev-parse",
+      "--short=8",
+      "HEAD",
+    ])}`;
+
+    expect(readFakeDockerLog(fixtureRoot)).toContain(
+      `push repo.zlinkcloudtech.com/library/skills-registry:${expectedVersion}`,
+    );
   });
 });
 

@@ -308,17 +308,20 @@ Edit `skill.json` — fill in all fields and set `draft: false` when ready to pu
 ### Publish
 
 ```bash
+skillkit pack ./my-skill/
 skillkit upload ./my-skill/
+# or upload an existing package directly
+skillkit upload ./your-org-your-skill-0.1.0.skill
 ```
 
 The CLI will:
-1. Validate `skill.json` format and required fields
-2. **Check for draft status** — if `"draft": true`, prompt you to promote to a formal release:
+1. Validate `SKILL.md` frontmatter and required fields
+2. **Check for draft status** — if `draft: true`, prompt you to promote to a formal release:
    ```
    ⚠  This skill is marked as draft. Publish as a formal release? (y/N)
    ```
-   Answering `y` sets `"draft": false` in your local `skill.json` and proceeds. Answering `n` aborts with no changes.
-3. Package the directory into a `.tgz` tarball (respecting `files` list if present)
+  Answering `y` sets `draft: false` in your local `SKILL.md` and proceeds. Answering `n` aborts with no changes.
+3. Package the directory into a `.skill` archive when you upload a directory (respecting `files` list if present)
 4. Upload to the registry with SHA256 integrity hash
 5. Print the published `name`, `version`, and `sha256`
 
@@ -365,10 +368,10 @@ skillkit config set-registry http://localhost:3000
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `Error: Authentication required` | No token configured | Run `skillkit config set-token <token>` |
-| `Error: Version already exists` | Duplicate upload attempt | Bump `version` in `skill.json` |
+| `Error: Version already exists` | Duplicate upload attempt | Bump `version` in `SKILL.md` |
 | `Error: Checksum mismatch` | Corrupt download | Re-run the download command |
-| `Aborted — set draft: false in skill.json before publishing.` | Skill has `"draft": true` and user declined the prompt | Set `"draft": false` in `skill.json`, or answer `y` when prompted |
+| `Aborted — set draft: false in SKILL.md before publishing.` | Skill has `draft: true` and user declined the prompt | Set `draft: false` in `SKILL.md`, or answer `y` when prompted |
 | `Error: .skillkit.yaml not found` | Missing project config | Run `skillkit sync init` |
-| `Error: name must match ^[a-z0-9_-]+/[a-z0-9_-]+$` | Invalid `skill.json` name format | Fix the `name` field |
+| `Error: SKILL.md name must match ^[a-z0-9_-]+$` | Invalid `SKILL.md` name format | Fix the `name` field |
 | `Error: Registry unavailable at <url>` | Backend not reachable | Check server is running and URL is correct |
-| `Error: File too large` | Tarball exceeds 10 MB | Trim skill files; check `files` field in `skill.json` |
+| `Error: File too large` | Package exceeds 10 MB | Trim skill files; check `files` in `SKILL.md` |

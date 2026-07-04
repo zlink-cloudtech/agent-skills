@@ -31,6 +31,9 @@ VERSION                                  <- source of truth
 | --- | --- |
 | `pnpm version:check` | Verify all synced version surfaces match `VERSION`. |
 | `pnpm version:dev` | Rewrite `VERSION` as `x.y.z-dev-<hash8>` from the current `HEAD` hash and sync all manifests. |
+| `pnpm docker:dev` | Normalize to the current dev version if needed, then build `backend/Dockerfile` locally as `skills-registry:x.y.z-dev-<hash8>`. |
+| `pnpm docker:dev -- <docker-registry>` | Normalize to the current dev version if needed, then build `backend/Dockerfile` as `<docker-registry>:x.y.z-dev-<hash8>` without pushing. |
+| `pnpm docker:dev -- <docker-registry> --push` | Normalize to the current dev version if needed, then build and push `backend/Dockerfile` as `<docker-registry>:x.y.z-dev-<hash8>`. |
 | `bash scripts/version-bump.sh patch --no-commit` | Normalize the current version into the next release version without creating a commit or tag. |
 | `bash scripts/version-sync.sh` | Re-sync package, CLI, template, and chart version fields from `VERSION`. |
 
@@ -105,6 +108,32 @@ bash scripts/version-bump.sh patch --no-commit
 pnpm version:check
 ```
 
+### Manual dev Docker publish
+
+Use the repo-local helper when you need a branch-scoped backend image without going through the release/tag workflow.
+
+```bash
+pnpm docker:dev
+
+# Or tag the local build with a registry/repository prefix without pushing
+pnpm docker:dev -- repo.zlinkcloudtech.com/library/skills-registry
+```
+
+Behavior:
+
+- ensures `VERSION` matches the current `HEAD` in the form `x.y.z-dev-<hash8>`
+- builds `backend/Dockerfile`
+- uses `skills-registry:<VERSION>` when no registry or repository target is supplied
+- does not push by default
+
+To publish the built image, pass `--push`:
+
+```bash
+pnpm docker:dev -- repo.zlinkcloudtech.com/library/skills-registry --push
+```
+
+With `--push`, the helper requires a Docker registry or repository target and publishes exactly one image tag: `<docker-registry>:<VERSION>`.
+
 ### Manual GitHub release dispatch
 
 Use the `Release` workflow's `workflow_dispatch` input when you need:
@@ -135,6 +164,15 @@ Common causes:
 - `VERSION` is not `x.y.z` or `x.y.z-dev-<hash8>`
 - `HEAD` cannot be resolved to an 8-character short hash
 - the workspace is not a valid git repository
+
+### `docker:dev` fails
+
+Check these first:
+
+- Docker is installed and the daemon is reachable
+- if you omit the registry, expect a local image tag like `skills-registry:x.y.z-dev-<hash8>`
+- if you passed `--push`, you are authenticated to the target registry
+- `pnpm version:dev` succeeds in the current working tree
 
 ### Publish workflow fails after tag creation
 

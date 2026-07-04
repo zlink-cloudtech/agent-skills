@@ -10,6 +10,7 @@ import { registerInstalled } from "./commands/installed.js";
 import { registerAdd } from "./commands/add.js";
 import { registerDelete } from "./commands/delete.js";
 import { registerCompletion } from "./commands/completion.js";
+import { registerPack } from "./commands/pack.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
 import { checkForSkillUpdates } from "./lib/skill-update-checker.js";
 
@@ -19,10 +20,11 @@ import "./lib/update-checker-npm-registry.js";
 
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("1.0.25");
+program.name("skillkit").description("Agent skills package manager").version("1.0.25-dev-5688f2db");
 
 registerDownload(program);
 registerUpload(program);
+registerPack(program);
 registerList(program);
 registerShow(program);
 registerInit(program);

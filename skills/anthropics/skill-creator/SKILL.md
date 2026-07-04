@@ -2,7 +2,7 @@
 name: skill-creator
 organization: anthropics
 description: Creates and improves AI agent skills with specialized knowledge, workflows, or tool integrations. Use when (1) creating a new skill from scratch, (2) updating or iterating on an existing skill, (3) writing SKILL.md frontmatter and description for discoverability, (4) deciding how to structure scripts, references, and assets for context efficiency, (5) testing or bulletproofing a discipline-enforcing skill against rationalization, or (6) packaging a skill for distribution.
-version: "2.1.0"
+version: "2.2.0"
 author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
 metadata:
@@ -202,6 +202,30 @@ Key questions:
 
 Start with the most important questions; follow up as needed. Conclude when you have a clear sense of the functionality.
 
+### Metadata-First Gate
+
+Before creating a new skill or updating an existing one, stop and verify that the required metadata and intent inputs are available.
+
+If required metadata is missing or ambiguous, stop and collect it before creating, rewriting, or packaging the skill.
+
+This gate applies to both new skills and updates to existing, non-compliant skills.
+
+Minimum required information to collect:
+- `name` - plain skill slug, not `organization/name`
+- `description` - trigger conditions only
+- `organization` - owning namespace or organization
+- `author` - author or maintainer attribution
+- `version` - semver for the skill release
+- `license` - license string required by the manifest
+- `skill goal / scenario` - what problem the skill solves and when it should trigger
+
+For updates to an existing skill:
+- Read the existing `SKILL.md` first.
+- Keep any already-correct metadata.
+- Collect only the missing, malformed, or ambiguous fields before editing.
+
+Use `scripts/check_metadata.py <path-to-SKILL.md-or-skill-dir>` for a deterministic gate on frontmatter completeness. If the script reports missing or malformed metadata, fix those gaps before continuing.
+
 ### Step 2: Plan Reusable Contents
 
 For each concrete example, analyze:
@@ -225,6 +249,8 @@ Default to extracting reusable code to `scripts/` rather than embedding it inlin
 At this point, it is time to actually create the skill.
 
 Skip this step only if the skill being developed already exists, and iteration or packaging is needed. In this case, continue to the next step.
+
+Do not run initialization until the Metadata-First Gate is satisfied. If the user has not provided enough information for the required metadata, ask for it first.
 
 When creating a new skill from scratch, always run the `init_skill.py` script. The script conveniently generates a new template skill directory that automatically includes everything a skill requires, making the skill creation process much more efficient and reliable.
 
@@ -251,6 +277,8 @@ Remember: the skill is created for **another instance of Agents** to use. Includ
 
 Start with `scripts/`, `references/`, and `assets/` files identified in Step 2. Test added scripts by actually running them. Delete unused example files from initialization.
 
+If metadata quality is part of the workflow, include a small helper such as `scripts/check_metadata.py` so future agents can detect missing required fields and receive concrete suggestions instead of relying on prose alone.
+
 #### 4b. Write the Frontmatter
 
 **Critical rule: `description` = triggering conditions ONLY, never workflow summary.** A summary description causes Agents to follow it as a shortcut instead of reading the full SKILL.md body.
@@ -264,6 +292,19 @@ description: Use when executing plans - dispatches subagent per task with code r
 ```
 
 **Self-check before moving on:** Read each sentence in your description and ask: "Does this describe WHEN to use the skill (good) or HOW it works / what it covers (bad)?" Delete any sentence that answers "how" or "what it covers".
+
+Preferred frontmatter shape:
+
+```yaml
+name: skill-name
+organization: owning-org
+description: Trigger conditions only. Use when...
+version: "1.0.0"
+author: maintainer-or-author
+license: SPDX-or-project-license
+```
+
+Check `name` again before moving on: it must be a plain slug, not a qualified ref. Put the namespace in `organization`.
 
 For full guidelines (naming, third-person rules, technology-agnostic triggers, examples), see [references/writing-guide.md](references/writing-guide.md).
 
@@ -305,6 +346,7 @@ Consult these reference guides based on your skill's needs:
 1. Use the skill on a realistic task
 2. Verify Agents produces correct output
 3. Check for gaps or misinterpretations
+4. If the skill depends on structured frontmatter, run `scripts/check_metadata.py` and verify it reports either a clean pass or specific missing metadata to fix
 
 **For discipline-enforcing skills**, testing is more rigorous. Use the RED-GREEN-REFACTOR cycle adapted from TDD:
 - **RED**: Run pressure scenarios WITHOUT the skill — document exact failures and rationalizations
@@ -321,9 +363,13 @@ See [references/testing-example.md](references/testing-example.md) for a complet
 
 ```bash
 scripts/package_skill.py <path/to/skill-folder> [output-dir]
+
+# or use the product CLI when working inside agent-skills
+skillkit pack <path/to/skill-folder>
+skillkit upload <path/to/skill-folder-or-package>
 ```
 
-The script validates (frontmatter, naming, structure, description quality) then packages into a `.skill` file (zip format). Fix any validation errors and re-run.
+The validator script checks frontmatter, naming, structure, and description quality. The product CLI packages skills into a `.skill` archive for distribution and accepts either a skill directory or a prebuilt package on upload. Legacy `.tgz` archives remain compatibility-only inputs. Fix validation errors and re-run before publishing.
 
 ### Step 7: Iterate
 

@@ -8,6 +8,7 @@ import { registerUpload } from "../../cli/src/commands/upload.js";
 import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import * as configLib from "../../cli/src/lib/config-file.js";
+import { packSkill } from "../../cli/src/lib/packager.js";
 
 function parseSkillMd(content: string): { frontmatter: Record<string, unknown>; body: string } {
   const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -47,6 +48,10 @@ async function createDefaultUploadFixture(baseDir: string): Promise<string> {
     organization: "anthropics",
     author: "anthropics",
   });
+}
+
+async function createPackageFixture(skillDir: string, extension: ".skill" | ".tgz"): Promise<string> {
+  return packSkill(skillDir, { extension });
 }
 
 /**
@@ -114,6 +119,29 @@ describe("skillkit upload", () => {
     expect(downloadRes.ok).toBe(true);
     const contentType = downloadRes.headers.get("content-type") ?? "";
     expect(contentType).toMatch(/gzip|octet-stream/);
+    expect(downloadRes.headers.get("content-disposition") ?? "").toContain("skill.skill");
+  });
+
+  it("uploads a prebuilt .skill package", async () => {
+    const skillDir = await createDefaultUploadFixture(getPath());
+    const packagePath = await createPackageFixture(skillDir, ".skill");
+
+    await runUpload(["upload", packagePath]);
+
+    expect(process.exitCode).toBeUndefined();
+    const skillMdPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
+    await expect(fs.promises.access(skillMdPath)).resolves.toBeUndefined();
+  });
+
+  it("uploads a legacy .tgz package", async () => {
+    const skillDir = await createDefaultUploadFixture(getPath());
+    const packagePath = await createPackageFixture(skillDir, ".tgz");
+
+    await runUpload(["upload", packagePath]);
+
+    expect(process.exitCode).toBeUndefined();
+    const skillMdPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
+    await expect(fs.promises.access(skillMdPath)).resolves.toBeUndefined();
   });
 
   it("stores plain manifest names under organization-qualified refs", async () => {

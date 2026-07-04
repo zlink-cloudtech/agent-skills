@@ -20,12 +20,17 @@ import yaml from "js-yaml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
+const ROOT_PACKAGE_JSON = path.join(REPO_ROOT, "package.json");
 const CHART_DIR = path.join(REPO_ROOT, "charts", "skills-registry");
 const CHART_YAML = path.join(CHART_DIR, "Chart.yaml");
 const PUBLISH_WORKFLOW = path.join(REPO_ROOT, ".github", "workflows", "publish.yml");
 
 function readYaml(filePath: string): Record<string, unknown> {
   return yaml.load(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
+}
+
+function readRootPackageJson(): Record<string, unknown> {
+  return JSON.parse(fs.readFileSync(ROOT_PACKAGE_JSON, "utf8")) as Record<string, unknown>;
 }
 
 function isHelmAvailable(): boolean {
@@ -233,6 +238,14 @@ describe("publish.yml", () => {
       const logoutStep = steps.find((s) => /log.?out/i.test(String(s.name ?? "")));
       expect(logoutStep).toBeDefined();
     });
+  });
+});
+
+describe("workspace package manager", () => {
+  it("pins a pnpm 9.x packageManager so Corepack stays compatible with Node 20 Docker builds", () => {
+    const rootPackageJson = readRootPackageJson();
+    expect(typeof rootPackageJson.packageManager).toBe("string");
+    expect(String(rootPackageJson.packageManager)).toMatch(/^pnpm@9\./);
   });
 });
 

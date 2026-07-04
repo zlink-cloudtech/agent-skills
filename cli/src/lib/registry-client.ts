@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import type { SkillSummary, SkillVersion, SkillManifest } from "../types/skill.js";
 
 // Re-export backend types for use in CLI (avoids duplication)
@@ -91,7 +92,7 @@ export class RegistryClient {
     const buffer = await fs.promises.readFile(tarballPath);
     const blob = new Blob([buffer], { type: "application/gzip" });
     const formData = new FormData();
-    formData.append("tarball", blob, "skill.tgz");
+    formData.append("tarball", blob, path.basename(tarballPath));
 
     const res = await this.fetch(url, {
       method: "POST",

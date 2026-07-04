@@ -43,6 +43,7 @@ cat <<EOF
   skillkit installed                    show installed skills
   skillkit upload /fixtures/mock-skill  test skill upload
   skillkit <TAB><TAB>                   test completion
+  ls skills/                            browse publishable skills
   ls skills.local/                      browse project-local skills
   pwsh                                  enter PowerShell (completions auto-loaded)
 EOF

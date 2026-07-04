@@ -1,6 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import yaml from "js-yaml";
@@ -14,6 +15,8 @@ import { readSkillManifest as readBackendSkillManifest } from "../../backend/src
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(__dirname, "../../skills/anthropics/skill-creator");
 const SKILL_MD_PATH = path.join(SKILL_DIR, "SKILL.md");
+const METADATA_CHECK_PATH = path.join(SKILL_DIR, "scripts/check_metadata.py");
+const QUICK_VALIDATE_PATH = path.join(SKILL_DIR, "scripts/quick_validate.py");
 
 interface Frontmatter {
   name?: unknown;
@@ -38,6 +41,12 @@ function makeTempSkillDir(frontmatter: Frontmatter): string {
   tempDirs.push(tempDir);
   fs.writeFileSync(path.join(tempDir, "SKILL.md"), renderSkillMd(frontmatter));
   return tempDir;
+}
+
+function runQuickValidate(skillDir: string) {
+  return spawnSync("python3", [QUICK_VALIDATE_PATH, skillDir], {
+    encoding: "utf8",
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -467,6 +476,25 @@ describe("skill-creator: body", () => {
       expect(body, `SKILL.md should reference ${ref}`).toContain(ref);
     }
   });
+
+  it("requires collecting metadata before creating or updating a skill", () => {
+    expect(body).toContain("If required metadata is missing or ambiguous, stop and collect it before creating, rewriting, or packaging the skill.");
+    expect(body).toContain("This gate applies to both new skills and updates to existing, non-compliant skills.");
+  });
+
+  it("documents the minimum required metadata and skill intent fields", () => {
+    expect(body).toContain("- `name` - plain skill slug, not `organization/name`");
+    expect(body).toContain("- `description` - trigger conditions only");
+    expect(body).toContain("- `organization` - owning namespace or organization");
+    expect(body).toContain("- `author` - author or maintainer attribution");
+    expect(body).toContain("- `version` - semver for the skill release");
+    expect(body).toContain("- `license` - license string required by the manifest");
+    expect(body).toContain("- `skill goal / scenario` - what problem the skill solves and when it should trigger");
+  });
+
+  it("references the metadata validation helper script", () => {
+    expect(body).toContain("scripts/check_metadata.py");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -503,5 +531,52 @@ describe("skill-creator: reference integrity", () => {
     }
 
     expect(unlinked).toEqual([]);
+  });
+});
+
+describe("skill-creator: bundled scripts", () => {
+  it("includes a metadata validation helper script", () => {
+    expect(fs.existsSync(METADATA_CHECK_PATH)).toBe(true);
+  });
+
+  it("includes the quick packaging validator script", () => {
+    expect(fs.existsSync(QUICK_VALIDATE_PATH)).toBe(true);
+  });
+
+  it("quick_validate accepts the current manifest metadata schema", () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: "Use when updating an existing skill and validating packaging metadata.",
+      version: "1.2.3",
+      author: "zlink-cloudtech",
+      license: "MIT",
+      tags: ["workflow", "validation"],
+      files: ["references/workflows.md"],
+      draft: false,
+    });
+
+    const result = runQuickValidate(tempDir);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+    expect(result.stderr).toBe("");
+  });
+
+  it("quick_validate rejects malformed tags arrays", () => {
+    const tempDir = makeTempSkillDir({
+      name: "skill-creator",
+      organization: "anthropics",
+      description: "Use when validating malformed skill metadata.",
+      version: "1.2.3",
+      author: "zlink-cloudtech",
+      license: "MIT",
+      tags: ["workflow", 1],
+    });
+
+    const result = runQuickValidate(tempDir);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Tags must be an array of non-empty strings");
   });
 });

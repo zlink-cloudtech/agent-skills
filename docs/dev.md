@@ -32,6 +32,15 @@ pnpm version:check
 # Generate a local dev version from the current commit hash
 pnpm version:dev
 
+# Build the backend dev image locally using the synchronized dev version tag
+pnpm docker:dev
+
+# Build the same dev image with an explicit registry/repository tag without pushing
+pnpm docker:dev -- repo.zlinkcloudtech.com/library/skills-registry
+
+# Push the backend dev image to the registry
+pnpm docker:dev -- repo.zlinkcloudtech.com/library/skills-registry --push
+
 # Clean build artifacts
 pnpm -r clean
 
@@ -132,6 +141,9 @@ CI (GitHub Actions) always enforces the full suite regardless of local hooks.
 - `VERSION` is the repository source of truth.
 - Local working tree versions may be either `x.y.z` or `x.y.z-dev-<hash8>`.
 - `pnpm version:dev` generates the dev form from the current `HEAD` commit.
+- `pnpm docker:dev` first normalizes to the current dev version when needed, then builds the backend image locally as `skills-registry:x.y.z-dev-<hash8>`.
+- `pnpm docker:dev -- <docker-registry>` first normalizes to the current dev version when needed, then builds the backend image as `<docker-registry>:x.y.z-dev-<hash8>` without pushing.
+- `pnpm docker:dev -- <docker-registry> --push` performs the same build and then pushes that exact image tag.
 - `pnpm version:check` verifies that `VERSION`, package manifests, CLI source, template CLI source, and Chart metadata all match.
 - The pre-commit hook still calls `bash scripts/check-versions.sh` directly; the equivalent manual command is `pnpm version:check`.
 

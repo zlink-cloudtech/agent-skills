@@ -9,7 +9,7 @@ import { extractSkill } from "./packager.js";
 import { setInstalledEntry } from "./meta-store.js";
 
 /**
- * Download a skill tarball, verify its SHA-256 checksum, and extract it to
+ * Download a skill package, verify its SHA-256 checksum, and extract it to
  * `installDir`. Does NOT write to the meta store.
  *
  * Use this in batch installs (e.g. `installSelectedSkills`) where meta writes
@@ -26,7 +26,7 @@ export async function downloadExtract(params: {
 }): Promise<void> {
   const { client, author, name, version, sha256, installDir, agent } = params;
   const stream = await client.downloadTarball(author, name, version);
-  const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.tgz`);
+  const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.skill`);
   try {
     const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
     await pipeline(nodeStream, fs.createWriteStream(tempPath));
@@ -38,7 +38,7 @@ export async function downloadExtract(params: {
 }
 
 /**
- * Download a skill tarball, verify its SHA-256 checksum, extract it to
+ * Download a skill package, verify its SHA-256 checksum, extract it to
  * `installDir`, and record the installation in the meta store.
  *
  * Shared by the non-interactive (`download <ref>`) branch.

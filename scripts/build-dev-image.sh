@@ -1,51 +1,107 @@
 #!/usr/bin/env bash
-# Build a local dev Docker image tagged with the short commit SHA.
+# Build a dev Docker image tagged with the synchronized repo dev version.
 #
 # Usage:
-#   ./scripts/build-dev-image.sh [SHA_LEN]
+#   ./scripts/build-dev-image.sh [<docker-registry>] [--push]
 #
-#   SHA_LEN  Number of commit-hash characters to use as tag (default: 7)
-#
-# Examples:
-#   ./scripts/build-dev-image.sh          # → skills-registry:dev-a1b2c3d
-#   ./scripts/build-dev-image.sh 12       # → skills-registry:dev-a1b2c3d4e5f6
-#   REGISTRY=ghcr.io/myorg ./scripts/build-dev-image.sh
+# Example:
+#   ./scripts/build-dev-image.sh
+#   ./scripts/build-dev-image.sh repo.zlinkcloudtech.com/library/skills-registry --push
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-SHA_LEN="${1:-7}"
-REGISTRY="${REGISTRY:-}"
-IMAGE_BASE="skills-registry"
+REGISTRY_TARGET=""
+PUSH_IMAGE=0
+LOCAL_IMAGE_NAME="skills-registry"
+VERSION_FILE="VERSION"
+VERSION_RE='^([0-9]+\.[0-9]+\.[0-9]+)(-dev-[0-9a-f]{8})?$'
+EXPECTED_DEV_RE='^[0-9]+\.[0-9]+\.[0-9]+-dev-[0-9a-f]{8}$'
 
-# Resolve short commit SHA
-COMMIT_SHA="$(git rev-parse --short="${SHA_LEN}" HEAD)"
+for arg in "$@"; do
+  case "$arg" in
+    --push)
+      PUSH_IMAGE=1
+      ;;
+    -*)
+      echo "ERROR: unknown option '$arg'" >&2
+      exit 1
+      ;;
+    *)
+      if [[ -z "$REGISTRY_TARGET" ]]; then
+        REGISTRY_TARGET="$arg"
+      else
+        echo "ERROR: unexpected extra argument '$arg'" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
 
-# Build the full image name
-if [[ -n "${REGISTRY}" ]]; then
-  IMAGE="${REGISTRY}/${IMAGE_BASE}"
-else
-  IMAGE="${IMAGE_BASE}"
+if [[ "$PUSH_IMAGE" -eq 1 && -z "$REGISTRY_TARGET" ]]; then
+  echo "ERROR: docker registry target is required" >&2
+  exit 1
 fi
 
-DEV_TAG="${IMAGE}:dev-${COMMIT_SHA}"
-LATEST_TAG="${IMAGE}:dev-latest"
+current_hash="$(git rev-parse --short=8 HEAD 2>/dev/null || true)"
+if [[ -z "$current_hash" || ! "$current_hash" =~ ^[0-9a-f]{8}$ ]]; then
+  echo "ERROR: failed to resolve current HEAD short hash (expected 8 hex chars)" >&2
+  exit 1
+fi
+
+current_version="$(tr -d '[:space:]' < "$VERSION_FILE")"
+if [[ ! "$current_version" =~ $VERSION_RE ]]; then
+  echo "ERROR: VERSION '$current_version' is not valid (expected x.y.z or x.y.z-dev-hash8)" >&2
+  exit 1
+fi
+
+expected_version="${BASH_REMATCH[1]}-dev-${current_hash}"
+if [[ "$current_version" != "$expected_version" ]]; then
+  pnpm version:dev >/dev/null
+fi
+
+synced_version="$(tr -d '[:space:]' < "$VERSION_FILE")"
+if [[ ! "$synced_version" =~ $EXPECTED_DEV_RE ]]; then
+  echo "ERROR: synchronized VERSION '$synced_version' is not a valid dev version" >&2
+  exit 1
+fi
+
+if [[ "$synced_version" != "$expected_version" ]]; then
+  echo "ERROR: synchronized VERSION '$synced_version' does not match current HEAD dev version '$expected_version'" >&2
+  exit 1
+fi
+
+if [[ -n "$REGISTRY_TARGET" ]]; then
+  image_ref="${REGISTRY_TARGET}:${synced_version}"
+else
+  image_ref="${LOCAL_IMAGE_NAME}:${synced_version}"
+fi
 
 echo "▶ Building dev image"
 echo "  Dockerfile : backend/Dockerfile"
-echo "  Tag        : ${DEV_TAG}"
-echo "  Also tags  : ${LATEST_TAG}"
+echo "  Tag        : ${image_ref}"
+if [[ "$PUSH_IMAGE" -eq 1 ]]; then
+  echo "  Push       : enabled"
+else
+  echo "  Push       : skipped (pass --push to publish)"
+fi
 echo ""
 
 docker build \
   --file backend/Dockerfile \
-  --tag "${DEV_TAG}" \
-  --tag "${LATEST_TAG}" \
+  --tag "${image_ref}" \
   --build-arg NODE_VERSION=20 \
   .
 
+if [[ "$PUSH_IMAGE" -eq 1 ]]; then
+  docker push "${image_ref}"
+fi
+
 echo ""
-echo "✔ Build complete"
-echo "  ${DEV_TAG}"
-echo "  ${LATEST_TAG}"
+if [[ "$PUSH_IMAGE" -eq 1 ]]; then
+  echo "✔ Build and push complete"
+else
+  echo "✔ Build complete"
+fi
+echo "  ${image_ref}"
