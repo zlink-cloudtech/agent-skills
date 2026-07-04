@@ -6,6 +6,7 @@
 #   cli/package.json                        (version)
 #   cli/src/index.ts                        (program.version())
 #   skills/.../templates/cli-index.ts       (template program.version())
+#   skills.local/.../SKILL.md               (frontmatter version)
 #   charts/skills-registry/Chart.yaml       (version + appVersion)
 #
 # Does NOT commit. Called automatically by version-bump.sh, or run manually
@@ -23,6 +24,7 @@ BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
 CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
 TEMPLATE_CLI_INDEX="$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts"
+LOCAL_SKILL_MANIFEST="$REPO_ROOT/skills.local/skillkit-update-protocol-guide/SKILL.md"
 CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
 VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-dev-[0-9a-f]{8})?$'
 
@@ -57,5 +59,9 @@ sed -i "s/^appVersion: .*/appVersion: \"$version\"/" "$CHART_YAML"
 
 sed -i "s/\.version(\"[^\"]*\")/.version(\"$version\")/" "$CLI_INDEX"
 sed -i "s/\.version(\"[^\"]*\")/.version(\"$version\")/" "$TEMPLATE_CLI_INDEX"
+
+# ── Local skill frontmatter: version: x.y.z ──────────────────────────────────
+
+sed -i "s/^version: .*/version: $version/" "$LOCAL_SKILL_MANIFEST"
 
 echo "Synced all manifests → $version" >&2

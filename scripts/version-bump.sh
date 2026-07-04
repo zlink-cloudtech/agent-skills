@@ -112,6 +112,7 @@ git add \
   "$REPO_ROOT/cli/package.json" \
   "$REPO_ROOT/cli/src/index.ts" \
   "$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts" \
+  "$REPO_ROOT/skills.local/skillkit-update-protocol-guide/SKILL.md" \
   "$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 git commit -m "chore: release $new_version [skip ci]"

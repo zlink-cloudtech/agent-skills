@@ -9,10 +9,11 @@ import yaml from "js-yaml";
 /**
  * Tests for the unified versioning strategy (docs/ci-cd.md).
  *
- * VERSION is the single source of truth. All four manifests must match it:
+ * VERSION is the single source of truth. All synced version surfaces must match it:
  *   backend/package.json  →  version
  *   cli/package.json      →  version
  *   Chart.yaml            →  appVersion (and version must be valid semver)
+ *   skills.local/.../SKILL.md → frontmatter version
  *
  * Also unit-tests the patch bump arithmetic mirrored in version-bump.sh.
  */
@@ -33,6 +34,12 @@ const TEMPLATE_CLI_INDEX = path.join(
   "assets",
   "templates",
   "cli-index.ts",
+);
+const LOCAL_SKILL_MANIFEST = path.join(
+  REPO_ROOT,
+  "skills.local",
+  "skillkit-update-protocol-guide",
+  "SKILL.md",
 );
 const VERSION_RE = /^\d+\.\d+\.\d+(?:-dev-[0-9a-f]{8})?$/;
 const DEV_VERSION_RE = /^\d+\.\d+\.\d+-dev-[0-9a-f]{8}$/;
@@ -59,6 +66,11 @@ function readProgramVersion(filePath: string): string | undefined {
 function readPackageVersion(filePath: string): string {
   const pkg = JSON.parse(fs.readFileSync(filePath, "utf8")) as { version: string };
   return pkg.version;
+}
+
+function readSkillManifestVersion(filePath: string): string | undefined {
+  const match = fs.readFileSync(filePath, "utf8").match(/^version:\s*(.+)$/m);
+  return match?.[1]?.trim();
 }
 
 function readRootScript(command: string): string | undefined {
@@ -94,6 +106,16 @@ function expectVersionState(fixtureRoot: string, version: string): void {
       ),
     ),
   ).toBe(version);
+  expect(
+    readSkillManifestVersion(
+      path.join(
+        fixtureRoot,
+        "skills.local",
+        "skillkit-update-protocol-guide",
+        "SKILL.md",
+      ),
+    ),
+  ).toBe(version);
 
   const chartVersions = readChartVersions(
     path.join(fixtureRoot, "charts", "skills-registry", "Chart.yaml"),
@@ -123,6 +145,11 @@ function writeChartVersions(filePath: string, version: string): void {
   );
 }
 
+function writeSkillManifestVersion(filePath: string, version: string): void {
+  const content = fs.readFileSync(filePath, "utf8");
+  fs.writeFileSync(filePath, content.replace(/^version:\s*.*$/m, `version: ${version}`));
+}
+
 function writeFixtureVersionState(fixtureRoot: string, version: string): void {
   fs.writeFileSync(path.join(fixtureRoot, "VERSION"), `${version}\n`);
   writePackageVersion(path.join(fixtureRoot, "backend", "package.json"), version);
@@ -138,6 +165,10 @@ function writeFixtureVersionState(fixtureRoot: string, version: string): void {
       "templates",
       "cli-index.ts",
     ),
+    version,
+  );
+  writeSkillManifestVersion(
+    path.join(fixtureRoot, "skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
     version,
   );
   writeChartVersions(path.join(fixtureRoot, "charts", "skills-registry", "Chart.yaml"), version);
@@ -270,6 +301,7 @@ function makeVersionSyncFixture(): string {
     path.join("cli", "src"),
     path.join("charts", "skills-registry"),
     path.join("skills", "zlink-cloudtech", "node-cli-playbook", "assets", "templates"),
+    path.join("skills.local", "skillkit-update-protocol-guide"),
   ]) {
     fs.mkdirSync(path.join(fixtureRoot, dir), { recursive: true });
   }
@@ -291,6 +323,7 @@ function makeVersionSyncFixture(): string {
       "templates",
       "cli-index.ts",
     ),
+    path.join("skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
   ];
 
   for (const relativePath of filesToCopy) {
@@ -347,6 +380,10 @@ describe("version consistency across manifests", () => {
     expect(String(chart.appVersion)).toBe(version);
   });
 
+  it("skills.local skill manifest version matches VERSION", () => {
+    expect(readSkillManifestVersion(LOCAL_SKILL_MANIFEST)).toBe(readVersion());
+  });
+
   it("Chart.yaml version is a valid release or dev version", () => {
     const chart = yaml.load(fs.readFileSync(CHART_YAML, "utf8")) as Record<string, unknown>;
     expect(String(chart.version)).toMatch(VERSION_RE);
@@ -395,6 +432,32 @@ describe("version consistency across manifests", () => {
     });
 
     writeProgramVersion(fixtureTemplate, "0.0.1");
+
+    expect(() =>
+      execFileSync("bash", [path.join(fixtureRoot, "scripts", "check-versions.sh")], {
+        cwd: fixtureRoot,
+        stdio: "pipe",
+      }),
+    ).toThrow();
+  });
+
+  it("check-versions.sh fails when the local skill manifest version drifts", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+    const fixtureVersion = "9.8.7";
+    const fixtureManifest = path.join(
+      fixtureRoot,
+      "skills.local",
+      "skillkit-update-protocol-guide",
+      "SKILL.md",
+    );
+
+    fs.writeFileSync(path.join(fixtureRoot, "VERSION"), `${fixtureVersion}\n`);
+    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version-sync.sh")], {
+      cwd: fixtureRoot,
+      stdio: "pipe",
+    });
+
+    writeSkillManifestVersion(fixtureManifest, "0.0.1");
 
     expect(() =>
       execFileSync("bash", [path.join(fixtureRoot, "scripts", "check-versions.sh")], {

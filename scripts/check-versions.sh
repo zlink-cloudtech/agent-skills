@@ -7,6 +7,7 @@
 #   cli/package.json        version
 #   cli/src/index.ts        program.version()
 #   template cli-index.ts   program.version()
+#   skills.local SKILL.md   frontmatter version
 #   Chart.yaml              version
 #   Chart.yaml              appVersion
 #
@@ -26,6 +27,7 @@ BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
 CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
 TEMPLATE_CLI_INDEX="$REPO_ROOT/skills/zlink-cloudtech/node-cli-playbook/assets/templates/cli-index.ts"
+LOCAL_SKILL_MANIFEST="$REPO_ROOT/skills.local/skillkit-update-protocol-guide/SKILL.md"
 CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
 
 VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-dev-[0-9a-f]{8})?$'
@@ -70,6 +72,7 @@ check "backend/package.json"     "$(read_json_version "$BACKEND_PKG")"
 check "cli/package.json"         "$(read_json_version "$CLI_PKG")"
 check "cli/src/index.ts version" "$(read_cli_src_version "$CLI_INDEX")"
 check "template cli-index.ts version" "$(read_cli_src_version "$TEMPLATE_CLI_INDEX")"
+check "skills.local SKILL.md version" "$(read_yaml_field   "$LOCAL_SKILL_MANIFEST" version)"
 check "Chart.yaml version"       "$(read_yaml_field   "$CHART_YAML" version)"
 check "Chart.yaml appVersion"    "$(read_yaml_field   "$CHART_YAML" appVersion)"
 echo ""
