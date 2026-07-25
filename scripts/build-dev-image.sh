@@ -74,13 +74,16 @@ fi
 
 if [[ -n "$REGISTRY_TARGET" ]]; then
   image_ref="${REGISTRY_TARGET}:${synced_version}"
+  latest_ref="${REGISTRY_TARGET}:${synced_version%-*}-latest"
 else
   image_ref="${LOCAL_IMAGE_NAME}:${synced_version}"
+  latest_ref="${LOCAL_IMAGE_NAME}:${synced_version%-*}-latest"
 fi
 
 echo "▶ Building dev image"
 echo "  Dockerfile : backend/Dockerfile"
 echo "  Tag        : ${image_ref}"
+echo "  Tag        : ${latest_ref}"
 if [[ "$PUSH_IMAGE" -eq 1 ]]; then
   echo "  Push       : enabled"
 else
@@ -94,8 +97,12 @@ docker build \
   --build-arg NODE_VERSION=20 \
   .
 
+# Also tag with -latest so consumers can pin to a moving dev tag
+docker tag "${image_ref}" "${latest_ref}"
+
 if [[ "$PUSH_IMAGE" -eq 1 ]]; then
   docker push "${image_ref}"
+  docker push "${latest_ref}"
 fi
 
 echo ""
