@@ -237,7 +237,7 @@ _skillkit_completion() {
       esac
       ;;
     completion)
-      COMPREPLY=($(compgen -W "bash zsh fish" -- "\${cur}"))
+      COMPREPLY=($(compgen -W "bash zsh fish powershell" -- "\${cur}"))
       return 0
       ;;
     unpublish)
@@ -380,13 +380,13 @@ _skillkit() {
             '--global[list globally installed skills]'
           ;;
         completion)
-          local shells=('bash:Bash completion script' 'zsh:Zsh completion script' 'fish:Fish completion script')
+          local shells=('bash:Bash completion script' 'zsh:Zsh completion script' 'fish:Fish completion script' 'powershell:PowerShell completion script')
           _describe 'shell' shells
           ;;
         unpublish)
           _arguments \\
             '*:skill ref:_skillkit_complete_ref' \\
-            '--force[confirm deletion]'
+            '--force[confirm unpublish]'
           ;;
       esac
       ;;
@@ -483,7 +483,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option
 
 # unpublish: complete skill ref and --force option
 complete -c skillkit -n "__fish_seen_subcommand_from unpublish; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
-complete -c skillkit -n "__fish_seen_subcommand_from unpublish; and not __fish_option_seen --force" -l force -d "Confirm deletion"
+complete -c skillkit -n "__fish_seen_subcommand_from unpublish; and not __fish_option_seen --force" -l force -d "Confirm unpublish"
 
 # sync options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from sync" -a init   -d "Create .skillkit.yaml template"
@@ -508,7 +508,7 @@ complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_o
 complete -c skillkit -n "__fish_seen_subcommand_from installed; and not __fish_option_seen --global"  -l global -d "List globally installed skills"
 
 # completion shells
-complete -c skillkit -n "__fish_seen_subcommand_from completion" -a "bash zsh fish"
+complete -c skillkit -n "__fish_seen_subcommand_from completion" -a "bash zsh fish powershell"
 `;
 
 const POWERSHELL_COMPLETION = `# powershell completion for skillkit

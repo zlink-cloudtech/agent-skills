@@ -111,3 +111,5 @@ Task 4 Reviewer-Fix Update (2026-07-26)
   Conclusion:
   - Command A fails because `@zlink-cloudtech/skillkit-tests` executes with working context rooted at `tests/`, so `tests/integration/...` resolves to a non-existent nested path.
   - Command B uses paths correct for that package context (`integration/...`) and proves the intended regression suite passes.
+
+- Final-review fix: ran `pnpm --filter=@zlink-cloudtech/skillkit-tests exec vitest run integration/completion.test.ts`; result: pass (33/33) after aligning completion shell choices (including powershell) and unpublish help wording in zsh/fish.

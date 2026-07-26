@@ -278,6 +278,26 @@ describe("skillkit completion", () => {
     expect(ps).toContain("--out");
   });
 
+  it("AC11: shell-choice suggestions in generated scripts include powershell", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(bash).toContain('compgen -W "bash zsh fish powershell"');
+    expect(zsh).toContain("powershell:PowerShell completion script");
+    expect(fish).toContain('complete -c skillkit -n "__fish_seen_subcommand_from completion" -a "bash zsh fish powershell"');
+  });
+
+  it("AC12: unpublish force help wording uses unpublish terminology in zsh and fish", async () => {
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+
+    expect(zsh).toContain("--force[confirm unpublish]");
+    expect(fish).toContain('complete -c skillkit -n "__fish_seen_subcommand_from unpublish; and not __fish_option_seen --force" -l force -d "Confirm unpublish"');
+    expect(zsh).not.toContain("confirm deletion");
+    expect(fish).not.toContain("Confirm deletion");
+  });
+
   it("AC11: `show` command completes skill refs from registry in all four shell completion scripts", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
