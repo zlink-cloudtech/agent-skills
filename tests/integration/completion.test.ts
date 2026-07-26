@@ -202,7 +202,7 @@ describe("skillkit completion", () => {
     expect(ps).toContain("pack");
   });
 
-  it("AC10c: upload and pack completion include their new path-related flags", async () => {
+  it("AC10c: publish and pack completion include their new path-related flags", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
     const { stdout: fish } = await runCompletion(["completion", "fish"]);

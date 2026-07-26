@@ -58,7 +58,7 @@ async function createPackageFixture(skillDir: string, extension: ".skill" | ".tg
  * User Story 3 — Publish a skill to the registry
  * Acceptance Criteria: spec-init.md User Story 3 (AC 1–5)
  */
-describe("skillkit upload", () => {
+describe("skillkit publish", () => {
   const { getPath } = useTempDir();
 
   let server: { baseUrl: string; close: () => Promise<void> };
@@ -94,7 +94,7 @@ describe("skillkit upload", () => {
     await program.parseAsync(["node", "skillkit", ...args]);
   }
 
-  it("AC1: packages and uploads skill when valid token is configured", async () => {
+  it("AC1: packages and publishes skill when valid token is configured", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
     await runPublish(["publish", skillDir]);
     expect(process.exitCode).toBeUndefined();
@@ -102,7 +102,7 @@ describe("skillkit upload", () => {
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
-  it("AC2: uploaded skill is downloadable by other users", async () => {
+  it("AC2: published skill is downloadable by other users", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
     await runPublish(["publish", skillDir]);
 
@@ -122,7 +122,7 @@ describe("skillkit upload", () => {
     expect(downloadRes.headers.get("content-disposition") ?? "").toContain("skill.skill");
   });
 
-  it("uploads a prebuilt .skill package", async () => {
+  it("publishes a prebuilt .skill package", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
     const packagePath = await createPackageFixture(skillDir, ".skill");
 
@@ -133,7 +133,7 @@ describe("skillkit upload", () => {
     await expect(fs.promises.access(skillMdPath)).resolves.toBeUndefined();
   });
 
-  it("uploads a legacy .tgz package", async () => {
+  it("publishes a legacy .tgz package", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
     const packagePath = await createPackageFixture(skillDir, ".tgz");
 
@@ -185,14 +185,14 @@ describe("skillkit upload", () => {
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
   });
 
-  it("AC3: returns 409 Conflict on duplicate name+version upload", async () => {
+  it("AC3: returns 409 Conflict on duplicate name+version publish", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
 
-    // First upload succeeds
+    // First publish succeeds
     await runPublish(["publish", skillDir]);
     process.exitCode = undefined;
 
-    // Second upload of same version should fail with 409
+    // Second publish of same version should fail with 409
     let stderrOutput = "";
     const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
       stderrOutput += String(chunk);
@@ -239,7 +239,7 @@ describe("skillkit upload", () => {
     expect(stderrOutput).toMatch(/401|unauthorized/i);
   });
 
-  it("AC6: allows upload with --no-auth flag even without token", async () => {
+  it("AC6: allows publish with --no-auth flag even without token", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
 
     // Clear REGISTRY_TOKEN so backend skips auth (dev mode)
