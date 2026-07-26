@@ -9,6 +9,7 @@
 /.github/instructions/**
 /.roo
 /.claude
+/.superpowers
 
 # skills test
 skills/local/
