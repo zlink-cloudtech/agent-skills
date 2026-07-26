@@ -44,7 +44,7 @@ describe("skillkit completion", () => {
 
     const commands = [
       "download",
-      "upload",
+      "publish",
       "pack",
       "list",
       "show",
@@ -52,12 +52,14 @@ describe("skillkit completion", () => {
       "config",
       "sync",
       "installed",
-      "delete",
+      "unpublish",
       "completion",
     ];
     for (const cmd of commands) {
       expect(stdout).toContain(cmd);
     }
+    expect(stdout).not.toContain("upload");
+    expect(stdout).not.toContain("delete");
   });
 
   it("AC3: bash completion script includes agent options", async () => {
@@ -109,7 +111,7 @@ describe("skillkit completion", () => {
 
     const commands = [
       "download",
-      "upload",
+      "publish",
       "pack",
       "list",
       "show",
@@ -118,12 +120,14 @@ describe("skillkit completion", () => {
       "add",
       "sync",
       "installed",
-      "delete",
+      "unpublish",
       "completion",
     ];
     for (const cmd of commands) {
       expect(stdout).toContain(cmd);
     }
+    expect(stdout).not.toContain("upload");
+    expect(stdout).not.toContain("delete");
   });
 
   it("AC-PS3: powershell completion script includes agent values", async () => {
@@ -370,7 +374,7 @@ describe("skillkit completion", () => {
     expect(ps).toMatch(/'show'[\s\S]*?Get-LocalSkillkitRefs/);
   });
 
-  it("delete command includes --force option in all shell completions", async () => {
+  it("unpublish command includes --force option in all shell completions", async () => {
     const [bash, zsh, fish, ps] = await Promise.all([
       runCompletion(["completion", "bash"]).then((r) => r.stdout),
       runCompletion(["completion", "zsh"]).then((r) => r.stdout),
@@ -378,13 +382,13 @@ describe("skillkit completion", () => {
       runCompletion(["completion", "powershell"]).then((r) => r.stdout),
     ]);
 
-    // bash: delete case with --force
-    expect(bash).toMatch(/delete\)[\s\S]*?--force/);
-    // zsh: delete case with --force
-    expect(zsh).toMatch(/delete\)[\s\S]*?--force/);
-    // fish: delete --force option
-    expect(fish).toMatch(/__fish_seen_subcommand_from delete[\s\S]*?--force/);
-    // powershell: delete case with --force
-    expect(ps).toMatch(/'delete'[\s\S]*?--force/);
+    // bash: unpublish case with --force
+    expect(bash).toMatch(/unpublish\)[\s\S]*?--force/);
+    // zsh: unpublish case with --force
+    expect(zsh).toMatch(/unpublish\)[\s\S]*?--force/);
+    // fish: unpublish --force option
+    expect(fish).toMatch(/__fish_seen_subcommand_from unpublish[\s\S]*?--force/);
+    // powershell: unpublish case with --force
+    expect(ps).toMatch(/'unpublish'[\s\S]*?--force/);
   });
 });

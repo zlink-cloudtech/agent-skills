@@ -4,7 +4,7 @@ import * as yaml from "js-yaml";
 import readline from "node:readline";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Command } from "commander";
-import { registerUpload } from "../../cli/src/commands/upload.js";
+import { registerPublish } from "../../cli/src/commands/publish.js";
 import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import * as configLib from "../../cli/src/lib/config-file.js";
@@ -88,15 +88,15 @@ describe("skillkit upload", () => {
     vi.restoreAllMocks();
   });
 
-  async function runUpload(args: string[]): Promise<void> {
+  async function runPublish(args: string[]): Promise<void> {
     const program = new Command().exitOverride();
-    registerUpload(program);
+    registerPublish(program);
     await program.parseAsync(["node", "skillkit", ...args]);
   }
 
   it("AC1: packages and uploads skill when valid token is configured", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
-    await runUpload(["upload", skillDir]);
+    await runPublish(["publish", skillDir]);
     expect(process.exitCode).toBeUndefined();
     const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
@@ -104,7 +104,7 @@ describe("skillkit upload", () => {
 
   it("AC2: uploaded skill is downloadable by other users", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
-    await runUpload(["upload", skillDir]);
+    await runPublish(["publish", skillDir]);
 
     // Verify the skill appears in the list
     const listRes = await fetch(`${server.baseUrl}/skills`);
@@ -126,7 +126,7 @@ describe("skillkit upload", () => {
     const skillDir = await createDefaultUploadFixture(getPath());
     const packagePath = await createPackageFixture(skillDir, ".skill");
 
-    await runUpload(["upload", packagePath]);
+    await runPublish(["publish", packagePath]);
 
     expect(process.exitCode).toBeUndefined();
     const skillMdPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
@@ -137,7 +137,7 @@ describe("skillkit upload", () => {
     const skillDir = await createDefaultUploadFixture(getPath());
     const packagePath = await createPackageFixture(skillDir, ".tgz");
 
-    await runUpload(["upload", packagePath]);
+    await runPublish(["publish", packagePath]);
 
     expect(process.exitCode).toBeUndefined();
     const skillMdPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
@@ -151,7 +151,7 @@ describe("skillkit upload", () => {
       author: "test-author",
     });
 
-    await runUpload(["upload", skillDir]);
+    await runPublish(["publish", skillDir]);
 
     const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
@@ -179,7 +179,7 @@ describe("skillkit upload", () => {
       organization: undefined,
     });
 
-    await runUpload(["upload", skillDir]);
+    await runPublish(["publish", skillDir]);
 
     const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
@@ -189,7 +189,7 @@ describe("skillkit upload", () => {
     const skillDir = await createDefaultUploadFixture(getPath());
 
     // First upload succeeds
-    await runUpload(["upload", skillDir]);
+    await runPublish(["publish", skillDir]);
     process.exitCode = undefined;
 
     // Second upload of same version should fail with 409
@@ -199,7 +199,7 @@ describe("skillkit upload", () => {
       return true;
     });
     try {
-      await runUpload(["upload", skillDir]);
+      await runPublish(["publish", skillDir]);
     } finally {
       stderrSpy.mockRestore();
     }
@@ -231,7 +231,7 @@ describe("skillkit upload", () => {
       return true;
     });
     try {
-      await runUpload(["upload", skillDir]);
+      await runPublish(["publish", skillDir]);
     } finally {
       stderrSpy.mockRestore();
     }
@@ -255,7 +255,7 @@ describe("skillkit upload", () => {
       env: {},
     });
 
-    await runUpload(["upload", "--no-auth", skillDir]);
+    await runPublish(["publish", "--no-auth", skillDir]);
     expect(process.exitCode).toBeUndefined();
     const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
@@ -280,7 +280,7 @@ describe("skillkit upload", () => {
     };
     vi.spyOn(readline, "createInterface").mockReturnValue(mockRl as unknown as readline.Interface);
 
-    await runUpload(["upload", skillDir]);
+    await runPublish(["publish", skillDir]);
 
     expect(process.exitCode).toBeUndefined();
 
@@ -319,7 +319,7 @@ describe("skillkit upload", () => {
       return true;
     });
     try {
-      await runUpload(["upload", skillDir]);
+      await runPublish(["publish", skillDir]);
     } finally {
       stdoutSpy.mockRestore();
     }
