@@ -56,7 +56,7 @@ export function registerUnpublish(program: Command): void {
 
         const client = new RegistryClient(config.registry, config.token);
         await client.deleteSkill(parsed.author, parsed.name, parsed.version);
-        process.stdout.write(`✓ Deleted ${ref} from the registry.\n`);
+        process.stdout.write(`✓ Unpublished ${ref} from the registry.\n`);
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);
         process.exitCode = 1;

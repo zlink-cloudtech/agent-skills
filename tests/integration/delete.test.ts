@@ -77,7 +77,7 @@ describe("skillkit unpublish", () => {
 
     const { stdout } = await runUnpublish(["unpublish", "anthropics/mock-skill@0.1.0", "--force"]);
     expect(process.exitCode).toBeUndefined();
-    expect(stdout).toContain("Deleted anthropics/mock-skill@0.1.0");
+    expect(stdout).toContain("Unpublished anthropics/mock-skill@0.1.0");
     await expect(fs.promises.access(skillJson)).rejects.toThrow();
   });
 

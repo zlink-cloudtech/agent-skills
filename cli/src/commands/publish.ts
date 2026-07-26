@@ -92,7 +92,7 @@ export function registerPublish(program: Command): void {
           process.stdout.write(`Created package ${tarballPath}\n`);
         } else {
           if (!isPackageFile(inputPath)) {
-            process.stderr.write(`Error: unsupported upload input: ${inputPath}\n`);
+            process.stderr.write(`Error: unsupported publish input: ${inputPath}\n`);
             process.exitCode = 1;
             return;
           }
