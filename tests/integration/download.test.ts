@@ -131,8 +131,8 @@ describe("skillkit download", () => {
     const skillsBase = path.join(tmpDir, ".github", "skills");
     const installPath = path.join(skillsBase, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    // SKILL.md must NOT be extracted into the install dir (non-hermes agent)
-    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).rejects.toThrow();
+    // SKILL.md is preserved in the install dir as the canonical manifest
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
     // meta store must be written at the skills base
     await expect(
       fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
@@ -150,6 +150,7 @@ describe("skillkit download", () => {
     }
     const installPath = path.join(tmpDir, ".claude", "skills", "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
   });
 
   it("AC3: installs to .roo/skills/<name>/ for --agent roo", async () => {
@@ -163,6 +164,7 @@ describe("skillkit download", () => {
     }
     const installPath = path.join(tmpDir, ".roo", "skills", "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
   });
 
   it("AC4: installs to custom path when --output is specified", async () => {
@@ -171,8 +173,8 @@ describe("skillkit download", () => {
     await runDownload(["download", "anthropics/mock-skill", "--output", outputPath]);
     const installPath = path.join(outputPath, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    // SKILL.md must NOT be extracted into the install dir (non-hermes agent)
-    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).rejects.toThrow();
+    // SKILL.md is preserved in the install dir as the canonical manifest
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
     // meta store must be written at the output base
     await expect(
       fs.promises.access(path.join(outputPath, ".skillkit-meta.json")),
@@ -185,8 +187,7 @@ describe("skillkit download", () => {
     await runDownload(["download", "anthropics/mock-skill@1.0.0", "--output", outputPath]);
     const installPath = path.join(outputPath, "mock-skill");
     await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
-    // SKILL.md must NOT be extracted (non-hermes agent)
-    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).rejects.toThrow();
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
     // meta store records the pinned version
     const meta = JSON.parse(
       await fs.promises.readFile(path.join(outputPath, ".skillkit-meta.json"), "utf8"),
@@ -356,12 +357,12 @@ describe("skillkit download file:// (local install)", () => {
     expect(stdout).toMatch(/✓ Installed anthropics\/mock-skill@0\.1\.0/);
   });
 
-  it("local-tgz: installs from a pre-built .tgz tarball using file:// URI", async () => {
+  it("local-package: installs from a pre-built .skill package using file:// URI", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "skills-tgz");
     const skillDir = await createLocalFileSkillFixture(tmpDir);
 
-    // Pack the mock skill into a tarball
+    // Pack the mock skill into a .skill package
     const tarball = await packSkill(skillDir);
     try {
       const ref = `file://${tarball}`;
@@ -420,7 +421,7 @@ describe("skillkit download file:// (local install)", () => {
     expect(stderr).toMatch(/does not exist|ENOENT/i);
   });
 
-  it("local-error-not-dir-or-tgz: errors when path is a plain file (not .tgz)", async () => {
+  it("local-error-not-package: errors when path is a plain file (not .skill/.tgz)", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "skills-bad");
 
@@ -431,7 +432,7 @@ describe("skillkit download file:// (local install)", () => {
     const ref = `file://${plainFile}`;
     const { stderr } = await runDownload(["download", ref, "--output", outputPath]);
     expect(process.exitCode).toBe(1);
-    expect(stderr).toMatch(/directory or a \.tgz tarball/);
+    expect(stderr).toMatch(/directory or a \.skill\/.tgz package/);
   });
 
   it("local-error-invalid-uri: errors on a malformed file:// URI", async () => {

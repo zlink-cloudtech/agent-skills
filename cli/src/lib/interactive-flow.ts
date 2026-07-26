@@ -228,7 +228,6 @@ export async function installSelectedSkills(
         version,
         sha256: (meta as { sha256: string }).sha256,
         installDir,
-        agent: opts.agent,
       });
       return { ref: entry.ref, name, version, installDir, source: "registry", metaKey };
     }),

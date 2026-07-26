@@ -103,8 +103,8 @@ describe("skillkit add (auto-install)", () => {
     const installDir = path.join(tmpDir, ".github", "skills", "mock-skill");
     await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
 
-    // SKILL.md must NOT be extracted into the install dir
-    await expect(fs.promises.access(path.join(installDir, "SKILL.md"))).rejects.toThrow();
+    // SKILL.md is preserved as the canonical manifest
+    await expect(fs.promises.access(path.join(installDir, "SKILL.md"))).resolves.toBeUndefined();
 
     // Meta store must be updated
     const skillsBase = path.join(tmpDir, ".github", "skills");

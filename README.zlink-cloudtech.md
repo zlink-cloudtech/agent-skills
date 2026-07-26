@@ -158,7 +158,7 @@ skillkit completion [bash|zsh|fish]        # Output shell completion script
 Run `skillkit download` (no arguments) to launch the interactive skill browser:
 
 1. Catalog fetched from registry → ASCII header rendered with logo, name, and version
-2. Choose your target agent type (Copilot, Claude, or Roo)
+2. Choose your target agent type (Copilot, Claude, Roo, or Hermes)
 3. Browse a scrollable, multi-select skill list — `Space` to toggle, `Enter` to confirm
 4. Review step shows the description for each selected skill
 5. Final confirmation prompt — confirm to install, `n` or `Ctrl+C` to cancel cleanly
@@ -168,11 +168,16 @@ Skills already installed are marked with an `[installed]` badge. Use `--agent <t
 **Installation Paths (configurable with `--agent` or `--output`):**
 | Agent | Default Path |
 |-------|------|
-| GitHub Copilot (default) | `.github/skills/<author>/<name>/` |
-| Claude | `.claude/skills/<author>/<name>/` |
-| Roo | `.roo/skills/<author>/<name>/` |
-| Costrict _(alias for Roo)_ | `.roo/skills/<author>/<name>/` |
+| GitHub Copilot (default) | `.github/skills/<name>/` |
+| Claude | `.claude/skills/<name>/` |
+| Roo | `.roo/skills/<name>/` |
+| Costrict _(alias for Roo)_ | `.roo/skills/<name>/` |
+| Hermes | `.hermes/skills/<author>/<name>/` |
 | Custom | Use `--output <path>` to override |
+
+Hermes differs from the other agents in two ways: it installs skills under a namespaced
+`<author>/<name>` directory to avoid collisions between same-named skills from different
+publishers, and `--global --agent hermes` installs to `~/.hermes/skills/<author>/<name>/`.
 
 ### `@zlink-cloudtech/skills-registry` — Backend
 

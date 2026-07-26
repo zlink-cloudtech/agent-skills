@@ -150,7 +150,7 @@ Each skills base directory contains a `.skillkit-meta.json` that tracks installe
 | `source` | `"registry" \| "local"` | How the skill was installed. Omitted for registry skills (backwards-compatible); explicitly `"local"` for skills installed from `skills.local/`. |
 | `localPath` | `string` | Relative path from the project root to the local skill source directory (e.g. `"skills.local/my-tool"`). Only present when `source` is `"local"`. Used by `skillkit installed` to detect if the source directory still exists. |
 
-For non-Hermes agents, `SKILL.md` is **not** extracted into skill install directories — it remains only in the registry storage. Agent tools (Copilot, Claude, Roo) only see the content files (e.g. reference docs, scripts). For the `hermes` agent, `SKILL.md` IS extracted, as it is the primary artifact Hermes uses to discover skills.
+`SKILL.md` is extracted into skill install directories for all agents so the canonical manifest is always present alongside the skill content.
 
 ### Version Management (Unified)
 

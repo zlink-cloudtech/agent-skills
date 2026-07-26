@@ -86,13 +86,13 @@ describe("skillkit sync", () => {
     const skillsBase = path.join(tmpDir, ".github", "skills");
     await expect(fs.promises.access(path.join(skillsBase, "skill-a"))).resolves.toBeUndefined();
     await expect(fs.promises.access(path.join(skillsBase, "skill-b"))).resolves.toBeUndefined();
-    // meta store must be written and SKILL.md must NOT be in install dirs
+    // meta store must be written and SKILL.md must be in install dirs
     await expect(
       fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
     ).resolves.toBeUndefined();
     await expect(
       fs.promises.access(path.join(skillsBase, "skill-a", "SKILL.md")),
-    ).rejects.toThrow();
+    ).resolves.toBeUndefined();
   });
 
   it("AC2: respects top-level agent field when no per-skill agent is set", async () => {

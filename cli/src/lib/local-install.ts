@@ -10,6 +10,7 @@ import { readSkillManifest } from "./skill-frontmatter.js";
 
 /** Name format: <skill-name> (lowercase alphanumeric, hyphens, underscores) */
 const NAME_REGEX = /^[a-z0-9_-]+$/;
+const LOCAL_PACKAGE_EXTENSIONS = [".skill", ".tgz"] as const;
 
 function getQualifiedSkillRef(manifest: SkillManifest): string {
   const namespace = manifest.organization ?? manifest.author;
@@ -41,7 +42,7 @@ export function skillShortName(fullName: string): string {
 }
 
 /**
- * Read SKILL.md frontmatter from a local directory or .tgz tarball and validate required fields.
+ * Read SKILL.md frontmatter from a local directory or packaged tarball and validate required fields.
  * Exported so callers can inspect the manifest (e.g. to check --force).
  *
  * Validates the same required fields and name format that `packSkill` enforces,
@@ -58,10 +59,10 @@ export async function readLocalManifest(localPath: string): Promise<SkillManifes
   let manifest: SkillManifest;
   if (stat.isDirectory()) {
     manifest = await readManifestFromDir(localPath);
-  } else if (localPath.endsWith(".tgz")) {
+  } else if (LOCAL_PACKAGE_EXTENSIONS.some((ext) => localPath.endsWith(ext))) {
     manifest = await readManifestFromTarball(localPath);
   } else {
-    throw new Error(`Local path must be a directory or a .tgz tarball: ${localPath}`);
+    throw new Error(`Local path must be a directory or a .skill/.tgz package: ${localPath}`);
   }
 
   // Validate required fields (same set enforced by packSkill)
@@ -95,7 +96,7 @@ async function readManifestFromDir(dir: string): Promise<SkillManifest> {
 }
 
 /**
- * Read SKILL.md frontmatter from a .tgz tarball (extracts it to a temp dir).
+ * Read SKILL.md frontmatter from a packaged tarball (extracts it to a temp dir).
  */
 async function readManifestFromTarball(tarballPath: string): Promise<SkillManifest> {
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "skillkit-local-"));
