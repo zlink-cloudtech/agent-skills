@@ -246,7 +246,7 @@ cmd_bump() {
       "$LOCAL_SKILL_MANIFEST" \
       "$CHART_YAML"
 
-    git -C "$REPO_ROOT" commit -m "ci: bump version to $new_version"
+    git -C "$REPO_ROOT" commit -m "chore: release $new_version [skip ci]"
     echo "Committed: $CURRENT_VERSION → $new_version"
     exit 0
   fi

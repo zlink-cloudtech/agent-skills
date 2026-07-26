@@ -407,7 +407,7 @@ describe("version consistency across manifests", () => {
 // ── Patch bump arithmetic (mirrors version.sh logic) ─────────────────────────
 
 describe("patch version bump", () => {
-  it("creates a ci commit for local version bumps", () => {
+  it("creates a [skip ci] release-style commit for local version bumps", () => {
     const fixtureRoot = makeVersionSyncFixture();
     const expectedVersion = bumpPatch(
       readVersionFile(path.join(fixtureRoot, "VERSION")).version,
@@ -437,7 +437,7 @@ describe("patch version bump", () => {
     expect(output).toContain("Committed:");
     expectVersionState(fixtureRoot, expectedVersion, expectedBuildNum);
     expect(readFixtureGitStdout(fixtureRoot, ["log", "-1", "--pretty=%s"])).toBe(
-      `ci: bump version to ${expectedVersion}`,
+      `chore: release ${expectedVersion} [skip ci]`,
     );
     expect(readFixtureGitStdout(fixtureRoot, ["status", "--short"])).toBe("");
   });

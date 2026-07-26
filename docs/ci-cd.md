@@ -35,9 +35,9 @@ VERSION                                  <- source of truth file
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm version:bump` | Require a clean worktree, normalize the current version into the next patch release, and create a local `ci: bump version to <version>` commit. |
-| `pnpm version:bump -- --minor` | Require a clean worktree, normalize the current version into the next minor release, and create a local `ci: bump version to <version>` commit. |
-| `pnpm version:bump -- --major` | Require a clean worktree, normalize the current version into the next major release, and create a local `ci: bump version to <version>` commit. |
+| `pnpm version:bump` | Require a clean worktree, normalize the current version into the next patch release, and create a local `chore: release <version> [skip ci]` commit. |
+| `pnpm version:bump -- --minor` | Require a clean worktree, normalize the current version into the next minor release, and create a local `chore: release <version> [skip ci]` commit. |
+| `pnpm version:bump -- --major` | Require a clean worktree, normalize the current version into the next major release, and create a local `chore: release <version> [skip ci]` commit. |
 | `pnpm version:dry-run` | Print the next normalized patch release version without mutating `VERSION` or manifests. |
 | `pnpm version:check` | Verify all synced version surfaces match `VERSION`. |
 | `pnpm version:dev` | Rewrite `VERSION` as `x.y.z-dev.<build-num>-<hash8>` from the current `HEAD` hash and sync all manifests. |
