@@ -67,7 +67,7 @@ Summary: 3 pushed, 0 failed
 
 ### `npm run push-skills:dry-run`
 
-Preview mode - shows which skills will be pushed without actually uploading.
+Preview mode - shows which skills will be pushed without actually publishing.
 
 ```bash
 npm run push-skills:dry-run
@@ -77,7 +77,7 @@ npm run push-skills:dry-run
 
 #### `--dry-run`
 
-Preview mode. Discovers skills and shows what would be pushed, but doesn't execute uploads.
+Preview mode. Discovers skills and shows what would be pushed, but doesn't execute publishes.
 
 ```bash
 npm run push-skills -- --dry-run
@@ -86,7 +86,7 @@ npm run push-skills -- --dry-run
 
 #### `--parallel=N`
 
-Parallel upload with `N` concurrent connections. Default is `1` (sequential).
+Parallel publish with `N` concurrent connections. Default is `1` (sequential).
 
 ```bash
 # Push 4 skills simultaneously
@@ -198,7 +198,7 @@ If not found, auto-build with: pnpm --filter=@zlink-cloudtech/skillkit build
 
 ```
 For each skill:
-  Execute: skillkit upload <skill-path>
+  Execute: skillkit publish <skill-path>
   Handle success/failure
   Track statistics
 ```
@@ -229,7 +229,7 @@ npm run push-skills
 
 ### Scenario 2: Quick Multi-Skill Push
 
-For faster uploads with multiple skills:
+For faster publishing with multiple skills:
 
 ```bash
 npm run push-skills -- --parallel=4
@@ -388,8 +388,8 @@ The shell wrapper (`scripts/push-skills.sh`) provides convenient access:
 ## Related Commands
 
 ```bash
-# Single skill upload
-npm run skillkit -- upload skills/author/skill-name
+# Single skill publish
+npm run skillkit -- publish skills/author/skill-name
 
 # List published skills
 npm run skillkit -- list

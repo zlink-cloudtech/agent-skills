@@ -39,7 +39,7 @@ npm run push-skills -- --dry-run --parallel=2
    - 读取并验证 manifest
 
 2. **上传阶段**
-   - 为每个发现的技能执行 `skillkit upload <path>`
+   - 为每个发现的技能执行 `skillkit publish <path>`
    - 支持顺序上传（默认）或并行上传
 
 3. **报告**
@@ -209,8 +209,8 @@ fi
 ## 相关命令
 
 ```bash
-# 单个技能上传
-npm run skillkit -- upload skills/author/skill-name
+# 单个技能发布
+npm run skillkit -- publish skills/author/skill-name
 
 # 查看 Registry 中的技能
 npm run skillkit -- list

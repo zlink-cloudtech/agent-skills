@@ -245,7 +245,7 @@ Local-source entries show a `[local]` badge and the path to the source directory
 ### Prerequisites
 
 - A running registry (or access to the default registry)
-- A valid upload token — contact the registry operator
+- A valid publish token — contact the registry operator
 
 ### Configure authentication
 
@@ -309,9 +309,9 @@ Edit `skill.json` — fill in all fields and set `draft: false` when ready to pu
 
 ```bash
 skillkit pack ./my-skill/
-skillkit upload ./my-skill/
-# or upload an existing package directly
-skillkit upload ./your-org-your-skill-0.1.0.skill
+skillkit publish ./my-skill/
+# or publish an existing package directly
+skillkit publish ./your-org-your-skill-0.1.0.skill
 ```
 
 The CLI will:
@@ -321,7 +321,7 @@ The CLI will:
    ⚠  This skill is marked as draft. Publish as a formal release? (y/N)
    ```
   Answering `y` sets `draft: false` in your local `SKILL.md` and proceeds. Answering `n` aborts with no changes.
-3. Package the directory into a `.skill` archive when you upload a directory (respecting `files` list if present)
+3. Package the directory into a `.skill` archive when you publish a directory (respecting `files` list if present)
 4. Upload to the registry with SHA256 integrity hash
 5. Print the published `name`, `version`, and `sha256`
 
@@ -368,7 +368,7 @@ skillkit config set-registry http://localhost:3000
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `Error: Authentication required` | No token configured | Run `skillkit config set-token <token>` |
-| `Error: Version already exists` | Duplicate upload attempt | Bump `version` in `SKILL.md` |
+| `Error: Version already exists` | Duplicate publish attempt | Bump `version` in `SKILL.md` |
 | `Error: Checksum mismatch` | Corrupt download | Re-run the download command |
 | `Aborted — set draft: false in SKILL.md before publishing.` | Skill has `draft: true` and user declined the prompt | Set `draft: false` in `SKILL.md`, or answer `y` when prompted |
 | `Error: .skillkit.yaml not found` | Missing project config | Run `skillkit sync init` |

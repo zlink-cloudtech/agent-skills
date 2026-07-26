@@ -10,7 +10,7 @@ Technical reference for AI agents working on this monorepo.
 
 | Package | Name | Description |
 |---------|------|-------------|
-| `cli/` | `@zlink-cloudtech/skillkit` | CLI for downloading, uploading, and managing skills |
+| `cli/` | `@zlink-cloudtech/skillkit` | CLI for downloading, publishing, and managing skills |
 | `backend/` | `@zlink-cloudtech/skills-registry` | REST API registry server for storing and serving skill packages |
 | `tests/` | `@zlink-cloudtech/skillkit-tests` | Integration tests (Vitest) for all user stories |
 
@@ -61,7 +61,7 @@ agent-skills/
 │       ├── lib/               # Shared utilities (no Commander dependencies)
 │       └── types/
 │
-├── skills/                    # Skills for external publishing (uploaded to registry)
+├── skills/                    # Skills for external publishing (published to registry)
 │   └── <author>/<name>/       # SKILL.md (with frontmatter) + assets
 │
 ├── skills.local/              # Project-internal skills (not published to the registry)
@@ -231,10 +231,10 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `skillkit download [<ref>] [--agent] [--output] [--force]` | Download and install a skill; omit `<ref>` to enter interactive mode (ASCII header + agent-select + multi-select catalog + review + confirm) |
 | `skillkit list [--search]` | List skills in the registry |
 | `skillkit show <ref>` | Show skill versions and metadata |
-| `skillkit upload <dir>` | Package and publish a skill |
-| `skillkit delete <ref> --force` | Delete a specific published skill version from the registry; `<ref>` must include `@version`; `--force` required |
+| `skillkit publish <dir>` | Package and publish a skill |
+| `skillkit unpublish <ref> --force` | Delete a specific published skill version from the registry; `<ref>` must include `@version`; `--force` required |
 | `skillkit init <dir> [--force]` | Scaffold a new skill project (creates `SKILL.md` with frontmatter; prompts before overwriting, skipped with `--force`) |
-| `skillkit config set-token <token>` | Persist upload token to `~/.skillkitrc.json` |
+| `skillkit config set-token <token>` | Persist publish token to `~/.skillkitrc.json` |
 | `skillkit config set-registry <url>` | Persist registry URL to `~/.skillkitrc.json` |
 | `skillkit config set-release-token <token>` | Persist GitHub Releases bearer token to `~/.skillkitrc.json` (for private repos) |
 | `skillkit config set-update-check <true\|false>` | Enable or disable the automatic update check |
@@ -265,7 +265,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `tests/integration/download.test.ts` | US1: download + install, agent paths, version resolution |
 | `tests/integration/list.test.ts` | US2: list skills, search filter |
 | `tests/integration/show.test.ts` | US2: show versions and version metadata |
-| `tests/integration/upload.test.ts` | US3: upload, auth, duplicate version rejection |
+| `tests/integration/upload.test.ts` | US3: publish, auth, duplicate version rejection |
 | `tests/integration/init.test.ts` | US4: scaffold new skill project |
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
@@ -403,7 +403,7 @@ cd cli && npx tsx src/index.ts <command>
 
 | Variable | Package | Default | Description |
 |----------|---------|---------|-------------|
-| `REGISTRY_TOKEN` | backend | — | Required for upload auth |
+| `REGISTRY_TOKEN` | backend | — | Required for publish auth |
 | `REGISTRY_PUBLIC_READ` | backend | `true` | `false` = all endpoints require auth |
 | `STORAGE_DIR` | backend | `./storage/skills` | Skill file storage directory |
 | `PORT` | backend | `3000` | HTTP server port |

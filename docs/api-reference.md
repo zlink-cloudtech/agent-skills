@@ -100,7 +100,7 @@ The server extracts `SKILL.md` from the uploaded archive to read the manifest.
 | `500 Internal Server Error` | Unhandled server-side error | `{ "error": "Internal server error" }` |
 
 > [!NOTE]
-> The CLI (`skillkit upload`) enforces the `draft` flag client-side before sending the request. If `SKILL.md` contains `draft: true`, the CLI prompts for confirmation and writes `draft: false` locally before packaging and uploading. The registry itself does not inspect the `draft` field.
+> The CLI (`skillkit publish`) enforces the `draft` flag client-side before sending the request. If `SKILL.md` contains `draft: true`, the CLI prompts for confirmation and writes `draft: false` locally before packaging and publishing. The registry itself does not inspect the `draft` field.
 
 ---
 
