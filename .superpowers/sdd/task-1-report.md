@@ -76,3 +76,19 @@ Fix Implementer Update (2026-07-26)
 
 6) Remaining concerns
 - `integration/completion.test.ts` still fails red (expected in this stage) because generated completion output still exposes `upload/delete` instead of `publish/unpublish`. This is consistent with red-stage intent and should be addressed in implementation phase.
+
+---
+
+Task 1 Reviewer-Fix Update (2026-07-26)
+
+- status: DONE
+- files changed:
+  - tests/integration/completion.test.ts
+- command run:
+  - `pnpm --filter=@zlink-cloudtech/skillkit-tests exec vitest run integration/completion.test.ts`
+- key output:
+  - red-stage failures include legacy command names still present in generated completion scripts (e.g., bash command list still contains `upload`/`delete`), and newly added zsh/fish command-list checks now explicitly fail on the same legacy names.
+- why this resolves reviewer issue:
+  - zsh and fish now have explicit command-list negative assertions for `upload` and `delete`, matching the existing bash/powershell checks and closing the reviewer-noted coverage gap across all four shells.
+- commit hash:
+  - 0fe83b4

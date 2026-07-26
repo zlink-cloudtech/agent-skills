@@ -180,7 +180,7 @@ rm .git/hooks/pre-push
 | `tests/integration/download.test.ts` | US1: download + install, agent paths, version resolution |
 | `tests/integration/list.test.ts` | US2: list skills, search filter |
 | `tests/integration/show.test.ts` | US2: show versions and version metadata |
-| `tests/integration/upload.test.ts` | US3: upload, auth, duplicate version rejection |
+| `tests/integration/publish-command.test.ts` | US3: publish, auth, duplicate version rejection |
 | `tests/integration/init.test.ts` | US4: scaffold new skill project |
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |

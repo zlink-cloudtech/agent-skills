@@ -131,6 +131,6 @@ spy.mockRestore();  // Always restore!
 |-----------|----------|
 | `integration/download.test.ts` | Download + install flow |
 | `integration/list.test.ts` | List with search filter |
-| `integration/upload.test.ts` | Upload, auth, duplicate rejection |
+| `integration/publish-command.test.ts` | Publish, auth, duplicate rejection |
 | `integration/config.test.ts` | Config set/show, env override |
 | `integration/sync.test.ts` | Batch install, partial failure |
