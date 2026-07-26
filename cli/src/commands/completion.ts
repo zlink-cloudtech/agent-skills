@@ -14,7 +14,7 @@ _skillkit_completion() {
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
   }
 
-  local commands="download upload pack list show init config add sync installed delete completion help"
+  local commands="download publish pack list show init config add sync installed unpublish completion help"
 
   # top-level command completion
   if [[ \${COMP_CWORD} -eq 1 ]]; then
@@ -113,7 +113,7 @@ _skillkit_completion() {
           ;;
       esac
       ;;
-    upload)
+    publish)
       if [[ "\${cur}" == -* ]]; then
         local opts=$(_filter_used_options "--no-auth")
         COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
@@ -240,7 +240,7 @@ _skillkit_completion() {
       COMPREPLY=($(compgen -W "bash zsh fish" -- "\${cur}"))
       return 0
       ;;
-    delete)
+    unpublish)
       if [[ "\${cur}" != -* ]]; then
         local skills
         skills=$(_skillkit_list_skills 2>/dev/null)
@@ -305,7 +305,7 @@ _skillkit() {
     command)
       local commands=(
         'download:Download and install a skill'
-        'upload:Package and publish a skill directory or package'
+        'publish:Package and publish a skill directory or package'
         'pack:Package a skill directory into a .skill archive'
         'list:List available skills in the registry'
         'show:Show skill versions and metadata'
@@ -314,7 +314,7 @@ _skillkit() {
         'add:Add a skill dependency to .skillkit.yaml'
         'sync:Batch install skills from .skillkit.yaml'
         'installed:List locally installed skills'
-        'delete:Delete a specific published skill version from the registry'
+        'unpublish:Remove a specific published skill version'
         'completion:Output shell completion script'
         'help:Display help for command'
       )
@@ -330,7 +330,7 @@ _skillkit() {
             '--global[install to global home-directory path]' \\
             '--force[overwrite existing installation]'
           ;;
-        upload)
+        publish)
           _arguments \
             '--no-auth[skip auth token requirement for local development]' \
             '*:path:_files -/'
@@ -383,7 +383,7 @@ _skillkit() {
           local shells=('bash:Bash completion script' 'zsh:Zsh completion script' 'fish:Fish completion script')
           _describe 'shell' shells
           ;;
-        delete)
+        unpublish)
           _arguments \\
             '*:skill ref:_skillkit_complete_ref' \\
             '--force[confirm deletion]'
@@ -399,7 +399,7 @@ _skillkit "$@"
 const FISH_COMPLETION = `# fish completion for skillkit
 # Usage: skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 
-set -l commands download upload pack list show init config add sync installed delete completion help
+set -l commands download publish pack list show init config add sync installed unpublish completion help
 
 function __skillkit_download_skills
   set -l registry ""
@@ -434,7 +434,7 @@ complete -c skillkit -f
 
 # top-level commands
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a download   -d "Download and install a skill"
-complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a upload     -d "Package and publish a skill directory or package"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a publish    -d "Package and publish a skill directory or package"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a pack       -d "Package a skill directory into a .skill archive"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a list       -d "List available skills in the registry"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a show       -d "Show skill versions and metadata"
@@ -443,7 +443,7 @@ complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a config   
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a add        -d "Add a skill dependency to .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a sync       -d "Batch install skills from .skillkit.yaml"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a installed  -d "List locally installed skills"
-complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a delete     -d "Delete a specific published skill version"
+complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a unpublish  -d "Remove a specific published skill version"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a completion -d "Output shell completion script"
 complete -c skillkit -n "not __fish_seen_subcommand_from $commands" -a help       -d "Display help for command"
 
@@ -466,9 +466,9 @@ complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_op
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --global"  -l global -d "Install to global home-directory path"
 complete -c skillkit -n "__fish_seen_subcommand_from download; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installation"
 
-# upload options and file/directory inputs
-complete -c skillkit -n "__fish_seen_subcommand_from upload; and not __fish_option_seen --no-auth" -l no-auth -d "Skip auth token requirement for local development"
-complete -c skillkit -n "__fish_seen_subcommand_from upload; and not string match -q -- '-*' (commandline -ct)" -a "(__fish_complete_path)" -f
+# publish options and file/directory inputs
+complete -c skillkit -n "__fish_seen_subcommand_from publish; and not __fish_option_seen --no-auth" -l no-auth -d "Skip auth token requirement for local development"
+complete -c skillkit -n "__fish_seen_subcommand_from publish; and not string match -q -- '-*' (commandline -ct)" -a "(__fish_complete_path)" -f
 
 # pack options
 complete -c skillkit -n "__fish_seen_subcommand_from pack; and not __fish_option_seen --out" -l out -d "Write package to an explicit path" -F
@@ -481,9 +481,9 @@ complete -c skillkit -n "__fish_seen_subcommand_from list" -l search -d "Filter 
 # init options
 complete -c skillkit -n "__fish_seen_subcommand_from init; and not __fish_option_seen --force" -l force -d "Overwrite existing SKILL.md without prompting"
 
-# delete: complete skill ref and --force option
-complete -c skillkit -n "__fish_seen_subcommand_from delete; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
-complete -c skillkit -n "__fish_seen_subcommand_from delete; and not __fish_option_seen --force" -l force -d "Confirm deletion"
+# unpublish: complete skill ref and --force option
+complete -c skillkit -n "__fish_seen_subcommand_from unpublish; and not string match -q -- '-*' (commandline -ct)" -a "(__skillkit_download_skills)" -d "Skill ref" -f
+complete -c skillkit -n "__fish_seen_subcommand_from unpublish; and not __fish_option_seen --force" -l force -d "Confirm deletion"
 
 # sync options (with deduplication)
 complete -c skillkit -n "__fish_seen_subcommand_from sync" -a init   -d "Create .skillkit.yaml template"
@@ -566,7 +566,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
   if ($nElements -le 2 -and $subcommand -eq $wordToComplete) {
     $commands = @(
       @{ name = 'download';   help = 'Download and install a skill' }
-      @{ name = 'upload';     help = 'Package and publish a skill directory or package' }
+      @{ name = 'publish';    help = 'Package and publish a skill directory or package' }
       @{ name = 'pack';       help = 'Package a skill directory into a .skill archive' }
       @{ name = 'list';       help = 'List available skills in the registry' }
       @{ name = 'show';       help = 'Show skill versions and metadata' }
@@ -575,7 +575,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
       @{ name = 'add';        help = 'Add a skill dependency to .skillkit.yaml' }
       @{ name = 'sync';       help = 'Batch install skills from .skillkit.yaml' }
       @{ name = 'installed';  help = 'List locally installed skills' }
-      @{ name = 'delete';     help = 'Delete a specific published skill version' }
+      @{ name = 'unpublish';  help = 'Remove a specific published skill version' }
       @{ name = 'completion'; help = 'Output shell completion script' }
       @{ name = 'help';       help = 'Display help for command' }
     )
@@ -604,7 +604,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
       $opts = @('--agent', '--output', '--global', '--force') | Where-Object { -not (Test-FlagUsed $_) }
       $opts | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
     }
-    'upload' {
+    'publish' {
       if ('--no-auth' -like "$wordToComplete*" -and -not (Test-FlagUsed '--no-auth')) {
         New-Completion '--no-auth' 'Skip auth token requirement for local development'
       }
@@ -711,7 +711,7 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
     'completion' {
       @('bash', 'zsh', 'fish', 'powershell') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
     }
-    'delete' {
+    'unpublish' {
       if (-not $wordToComplete.StartsWith('-')) {
         @(Get-SkillkitRefs) | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ 'Skill ref' }
         return

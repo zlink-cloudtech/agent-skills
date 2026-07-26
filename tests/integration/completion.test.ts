@@ -176,6 +176,20 @@ describe("skillkit completion", () => {
     expect(stdout).not.toContain("delete");
   });
 
+  it("AC-PS2b: legacy completion command names are absent in all shells", async () => {
+    const [bash, zsh, fish, ps] = await Promise.all([
+      runCompletion(["completion", "bash"]).then((r) => r.stdout),
+      runCompletion(["completion", "zsh"]).then((r) => r.stdout),
+      runCompletion(["completion", "fish"]).then((r) => r.stdout),
+      runCompletion(["completion", "powershell"]).then((r) => r.stdout),
+    ]);
+
+    for (const out of [bash, zsh, fish, ps]) {
+      expect(out).not.toContain("upload");
+      expect(out).not.toContain("delete");
+    }
+  });
+
   it("AC-PS3: powershell completion script includes agent values", async () => {
     const { stdout } = await runCompletion(["completion", "powershell"]);
 
