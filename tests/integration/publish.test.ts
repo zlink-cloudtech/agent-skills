@@ -165,12 +165,12 @@ describe("publish.yml", () => {
       expect(perms.contents).toBe("write");
     });
 
-    it("verifies version consistency via check-versions.sh", () => {
+    it("verifies version consistency via version.sh check", () => {
       const checkStep = steps.find((s) =>
         /version.*(check|consist)|check.*(version|consist)/i.test(String(s.name ?? "")),
       );
       expect(checkStep).toBeDefined();
-      expect(String(checkStep!.run ?? "")).toContain("check-versions.sh");
+      expect(String(checkStep!.run ?? "")).toContain("version.sh check");
     });
 
     it("builds CLI before publishing", () => {

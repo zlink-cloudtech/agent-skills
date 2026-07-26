@@ -131,21 +131,22 @@ The repo includes git hooks for local quality checks. Hooks are layered by speed
 
 | Hook | What runs | When | Approx time |
 |------|-----------|------|-------------|
-| `pre-commit` | `pnpm lint` + `bash scripts/check-versions.sh` | every `git commit` | ~6s |
+| `pre-commit` | `pnpm lint` + `bash scripts/version.sh check` | every `git commit` | ~6s |
 | `pre-push` | `pnpm build` + `pnpm test` | every `git push` | ~40–80s |
 
 CI (GitHub Actions) always enforces the full suite regardless of local hooks.
 
 ### Versioning notes
 
-- `VERSION` is the repository source of truth.
-- Local working tree versions may be either `x.y.z` or `x.y.z-dev-<hash8>`.
-- `pnpm version:dev` generates the dev form from the current `HEAD` commit.
-- `pnpm docker:dev` first normalizes to the current dev version when needed, then builds the backend image locally as `skills-registry:x.y.z-dev-<hash8>`.
-- `pnpm docker:dev -- <docker-registry>` first normalizes to the current dev version when needed, then builds the backend image as `<docker-registry>:x.y.z-dev-<hash8>` without pushing.
+- `VERSION` is the repository source of truth file and contains both `VERSION=<version>` and `BUILD_NUM=<n>`.
+- Local working tree runtime versions may be either `x.y.z` or `x.y.z-dev.<build-num>-<hash8>`.
+- `pnpm version:dev` generates the dev form from the current `HEAD` commit while preserving the current `BUILD_NUM`.
+- `pnpm version:bump` is backed by the unified `scripts/version.sh` workflow.
+- `pnpm docker:dev` first normalizes to the current dev version when needed, then builds the backend image locally as `skills-registry:x.y.z-dev.<build-num>-<hash8>`.
+- `pnpm docker:dev -- <docker-registry>` first normalizes to the current dev version when needed, then builds the backend image as `<docker-registry>:x.y.z-dev.<build-num>-<hash8>` without pushing.
 - `pnpm docker:dev -- <docker-registry> --push` performs the same build and then pushes that exact image tag.
-- `pnpm version:check` verifies that `VERSION`, package manifests, CLI source, template CLI source, and Chart metadata all match.
-- The pre-commit hook still calls `bash scripts/check-versions.sh` directly; the equivalent manual command is `pnpm version:check`.
+- `pnpm version:check` verifies that the `VERSION` entry, package manifests, CLI source, local skill manifest, and Chart metadata all match.
+- The pre-commit hook still calls `bash scripts/version.sh check` directly; the equivalent manual command is `pnpm version:check`.
 
 ### Install hooks
 

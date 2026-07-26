@@ -275,6 +275,30 @@ describe("skillkit config", () => {
     expect(isNewerVersion("1.0.0", "v1.0.1")).toBe(true);
   });
 
+  it("ignores dev releases when current is stable", () => {
+    expect(isNewerVersion("1.2.3", "1.2.4-dev.1001-deadbeef")).toBe(false);
+  });
+
+  it("returns true when a dev build number is higher on the same base version", () => {
+    expect(isNewerVersion("1.2.3-dev.1000-deadbeef", "1.2.3-dev.1001-feedbead")).toBe(true);
+  });
+
+  it("returns false when a dev build number is lower on the same base version", () => {
+    expect(isNewerVersion("1.2.3-dev.1002-deadbeef", "1.2.3-dev.1001-feedbead")).toBe(false);
+  });
+
+  it("returns true when current is dev and latest is a newer stable release", () => {
+    expect(isNewerVersion("1.2.3-dev.1000-deadbeef", "1.2.4")).toBe(true);
+  });
+
+  it("returns true when current is dev and latest is a newer dev release on a higher patch", () => {
+    expect(isNewerVersion("1.2.3-dev.1000-deadbeef", "1.2.4-dev.1001-feedbead")).toBe(true);
+  });
+
+  it("returns false when current dev build has the same base version as a stable release", () => {
+    expect(isNewerVersion("1.2.3-dev.1000-deadbeef", "1.2.3")).toBe(false);
+  });
+
   it("passes Authorization Bearer header when release token is provided", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,

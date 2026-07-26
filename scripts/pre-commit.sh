@@ -41,7 +41,7 @@ echo ""
 
 # ── 5. Version consistency ────────────────────────────────────────────────────
 echo "▶ [5/5] Version consistency check..."
-bash scripts/check-versions.sh
+bash scripts/version.sh check
 echo ""
 
 echo "✓ Pre-commit checks passed."

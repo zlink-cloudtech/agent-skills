@@ -60,10 +60,10 @@ jobs:
       - name: Bump patch version and push tag
         run: |
           if [[ -n "${{ inputs.version }}" ]]; then
-            bash scripts/version-bump.sh "${{ inputs.version }}" --push-ref main
+            bash scripts/version.sh bump "${{ inputs.version }}" --push-ref main
           else
-            bash scripts/version-bump.sh ${{ inputs.bump_type || 'patch' }} --push-ref main
+            bash scripts/version.sh bump ${{ inputs.bump_type || 'patch' }} --push-ref main
           fi
 
       - name: Release summary
-        run: echo "Released $(cat VERSION)"
+        run: echo "Released $(sed -n 's/^VERSION=//p' VERSION | head -n1)"

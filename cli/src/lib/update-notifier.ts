@@ -92,15 +92,52 @@ export function getCurrentVersion(): string {
 
 /**
  * Returns true when `latest` is strictly newer than `current`.
- * Both strings are plain semver (e.g. "1.2.3") with an optional leading "v".
+ * Supports release versions (e.g. "1.2.3") and dev versions
+ * (e.g. "1.2.3-dev.1000-deadbeef") with an optional leading "v".
  */
 export function isNewerVersion(current: string, latest: string): boolean {
-  const parse = (v: string) => v.replace(/^v/, "").split(".").map(Number);
-  const [cMaj, cMin, cPat] = parse(current);
-  const [lMaj, lMin, lPat] = parse(latest);
+  const parse = (raw: string) => {
+    const version = raw.replace(/^v/, "");
+    const match = version.match(/^([0-9]+)\.([0-9]+)\.([0-9]+)(?:-dev\.([0-9]+)-([0-9a-f]{8}))?$/);
+    if (!match) return null;
+
+    return {
+      major: Number(match[1]),
+      minor: Number(match[2]),
+      patch: Number(match[3]),
+      isDev: Boolean(match[4]),
+      buildNum: match[4] ? Number(match[4]) : null,
+    };
+  };
+
+  const currentParsed = parse(current);
+  const latestParsed = parse(latest);
+  if (!currentParsed || !latestParsed) return false;
+
+  const cMaj = currentParsed.major;
+  const cMin = currentParsed.minor;
+  const cPat = currentParsed.patch;
+  const lMaj = latestParsed.major;
+  const lMin = latestParsed.minor;
+  const lPat = latestParsed.patch;
+
+  if (!currentParsed.isDev && latestParsed.isDev) {
+    return false;
+  }
+
   if (lMaj !== cMaj) return lMaj > cMaj;
   if (lMin !== cMin) return lMin > cMin;
-  return lPat > cPat;
+  if (lPat !== cPat) return lPat > cPat;
+
+  if (!currentParsed.isDev) {
+    return false;
+  }
+
+  if (!latestParsed.isDev) {
+    return false;
+  }
+
+  return (latestParsed.buildNum ?? -1) > (currentParsed.buildNum ?? -1);
 }
 
 /**

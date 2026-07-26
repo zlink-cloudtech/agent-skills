@@ -108,10 +108,10 @@ describe("release.yml", () => {
       expect(withParams).toMatch(/GH_PAT|GITHUB_TOKEN/);
     });
 
-    it("runs version-bump.sh to bump VERSION and push tag", () => {
+    it("runs version.sh to bump VERSION and push tag", () => {
       const bumpStep = steps.find((s) => /bump|version/i.test(String(s.name ?? "")));
       expect(bumpStep).toBeDefined();
-      expect(String(bumpStep!.run ?? "")).toContain("version-bump.sh");
+      expect(String(bumpStep!.run ?? "")).toContain("version.sh bump");
     });
 
     it("uses patch bump type", () => {

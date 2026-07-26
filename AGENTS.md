@@ -154,13 +154,18 @@ Each skills base directory contains a `.skillkit-meta.json` that tracks installe
 
 ### Version Management (Unified)
 
-**Single Source of Truth:** `VERSION` file (root of repo) contains the only version (`x.y.z`, single line).
+**Single Source of Truth:** `VERSION` file (root of repo) contains two keys:
+
+- `VERSION=<version>` where `<version>` is either `x.y.z` or `x.y.z-dev.<build-num>-<hash8>`
+- `BUILD_NUM=<non-negative integer>` used to identify and compare dev builds
 
 **Version Cascading:** All versions are driven from `VERSION`:
 
 ```
-VERSION                        ← source of truth (e.g., "0.1.1")
-  ↓ (sync via version-sync.sh)
+VERSION                        ← source of truth file
+  ├── VERSION=0.1.1            ← release or dev runtime version
+  └── BUILD_NUM=1000           ← global dev build number
+  ↓ (sync via version.sh sync)
 ├── backend/package.json       ← "version": "0.1.1"
 ├── cli/package.json           ← "version": "0.1.1"
 └── charts/skills-registry/Chart.yaml
@@ -173,7 +178,7 @@ VERSION                        ← source of truth (e.g., "0.1.1")
 | Event | Trigger | Action |
 |-------|---------|--------|
 | push to `main` (`backend/**`, `cli/**`, `charts/**`) | `ci.yml` | lint + test |
-| `ci.yml` passes on `main` push | `release.yml` | `version-bump.sh patch` → commit `[skip ci]` + tag `v<ver>` → push |
+| `ci.yml` passes on `main` push | `release.yml` | `version.sh bump patch` → commit `[skip ci]` + tag `v<ver>` → push |
 | tag `v*.*.*` pushed | `publish.yml` | build + push Docker image (parallel) |
 | tag `v*.*.*` pushed | `publish.yml` | build + publish `@zlink-cloudtech/skillkit` to NPM + create GitHub Release (parallel) |
 | tag `v*.*.*` pushed | `publish.yml` | lint + package + push Helm chart to OCI registry (parallel) |
@@ -182,13 +187,13 @@ VERSION                        ← source of truth (e.g., "0.1.1")
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/version-bump.sh [patch\|minor\|major]` | Bump `VERSION`, sync manifests, commit + tag + push |
-| `scripts/version-sync.sh` | Read `VERSION`, write to all manifest files (no commit) |
-| `scripts/check-versions.sh` | Verify all manifests match `VERSION` |
+| `scripts/version.sh bump [patch\|minor\|major]` | Bump `VERSION`, sync manifests, commit + tag + push |
+| `scripts/version.sh sync` | Read `VERSION`, write to all manifest files (no commit) |
+| `scripts/version.sh check` | Verify all manifests match `VERSION` |
 
 **`secrets.GH_PAT` required for full automation:** Tag pushes from `GITHUB_TOKEN` do not re-trigger other workflows. Configure `GH_PAT` (a PAT with `repo` scope) so the bot-pushed tag automatically triggers Docker/NPM/Helm publish. Without it, publish can be triggered by manually re-pushing the tag.
 
-**Verification:** `check-versions.sh` ensures `VERSION` matches all four fields.
+**Verification:** `version.sh check` ensures `VERSION` matches all four fields.
 
 ### Backend Storage Layout
 
@@ -280,7 +285,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | Artifact | Description |
 |----------|-------------|
 | `.github/workflows/ci.yml` | **validate** job: lint + test on every push to `main` and every PR targeting `main` |
-| `.github/workflows/release.yml` | **release** job: triggers via `workflow_run` when `CI` passes on a `main` push; runs `version-bump.sh patch`, commits `[skip ci]`, pushes semver tag |
+| `.github/workflows/release.yml` | **release** job: triggers via `workflow_run` when `CI` passes on a `main` push; runs `version.sh bump patch`, commits `[skip ci]`, pushes semver tag |
 | `.github/workflows/publish.yml` | Three parallel jobs on semver tag push — **docker** (build + push image to GHCR), **npm** (build + publish CLI + create GitHub Release), **helm** (lint + package + push chart to OCI) |
 | `.github/actions/setup-pnpm/action.yml` | Composite action: `setup-node` + `pnpm/action-setup` + `pnpm install --frozen-lockfile`; used by all workflow jobs that need workspace deps |
 | `charts/skills-registry/` | Helm chart for Kubernetes; install with `helm install <name> ./charts/skills-registry --set auth.token=<token>` |

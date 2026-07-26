@@ -15,7 +15,7 @@ import yaml from "js-yaml";
  *   Chart.yaml            →  appVersion (and version must be valid semver)
  *   skills.local/.../SKILL.md → frontmatter version
  *
- * Also unit-tests the patch bump arithmetic mirrored in version-bump.sh.
+ * Also unit-tests the patch bump arithmetic mirrored in version.sh.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,34 +26,44 @@ const BACKEND_PKG = path.join(REPO_ROOT, "backend", "package.json");
 const CLI_PKG = path.join(REPO_ROOT, "cli", "package.json");
 const CLI_INDEX = path.join(REPO_ROOT, "cli", "src", "index.ts");
 const CHART_YAML = path.join(REPO_ROOT, "charts", "skills-registry", "Chart.yaml");
-const TEMPLATE_CLI_INDEX = path.join(
-  REPO_ROOT,
-  "skills",
-  "zlink-cloudtech",
-  "node-cli-playbook",
-  "assets",
-  "templates",
-  "cli-index.ts",
-);
 const LOCAL_SKILL_MANIFEST = path.join(
   REPO_ROOT,
   "skills.local",
   "skillkit-update-protocol-guide",
   "SKILL.md",
 );
-const VERSION_RE = /^\d+\.\d+\.\d+(?:-dev-[0-9a-f]{8})?$/;
-const DEV_VERSION_RE = /^\d+\.\d+\.\d+-dev-[0-9a-f]{8}$/;
+const VERSION_RE = /^\d+\.\d+\.\d+(?:-dev\.\d+-[0-9a-f]{8})?$/;
+const DEV_VERSION_RE = /^\d+\.\d+\.\d+-dev\.\d+-[0-9a-f]{8}$/;
 
 function copyFixtureFile(fixtureRoot: string, relativePath: string): void {
   fs.copyFileSync(path.join(REPO_ROOT, relativePath), path.join(fixtureRoot, relativePath));
 }
 
+function readVersionFile(filePath: string): { version: string; buildNum: number } {
+  const raw = fs.readFileSync(filePath, "utf8").trim();
+  const versionMatch = raw.match(/^VERSION=(.+)$/m);
+  const buildNumMatch = raw.match(/^BUILD_NUM=(\d+)$/m);
+
+  if (!versionMatch || !buildNumMatch) {
+    throw new Error(`Invalid VERSION file format in ${filePath}`);
+  }
+
+  return {
+    version: versionMatch[1].trim(),
+    buildNum: Number(buildNumMatch[1]),
+  };
+}
+
 function readVersion(): string {
-  return fs.readFileSync(VERSION_FILE, "utf8").trim();
+  return readVersionFile(VERSION_FILE).version;
+}
+
+function readBuildNum(filePath = VERSION_FILE): number {
+  return readVersionFile(filePath).buildNum;
 }
 
 function bumpPatch(version: string): string {
-  const releaseVersion = version.replace(/-dev-[0-9a-f]{8}$/, "");
+  const releaseVersion = version.replace(/-dev\.\d+-[0-9a-f]{8}$/, "");
   const [major, minor, patch] = releaseVersion.split(".").map(Number);
   return `${major}.${minor}.${patch + 1}`;
 }
@@ -88,24 +98,15 @@ function readChartVersions(filePath: string): { version: string; appVersion: str
   };
 }
 
-function expectVersionState(fixtureRoot: string, version: string): void {
-  expect(fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim()).toBe(version);
+function writeVersionFile(filePath: string, version: string, buildNum: number): void {
+  fs.writeFileSync(filePath, `VERSION=${version}\nBUILD_NUM=${buildNum}\n`);
+}
+
+function expectVersionState(fixtureRoot: string, version: string, buildNum: number): void {
+  expect(readVersionFile(path.join(fixtureRoot, "VERSION"))).toEqual({ version, buildNum });
   expect(readPackageVersion(path.join(fixtureRoot, "backend", "package.json"))).toBe(version);
   expect(readPackageVersion(path.join(fixtureRoot, "cli", "package.json"))).toBe(version);
   expect(readProgramVersion(path.join(fixtureRoot, "cli", "src", "index.ts"))).toBe(version);
-  expect(
-    readProgramVersion(
-      path.join(
-        fixtureRoot,
-        "skills",
-        "zlink-cloudtech",
-        "node-cli-playbook",
-        "assets",
-        "templates",
-        "cli-index.ts",
-      ),
-    ),
-  ).toBe(version);
   expect(
     readSkillManifestVersion(
       path.join(
@@ -150,23 +151,11 @@ function writeSkillManifestVersion(filePath: string, version: string): void {
   fs.writeFileSync(filePath, content.replace(/^version:\s*.*$/m, `version: ${version}`));
 }
 
-function writeFixtureVersionState(fixtureRoot: string, version: string): void {
-  fs.writeFileSync(path.join(fixtureRoot, "VERSION"), `${version}\n`);
+function writeFixtureVersionState(fixtureRoot: string, version: string, buildNum = 1000): void {
+  writeVersionFile(path.join(fixtureRoot, "VERSION"), version, buildNum);
   writePackageVersion(path.join(fixtureRoot, "backend", "package.json"), version);
   writePackageVersion(path.join(fixtureRoot, "cli", "package.json"), version);
   writeProgramVersion(path.join(fixtureRoot, "cli", "src", "index.ts"), version);
-  writeProgramVersion(
-    path.join(
-      fixtureRoot,
-      "skills",
-      "zlink-cloudtech",
-      "node-cli-playbook",
-      "assets",
-      "templates",
-      "cli-index.ts",
-    ),
-    version,
-  );
   writeSkillManifestVersion(
     path.join(fixtureRoot, "skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
     version,
@@ -174,12 +163,12 @@ function writeFixtureVersionState(fixtureRoot: string, version: string): void {
   writeChartVersions(path.join(fixtureRoot, "charts", "skills-registry", "Chart.yaml"), version);
 }
 
-function copyVersionDevScriptToFixture(fixtureRoot: string): void {
-  const relativePath = path.join("scripts", "version-dev.sh");
+function copyVersionScriptToFixture(fixtureRoot: string): void {
+  const relativePath = path.join("scripts", "version.sh");
   const sourcePath = path.join(REPO_ROOT, relativePath);
 
   if (!fs.existsSync(sourcePath)) {
-    throw new Error("Dev version workflow test requires scripts/version-dev.sh to exist");
+    throw new Error("Unified version workflow test requires scripts/version.sh to exist");
   }
 
   copyFixtureFile(fixtureRoot, relativePath);
@@ -224,7 +213,7 @@ function installFakePnpm(fixtureRoot: string): void {
 set -euo pipefail
 printf '%s\n' "$*" >> ${JSON.stringify(logPath)}
 if [[ "\${1:-}" == "version:dev" ]]; then
-  exec bash "$PWD/scripts/version-dev.sh"
+  exec bash "$PWD/scripts/version.sh" dev
 fi
 echo "unexpected pnpm invocation: $*" >&2
 exit 1
@@ -300,7 +289,6 @@ function makeVersionSyncFixture(): string {
     "backend",
     path.join("cli", "src"),
     path.join("charts", "skills-registry"),
-    path.join("skills", "zlink-cloudtech", "node-cli-playbook", "assets", "templates"),
     path.join("skills.local", "skillkit-update-protocol-guide"),
   ]) {
     fs.mkdirSync(path.join(fixtureRoot, dir), { recursive: true });
@@ -308,21 +296,11 @@ function makeVersionSyncFixture(): string {
 
   const filesToCopy = [
     "VERSION",
-    path.join("scripts", "version-sync.sh"),
-    path.join("scripts", "check-versions.sh"),
-    path.join("scripts", "version-bump.sh"),
+    path.join("scripts", "version.sh"),
     path.join("backend", "package.json"),
     path.join("cli", "package.json"),
     path.join("cli", "src", "index.ts"),
     path.join("charts", "skills-registry", "Chart.yaml"),
-    path.join(
-      "skills",
-      "zlink-cloudtech",
-      "node-cli-playbook",
-      "assets",
-      "templates",
-      "cli-index.ts",
-    ),
     path.join("skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
   ];
 
@@ -340,18 +318,28 @@ describe("VERSION file", () => {
     expect(fs.existsSync(VERSION_FILE)).toBe(true);
   });
 
-  it("contains a valid release or dev version", () => {
-    expect(readVersion()).toMatch(VERSION_RE);
+  it("contains VERSION and BUILD_NUM entries", () => {
+    const parsed = readVersionFile(VERSION_FILE);
+    expect(parsed.version).toMatch(VERSION_RE);
+    expect(parsed.buildNum).toBeGreaterThanOrEqual(0);
   });
 });
 
 describe("root version commands", () => {
   it("exposes pnpm version:bump as a local auto-commit workflow", () => {
-    expect(readRootScript("version:bump")).toBe("bash scripts/version-bump.sh --local-commit");
+    expect(readRootScript("version:bump")).toBe("bash scripts/version.sh bump --local-commit");
   });
 
-  it("exposes pnpm version:preview as a dry-run workflow", () => {
-    expect(readRootScript("version:preview")).toBe("bash scripts/version-bump.sh --preview");
+  it("exposes pnpm version:dry-run as a dry-run workflow", () => {
+    expect(readRootScript("version:dry-run")).toBe("bash scripts/version.sh bump --dry-run");
+  });
+
+  it("exposes pnpm version:dev via the unified workflow", () => {
+    expect(readRootScript("version:dev")).toBe("bash scripts/version.sh dev");
+  });
+
+  it("exposes pnpm version:check via the unified workflow", () => {
+    expect(readRootScript("version:check")).toBe("bash scripts/version.sh check");
   });
 });
 
@@ -389,59 +377,7 @@ describe("version consistency across manifests", () => {
     expect(String(chart.version)).toMatch(VERSION_RE);
   });
 
-  it("version-sync.sh also updates the node-cli-playbook template CLI version", () => {
-    const fixtureRoot = makeVersionSyncFixture();
-    const fixtureVersion = "9.8.7";
-    const fixtureTemplate = path.join(
-      fixtureRoot,
-      "skills",
-      "zlink-cloudtech",
-      "node-cli-playbook",
-      "assets",
-      "templates",
-      "cli-index.ts",
-    );
-
-    fs.writeFileSync(path.join(fixtureRoot, "VERSION"), `${fixtureVersion}\n`);
-
-    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version-sync.sh")], {
-      cwd: fixtureRoot,
-      stdio: "pipe",
-    });
-
-    expect(readProgramVersion(fixtureTemplate)).toBe(fixtureVersion);
-  });
-
-  it("check-versions.sh fails when the node-cli-playbook template CLI version drifts", () => {
-    const fixtureRoot = makeVersionSyncFixture();
-    const fixtureVersion = "9.8.7";
-    const fixtureTemplate = path.join(
-      fixtureRoot,
-      "skills",
-      "zlink-cloudtech",
-      "node-cli-playbook",
-      "assets",
-      "templates",
-      "cli-index.ts",
-    );
-
-    fs.writeFileSync(path.join(fixtureRoot, "VERSION"), `${fixtureVersion}\n`);
-    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version-sync.sh")], {
-      cwd: fixtureRoot,
-      stdio: "pipe",
-    });
-
-    writeProgramVersion(fixtureTemplate, "0.0.1");
-
-    expect(() =>
-      execFileSync("bash", [path.join(fixtureRoot, "scripts", "check-versions.sh")], {
-        cwd: fixtureRoot,
-        stdio: "pipe",
-      }),
-    ).toThrow();
-  });
-
-  it("check-versions.sh fails when the local skill manifest version drifts", () => {
+  it("version.sh check fails when the local skill manifest version drifts", () => {
     const fixtureRoot = makeVersionSyncFixture();
     const fixtureVersion = "9.8.7";
     const fixtureManifest = path.join(
@@ -451,8 +387,8 @@ describe("version consistency across manifests", () => {
       "SKILL.md",
     );
 
-    fs.writeFileSync(path.join(fixtureRoot, "VERSION"), `${fixtureVersion}\n`);
-    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version-sync.sh")], {
+    writeVersionFile(path.join(fixtureRoot, "VERSION"), fixtureVersion, 1000);
+    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "sync"], {
       cwd: fixtureRoot,
       stdio: "pipe",
     });
@@ -460,7 +396,7 @@ describe("version consistency across manifests", () => {
     writeSkillManifestVersion(fixtureManifest, "0.0.1");
 
     expect(() =>
-      execFileSync("bash", [path.join(fixtureRoot, "scripts", "check-versions.sh")], {
+      execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "check"], {
         cwd: fixtureRoot,
         stdio: "pipe",
       }),
@@ -468,20 +404,21 @@ describe("version consistency across manifests", () => {
   });
 });
 
-// ── Patch bump arithmetic (mirrors version-bump.sh logic) ─────────────────────
+// ── Patch bump arithmetic (mirrors version.sh logic) ─────────────────────────
 
 describe("patch version bump", () => {
   it("creates a ci commit for local version bumps", () => {
     const fixtureRoot = makeVersionSyncFixture();
     const expectedVersion = bumpPatch(
-      fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim(),
+      readVersionFile(path.join(fixtureRoot, "VERSION")).version,
     );
+    const expectedBuildNum = readBuildNum(path.join(fixtureRoot, "VERSION")) + 1;
 
     initializeFixtureGitRepo(fixtureRoot);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--local-commit"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--local-commit"],
       {
         cwd: fixtureRoot,
         env: {
@@ -498,7 +435,7 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toContain("Committed:");
-    expectVersionState(fixtureRoot, expectedVersion);
+    expectVersionState(fixtureRoot, expectedVersion, expectedBuildNum);
     expect(readFixtureGitStdout(fixtureRoot, ["log", "-1", "--pretty=%s"])).toBe(
       `ci: bump version to ${expectedVersion}`,
     );
@@ -507,7 +444,7 @@ describe("patch version bump", () => {
 
   it("refuses local commit bumps when the worktree is dirty", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const currentVersion = fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim();
+    const currentVersionState = readVersionFile(path.join(fixtureRoot, "VERSION"));
 
     initializeFixtureGitRepo(fixtureRoot);
     fs.writeFileSync(path.join(fixtureRoot, "README.tmp"), "dirty\n");
@@ -515,7 +452,7 @@ describe("patch version bump", () => {
     expect(() =>
       execFileSync(
         "bash",
-        [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--local-commit"],
+        [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--local-commit"],
         {
           cwd: fixtureRoot,
           env: {
@@ -530,17 +467,17 @@ describe("patch version bump", () => {
       ),
     ).toThrow(/worktree|dirty|clean/i);
 
-    expect(fs.readFileSync(path.join(fixtureRoot, "VERSION"), "utf8").trim()).toBe(currentVersion);
+    expect(readVersionFile(path.join(fixtureRoot, "VERSION"))).toEqual(currentVersionState);
   });
 
   it("supports flag-style minor bumps without git operations when --no-commit is set", () => {
     const fixtureRoot = makeVersionSyncFixture();
 
-    writeFixtureVersionState(fixtureRoot, "1.2.3-dev-deadbeef");
+    writeFixtureVersionState(fixtureRoot, "1.2.3-dev.1000-deadbeef", 1000);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--minor", "--no-commit"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--minor", "--no-commit"],
       {
         cwd: fixtureRoot,
         stdio: "pipe",
@@ -550,18 +487,18 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toBe("1.3.0");
-    expectVersionState(fixtureRoot, "1.3.0");
+    expectVersionState(fixtureRoot, "1.3.0", 1000);
   });
 
-  it("prints the next release without mutating files when --preview is set", () => {
+  it("prints the next release without mutating files when --dry-run is set", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const devVersion = "1.2.3-dev-deadbeef";
+    const devVersion = "1.2.3-dev.1000-deadbeef";
 
-    writeFixtureVersionState(fixtureRoot, devVersion);
+    writeFixtureVersionState(fixtureRoot, devVersion, 1000);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "--preview"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--dry-run"],
       {
         cwd: fixtureRoot,
         stdio: "pipe",
@@ -571,39 +508,7 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toBe("1.2.4");
-    expectVersionState(fixtureRoot, devVersion);
-  });
-
-  it("stages the synced node-cli-playbook template during a release bump", () => {
-    const fixtureRoot = makeVersionSyncFixture();
-    const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agent-skills-version-remote-"));
-
-    initializeFixtureGitRepo(fixtureRoot);
-    execFileSync("git", ["init", "--bare", remoteRoot], {
-      cwd: fixtureRoot,
-      stdio: "pipe",
-    });
-    runFixtureGit(fixtureRoot, ["remote", "add", "origin", remoteRoot]);
-
-    execFileSync(
-      "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "patch", "--push-ref", "main"],
-      {
-        cwd: fixtureRoot,
-        env: {
-          ...process.env,
-          GIT_CONFIG_NOSYSTEM: "1",
-          HOME: fixtureRoot,
-          HUSKY: "0",
-          XDG_CONFIG_HOME: fixtureRoot,
-        },
-        stdio: "pipe",
-      },
-    );
-
-    const status = readFixtureGitStdout(fixtureRoot, ["status", "--short"]);
-
-    expect(status).toBe("");
+    expectVersionState(fixtureRoot, devVersion, 1000);
   });
 
   it("0.2.0 → 0.2.1", () => {
@@ -624,14 +529,14 @@ describe("patch version bump", () => {
 
   it("patch bump from a dev version produces the next release", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const devVersion = "1.2.3-dev-deadbeef";
+    const devVersion = "1.2.3-dev.1000-deadbeef";
     const expectedRelease = "1.2.4";
 
-    writeFixtureVersionState(fixtureRoot, devVersion);
+    writeFixtureVersionState(fixtureRoot, devVersion, 1000);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "patch", "--no-commit"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "patch", "--no-commit"],
       {
         cwd: fixtureRoot,
         stdio: "pipe",
@@ -641,19 +546,19 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toBe(expectedRelease);
-    expectVersionState(fixtureRoot, expectedRelease);
+    expectVersionState(fixtureRoot, expectedRelease, 1000);
   });
 
   it("minor bump from a dev version produces the next minor release", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const devVersion = "1.2.3-dev-deadbeef";
+    const devVersion = "1.2.3-dev.1000-deadbeef";
     const expectedRelease = "1.3.0";
 
-    writeFixtureVersionState(fixtureRoot, devVersion);
+    writeFixtureVersionState(fixtureRoot, devVersion, 1000);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "minor", "--no-commit"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "minor", "--no-commit"],
       {
         cwd: fixtureRoot,
         stdio: "pipe",
@@ -663,19 +568,19 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toBe(expectedRelease);
-    expectVersionState(fixtureRoot, expectedRelease);
+    expectVersionState(fixtureRoot, expectedRelease, 1000);
   });
 
   it("major bump from a dev version produces the next major release", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const devVersion = "1.2.3-dev-deadbeef";
+    const devVersion = "1.2.3-dev.1000-deadbeef";
     const expectedRelease = "2.0.0";
 
-    writeFixtureVersionState(fixtureRoot, devVersion);
+    writeFixtureVersionState(fixtureRoot, devVersion, 1000);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), "major", "--no-commit"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "major", "--no-commit"],
       {
         cwd: fixtureRoot,
         stdio: "pipe",
@@ -685,19 +590,19 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toBe(expectedRelease);
-    expectVersionState(fixtureRoot, expectedRelease);
+    expectVersionState(fixtureRoot, expectedRelease, 1000);
   });
 
   it("explicit release target from a dev version remains supported", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const devVersion = "1.2.3-dev-deadbeef";
+    const devVersion = "1.2.3-dev.1000-deadbeef";
     const expectedRelease = "2.5.0";
 
-    writeFixtureVersionState(fixtureRoot, devVersion);
+    writeFixtureVersionState(fixtureRoot, devVersion, 1000);
 
     const output = execFileSync(
       "bash",
-      [path.join(fixtureRoot, "scripts", "version-bump.sh"), expectedRelease, "--no-commit"],
+      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", expectedRelease, "--no-commit"],
       {
         cwd: fixtureRoot,
         stdio: "pipe",
@@ -707,44 +612,48 @@ describe("patch version bump", () => {
       .trim();
 
     expect(output).toBe(expectedRelease);
-    expectVersionState(fixtureRoot, expectedRelease);
+    expectVersionState(fixtureRoot, expectedRelease, 1000);
   });
 });
 
 describe("dev version workflow", () => {
-  it("generates x.y.z-dev-hash8 from a release version via scripts/version-dev.sh", () => {
+  it("generates x.y.z-dev.build-hash8 from a release version via unified version.sh", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    copyVersionDevScriptToFixture(fixtureRoot);
+    copyVersionScriptToFixture(fixtureRoot);
 
-    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    writeFixtureVersionState(fixtureRoot, "1.2.3", 1000);
     initializeFixtureGitRepo(fixtureRoot);
 
-    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+    const expectedVersion = `1.2.3-dev.1000-${readFixtureGitStdout(fixtureRoot, [
       "rev-parse",
       "--short=8",
       "HEAD",
     ])}`;
 
-    const output = execFileSync("bash", [path.join(fixtureRoot, "scripts", "version-dev.sh")], {
-      cwd: fixtureRoot,
-      stdio: "pipe",
-    })
+    const output = execFileSync(
+      "bash",
+      [path.join(fixtureRoot, "scripts", "version.sh"), "dev"],
+      {
+        cwd: fixtureRoot,
+        stdio: "pipe",
+      },
+    )
       .toString()
       .trim();
 
     expect(output).toMatch(DEV_VERSION_RE);
     expect(output).toBe(expectedVersion);
-    expectVersionState(fixtureRoot, expectedVersion);
+    expectVersionState(fixtureRoot, expectedVersion, 1000);
   });
 
-  it("check-versions.sh accepts a synced dev version", () => {
+  it("version.sh check accepts a synced dev version", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const devVersion = "1.2.3-dev-deadbeef";
+    const devVersion = "1.2.3-dev.1000-deadbeef";
 
-    writeFixtureVersionState(fixtureRoot, devVersion);
+    writeFixtureVersionState(fixtureRoot, devVersion, 1000);
 
     expect(() =>
-      execFileSync("bash", [path.join(fixtureRoot, "scripts", "check-versions.sh")], {
+      execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "check"], {
         cwd: fixtureRoot,
         stdio: "pipe",
       }),
@@ -754,7 +663,7 @@ describe("dev version workflow", () => {
   it("requires a docker registry target when build-dev-image.sh is asked to push", () => {
     const fixtureRoot = makeVersionSyncFixture();
 
-    copyVersionDevScriptToFixture(fixtureRoot);
+    copyVersionScriptToFixture(fixtureRoot);
     copyBuildDevImageScriptToFixture(fixtureRoot);
     initializeFixtureGitRepo(fixtureRoot);
     installFakeDocker(fixtureRoot);
@@ -776,9 +685,9 @@ describe("dev version workflow", () => {
   it("builds a local skills-registry image tag when no registry is provided", () => {
     const fixtureRoot = makeVersionSyncFixture();
 
-    copyVersionDevScriptToFixture(fixtureRoot);
+    copyVersionScriptToFixture(fixtureRoot);
     copyBuildDevImageScriptToFixture(fixtureRoot);
-    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    writeFixtureVersionState(fixtureRoot, "1.2.3", 1000);
     initializeFixtureGitRepo(fixtureRoot);
     installFakeDocker(fixtureRoot);
     installFakePnpm(fixtureRoot);
@@ -789,13 +698,13 @@ describe("dev version workflow", () => {
       stdio: "pipe",
     });
 
-    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+    const expectedVersion = `1.2.3-dev.1000-${readFixtureGitStdout(fixtureRoot, [
       "rev-parse",
       "--short=8",
       "HEAD",
     ])}`;
 
-    expectVersionState(fixtureRoot, expectedVersion);
+    expectVersionState(fixtureRoot, expectedVersion, 1000);
     expect(readFakeDockerLog(fixtureRoot)).toContain(
       `build --file backend/Dockerfile --tag skills-registry:${expectedVersion}`,
     );
@@ -805,9 +714,9 @@ describe("dev version workflow", () => {
   it("normalizes VERSION and builds an exact x.y.z-dev-hash8 image tag without pushing by default", () => {
     const fixtureRoot = makeVersionSyncFixture();
 
-    copyVersionDevScriptToFixture(fixtureRoot);
+    copyVersionScriptToFixture(fixtureRoot);
     copyBuildDevImageScriptToFixture(fixtureRoot);
-    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    writeFixtureVersionState(fixtureRoot, "1.2.3", 1000);
     initializeFixtureGitRepo(fixtureRoot);
     installFakeDocker(fixtureRoot);
     installFakePnpm(fixtureRoot);
@@ -825,13 +734,13 @@ describe("dev version workflow", () => {
       },
     );
 
-    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+    const expectedVersion = `1.2.3-dev.1000-${readFixtureGitStdout(fixtureRoot, [
       "rev-parse",
       "--short=8",
       "HEAD",
     ])}`;
 
-    expectVersionState(fixtureRoot, expectedVersion);
+    expectVersionState(fixtureRoot, expectedVersion, 1000);
     expect(readFakePnpmLog(fixtureRoot)).toContain("version:dev");
     expect(readFakeDockerLog(fixtureRoot)).toContain(
       `build --file backend/Dockerfile --tag repo.zlinkcloudtech.com/library/skills-registry:${expectedVersion}`,
@@ -844,9 +753,9 @@ describe("dev version workflow", () => {
   it("pushes the exact x.y.z-dev-hash8 image tag only when --push is set", () => {
     const fixtureRoot = makeVersionSyncFixture();
 
-    copyVersionDevScriptToFixture(fixtureRoot);
+    copyVersionScriptToFixture(fixtureRoot);
     copyBuildDevImageScriptToFixture(fixtureRoot);
-    writeFixtureVersionState(fixtureRoot, "1.2.3");
+    writeFixtureVersionState(fixtureRoot, "1.2.3", 1000);
     initializeFixtureGitRepo(fixtureRoot);
     installFakeDocker(fixtureRoot);
     installFakePnpm(fixtureRoot);
@@ -865,7 +774,7 @@ describe("dev version workflow", () => {
       },
     );
 
-    const expectedVersion = `1.2.3-dev-${readFixtureGitStdout(fixtureRoot, [
+    const expectedVersion = `1.2.3-dev.1000-${readFixtureGitStdout(fixtureRoot, [
       "rev-parse",
       "--short=8",
       "HEAD",
@@ -874,11 +783,5 @@ describe("dev version workflow", () => {
     expect(readFakeDockerLog(fixtureRoot)).toContain(
       `push repo.zlinkcloudtech.com/library/skills-registry:${expectedVersion}`,
     );
-  });
-});
-
-describe("template version source", () => {
-  it("node-cli-playbook template currently matches VERSION", () => {
-    expect(readProgramVersion(TEMPLATE_CLI_INDEX)).toBe(readVersion());
   });
 });

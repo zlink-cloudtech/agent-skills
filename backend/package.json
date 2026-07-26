@@ -1,6 +1,6 @@
 {
   "name": "@zlink-cloudtech/skills-registry",
-  "version": "1.0.27-dev-6e0cda44",
+  "version": "1.0.27",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

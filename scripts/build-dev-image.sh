@@ -16,8 +16,8 @@ REGISTRY_TARGET=""
 PUSH_IMAGE=0
 LOCAL_IMAGE_NAME="skills-registry"
 VERSION_FILE="VERSION"
-VERSION_RE='^([0-9]+\.[0-9]+\.[0-9]+)(-dev-[0-9a-f]{8})?$'
-EXPECTED_DEV_RE='^[0-9]+\.[0-9]+\.[0-9]+-dev-[0-9a-f]{8}$'
+VERSION_RE='^VERSION=([0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+-[0-9a-f]{8})?)$'
+EXPECTED_DEV_RE='^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+-[0-9a-f]{8}$'
 
 for arg in "$@"; do
   case "$arg" in
@@ -50,18 +50,26 @@ if [[ -z "$current_hash" || ! "$current_hash" =~ ^[0-9a-f]{8}$ ]]; then
   exit 1
 fi
 
-current_version="$(tr -d '[:space:]' < "$VERSION_FILE")"
-if [[ ! "$current_version" =~ $VERSION_RE ]]; then
-  echo "ERROR: VERSION '$current_version' is not valid (expected x.y.z or x.y.z-dev-hash8)" >&2
+current_version="$(sed -n 's/^VERSION=//p' < "$VERSION_FILE" | head -n1)"
+build_num="$(sed -n 's/^BUILD_NUM=//p' < "$VERSION_FILE" | head -n1)"
+if [[ -z "$current_version" || -z "$build_num" ]]; then
+  echo "ERROR: VERSION file must contain VERSION and BUILD_NUM entries" >&2
   exit 1
 fi
 
-expected_version="${BASH_REMATCH[1]}-dev-${current_hash}"
+if [[ "$current_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-dev\.[0-9]+-[0-9a-f]{8})?$ ]]; then
+  base_version="${BASH_REMATCH[1]}"
+else
+  echo "ERROR: VERSION '$current_version' is not valid (expected x.y.z or x.y.z-dev.<build>-hash8)" >&2
+  exit 1
+fi
+
+expected_version="${base_version}-dev.${build_num}-${current_hash}"
 if [[ "$current_version" != "$expected_version" ]]; then
   pnpm version:dev >/dev/null
 fi
 
-synced_version="$(tr -d '[:space:]' < "$VERSION_FILE")"
+synced_version="$(sed -n 's/^VERSION=//p' < "$VERSION_FILE" | head -n1)"
 if [[ ! "$synced_version" =~ $EXPECTED_DEV_RE ]]; then
   echo "ERROR: synchronized VERSION '$synced_version' is not a valid dev version" >&2
   exit 1
@@ -74,16 +82,13 @@ fi
 
 if [[ -n "$REGISTRY_TARGET" ]]; then
   image_ref="${REGISTRY_TARGET}:${synced_version}"
-  latest_ref="${REGISTRY_TARGET}:${synced_version%-*}-latest"
 else
   image_ref="${LOCAL_IMAGE_NAME}:${synced_version}"
-  latest_ref="${LOCAL_IMAGE_NAME}:${synced_version%-*}-latest"
 fi
 
 echo "▶ Building dev image"
 echo "  Dockerfile : backend/Dockerfile"
 echo "  Tag        : ${image_ref}"
-echo "  Tag        : ${latest_ref}"
 if [[ "$PUSH_IMAGE" -eq 1 ]]; then
   echo "  Push       : enabled"
 else
@@ -97,12 +102,8 @@ docker build \
   --build-arg NODE_VERSION=20 \
   .
 
-# Also tag with -latest so consumers can pin to a moving dev tag
-docker tag "${image_ref}" "${latest_ref}"
-
 if [[ "$PUSH_IMAGE" -eq 1 ]]; then
   docker push "${image_ref}"
-  docker push "${latest_ref}"
 fi
 
 echo ""

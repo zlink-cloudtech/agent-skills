@@ -46,7 +46,7 @@ jobs:
           elif [[ "${{ github.event_name }}" == "push" ]]; then
             PUBLISH_TAG="${{ github.ref_name }}"
           else
-            PUBLISH_TAG="v$(cat VERSION)"
+            PUBLISH_TAG="v$(sed -n 's/^VERSION=//p' VERSION | head -n1)"
           fi
           echo "PUBLISH_TAG=$PUBLISH_TAG" >> "$GITHUB_ENV"
           echo "PUBLISH_VERSION=${PUBLISH_TAG#v}" >> "$GITHUB_ENV"
@@ -101,7 +101,7 @@ jobs:
           elif [[ "${{ github.event_name }}" == "push" ]]; then
             PUBLISH_TAG="${{ github.ref_name }}"
           else
-            PUBLISH_TAG="v$(cat VERSION)"
+            PUBLISH_TAG="v$(sed -n 's/^VERSION=//p' VERSION | head -n1)"
           fi
           echo "PUBLISH_TAG=$PUBLISH_TAG" >> "$GITHUB_ENV"
           echo "PUBLISH_VERSION=${PUBLISH_TAG#v}" >> "$GITHUB_ENV"
@@ -123,7 +123,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Check version consistency
-        run: bash scripts/check-versions.sh
+        run: bash scripts/version.sh check
 
       - name: Build CLI
         run: pnpm --filter=@zlink-cloudtech/skillkit build
