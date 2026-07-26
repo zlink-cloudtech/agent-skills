@@ -14,8 +14,8 @@ The Agent Skills Platform enables seamless skill distribution and discovery thro
 ## Features
 
 - 🎯 **Unified Skill Registry** - Centralized storage and discovery for agent skills
-- 📦 **CLI Tool** - Easy upload, download, and management of skills via command line
-- 🔐 **Secure Distribution** - Token-based authentication for uploads and optional public/private access
+- 📦 **CLI Tool** - Easy publish, download, and management of skills via command line
+- 🔐 **Secure Distribution** - Token-based authentication for publishing and optional public/private access
 - 🏗️ **TypeScript-First** - Fully typed monorepo with strict mode enabled
 - 🧪 **Integration Tests** - Comprehensive test coverage with Vitest
 - 🚀 **Ready to Publish** - GitHub Package Registry support for npm distribution
@@ -148,7 +148,7 @@ skillkit list [--search pattern]           # Discover available skills
 skillkit download                          # Interactive skill browser (ASCII header + multi-select)
 skillkit download <author>/<skill>         # Download a skill directly (non-interactive)
 skillkit pack <path-to-skill>              # Build a .skill package
-skillkit upload <path-to-skill-or-package> # Share a skill directory or package (requires auth)
+skillkit publish <path-to-skill-or-package> # Share a skill directory or package (requires auth)
 skillkit config set-token <token>          # Save authentication token
 skillkit completion [bash|zsh|fish]        # Output shell completion script
 ```
@@ -191,7 +191,7 @@ REST API server for storing and serving skills (deployed by administrators).
 **Environment Configuration:**
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `REGISTRY_TOKEN` | Enable uploads | Required |
+| `REGISTRY_TOKEN` | Enable publishing | Required |
 | `REGISTRY_PUBLIC_READ` | Allow public read | `true` |
 | `STORAGE_DIR` | Skill storage path | `./storage/skills` |
 | `PORT` | Server port | `3000` |
@@ -237,7 +237,7 @@ draft: false
 | `draft` | — | When `true`, skill is a draft. `skillkit init` sets this by default. Must be `false` (or absent) before publishing. |
 
 > [!NOTE]
-> `skillkit upload` reads the `draft` flag from `SKILL.md` frontmatter. When `draft: true`, the CLI prompts you to promote the skill to a formal release before packaging and publishing.
+> `skillkit publish` reads the `draft` flag from `SKILL.md` frontmatter. When `draft: true`, the CLI prompts you to promote the skill to a formal release before packaging and publishing.
 
 ---
 

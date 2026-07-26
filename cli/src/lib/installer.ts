@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 import type { RegistryClient } from "./registry-client.js";
 import { extractSkill } from "./packager.js";
 import { setInstalledEntry } from "./meta-store.js";
+import type { AgentName } from "./agent-paths.js";
 
 /**
  * Download a skill package, verify its SHA-256 checksum, and extract it to

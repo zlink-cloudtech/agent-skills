@@ -322,7 +322,7 @@ The CLI will:
    ```
   Answering `y` sets `draft: false` in your local `SKILL.md` and proceeds. Answering `n` aborts with no changes.
 3. Package the directory into a `.skill` archive when you publish a directory (respecting `files` list if present)
-4. Upload to the registry with SHA256 integrity hash
+4. Publish to the registry with SHA256 integrity hash
 5. Print the published `name`, `version`, and `sha256`
 
 ### Verify

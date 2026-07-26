@@ -194,7 +194,7 @@ Check if CLI is compiled (cli/dist/)
 If not found, auto-build with: pnpm --filter=@zlink-cloudtech/skillkit build
 ```
 
-### Upload Phase
+### Publish Phase
 
 ```
 For each skill:
