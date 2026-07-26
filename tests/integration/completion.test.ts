@@ -85,10 +85,56 @@ describe("skillkit completion", () => {
     expect(stdout).toContain("_skillkit");
   });
 
+  it("AC5b: zsh completion script includes all top-level commands and excludes legacy names", async () => {
+    const { stdout } = await runCompletion(["completion", "zsh"]);
+
+    const commands = [
+      "download",
+      "publish",
+      "pack",
+      "list",
+      "show",
+      "init",
+      "config",
+      "sync",
+      "installed",
+      "unpublish",
+      "completion",
+    ];
+    for (const cmd of commands) {
+      expect(stdout).toContain(cmd);
+    }
+    expect(stdout).not.toContain("upload");
+    expect(stdout).not.toContain("delete");
+  });
+
   it("AC6: `completion fish` outputs a fish completion script", async () => {
     const { stdout } = await runCompletion(["completion", "fish"]);
 
     expect(stdout).toContain("complete -c skillkit");
+  });
+
+  it("AC6b: fish completion script includes all top-level commands and excludes legacy names", async () => {
+    const { stdout } = await runCompletion(["completion", "fish"]);
+
+    const commands = [
+      "download",
+      "publish",
+      "pack",
+      "list",
+      "show",
+      "init",
+      "config",
+      "sync",
+      "installed",
+      "unpublish",
+      "completion",
+    ];
+    for (const cmd of commands) {
+      expect(stdout).toContain(cmd);
+    }
+    expect(stdout).not.toContain("upload");
+    expect(stdout).not.toContain("delete");
   });
 
   it("AC7: unsupported shell prints error and sets non-zero exit code", async () => {
