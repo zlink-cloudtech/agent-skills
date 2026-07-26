@@ -81,3 +81,33 @@ Task 4 Reviewer-Fix Update (2026-07-26)
   4. `pnpm --filter=@zlink-cloudtech/skillkit exec node bin/skillkit.js --help`
      - result: PASS
      - key output includes `publish [options] <path>` and `unpublish [options] <ref>`; does not include `upload`/`delete`.
+
+  ---
+
+  Task 4 Verification Evidence Addendum (2026-07-26)
+
+  1) Required command (as-is)
+
+  `pnpm --filter=@zlink-cloudtech/skillkit-tests exec vitest run tests/integration/upload.test.ts tests/integration/delete.test.ts tests/integration/completion.test.ts`
+
+  - result: FAIL (exit 1)
+  - output:
+    - `RUN  v1.6.1 .../agent-skills/tests`
+    - `filter: tests/integration/upload.test.ts, tests/integration/delete.test.ts, tests/integration/completion.test.ts`
+    - `No test files found, exiting with code 1`
+    - `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL Command failed with exit code 1`
+
+  2) Corrected package-context command
+
+  `pnpm --filter=@zlink-cloudtech/skillkit-tests exec vitest run integration/upload.test.ts integration/delete.test.ts integration/completion.test.ts`
+
+  - result: PASS
+  - output:
+    - `RUN  v1.6.1 .../agent-skills/tests`
+    - `Test Files  3 passed (3)`
+    - `Tests  50 passed (50)`
+    - `Duration  1.31s`
+
+  Conclusion:
+  - Command A fails because `@zlink-cloudtech/skillkit-tests` executes with working context rooted at `tests/`, so `tests/integration/...` resolves to a non-existent nested path.
+  - Command B uses paths correct for that package context (`integration/...`) and proves the intended regression suite passes.
