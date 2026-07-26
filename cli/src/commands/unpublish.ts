@@ -3,17 +3,17 @@ import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
 import { parseRef } from "../types/index.js";
 
-/** skillkit delete <ref> --force */
-export function registerDelete(program: Command): void {
+/** skillkit unpublish <ref> --force */
+export function registerUnpublish(program: Command): void {
   program
-    .command("delete <ref>")
-    .description("Delete a specific published skill version from the registry")
-    .option("--force", "Confirm deletion (required)")
+    .command("unpublish <ref>")
+    .description("Remove a specific published skill version from the registry")
+    .option("--force", "Confirm unpublish (required)")
     .action(async (ref: string, options: { force?: boolean }) => {
       try {
         if (ref.startsWith("local:")) {
           process.stderr.write(
-            `Error: cannot delete a local skill. Only registry-published skills can be deleted.\n`,
+            `Error: cannot unpublish a local skill. Only registry-published skills can be unpublished.\n`,
           );
           process.exitCode = 1;
           return;
@@ -38,8 +38,8 @@ export function registerDelete(program: Command): void {
 
         if (!options.force) {
           process.stderr.write(
-            `This will permanently delete ${ref} from the registry.\n` +
-              `Run with --force to confirm deletion.\n`,
+            `This will permanently unpublish ${ref} from the registry.\n` +
+              `Run with --force to confirm unpublish.\n`,
           );
           process.exitCode = 1;
           return;

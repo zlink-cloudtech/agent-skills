@@ -13,10 +13,10 @@ function isPackageFile(filePath: string): boolean {
   return filePath.endsWith(".skill") || filePath.endsWith(".tgz");
 }
 
-/** skillkit upload <path> */
-export function registerUpload(program: Command): void {
+/** skillkit publish <path> */
+export function registerPublish(program: Command): void {
   program
-    .command("upload <path>")
+    .command("publish <path>")
     .description("Package and publish a skill to the registry")
     .option("--no-auth", "Skip auth token requirement (dev only)")
     .action(async (inputPath: string, options: { auth?: boolean }) => {

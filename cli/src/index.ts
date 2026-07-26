@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import { registerDownload } from "./commands/download.js";
-import { registerUpload } from "./commands/upload.js";
+import { registerPublish } from "./commands/publish.js";
 import { registerList } from "./commands/list.js";
 import { registerShow } from "./commands/show.js";
 import { registerInit } from "./commands/init.js";
@@ -8,7 +8,7 @@ import { registerConfig } from "./commands/config.js";
 import { registerSync } from "./commands/sync.js";
 import { registerInstalled } from "./commands/installed.js";
 import { registerAdd } from "./commands/add.js";
-import { registerDelete } from "./commands/delete.js";
+import { registerUnpublish } from "./commands/unpublish.js";
 import { registerCompletion } from "./commands/completion.js";
 import { registerPack } from "./commands/pack.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
@@ -20,10 +20,10 @@ import "./lib/update-checker-npm-registry.js";
 
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("1.0.27");
+program.name("skillkit").description("Agent skills package manager").version("1.0.27-dev-6e0cda44");
 
 registerDownload(program);
-registerUpload(program);
+registerPublish(program);
 registerPack(program);
 registerList(program);
 registerShow(program);
@@ -32,7 +32,7 @@ registerConfig(program);
 registerSync(program);
 registerInstalled(program);
 registerAdd(program);
-registerDelete(program);
+registerUnpublish(program);
 registerCompletion(program);
 
 program.parseAsync(process.argv).then(() => {
