@@ -52,18 +52,35 @@ export function registerDownload(program: Command): void {
     .option("--output <path>", "custom install path (overrides --agent)")
     .option("--global", "install to global home-directory path instead of project-local")
     .option("--force", "overwrite existing installation")
-    .action(async (ref: string | undefined, opts: DownloadOpts) => {
+    .action(async (ref: string | undefined, opts: DownloadOpts, command: Command) => {
+      const globalOptionSource = command.getOptionValueSource("global");
+      const normalizedOpts: DownloadOpts = {
+        ...opts,
+        // Commander boolean flags default to false even when omitted; treat omitted as undefined
+        // so we can prompt the user to choose installation scope.
+        global: globalOptionSource === "cli" ? true : undefined,
+      };
+
       if (!ref) {
-        await runInteractiveBranch(opts);
+        await runInteractiveBranch(normalizedOpts);
         return;
       }
       try {
         // If no --agent specified, prompt interactively before proceeding
-        const agentName: AgentName = opts.agent
-          ? (opts.agent as AgentName)
+        const agentName: AgentName = normalizedOpts.agent
+          ? (normalizedOpts.agent as AgentName)
           : await runInteractiveAgentSelect({});
 
-        const agentOpts = { agent: agentName, output: opts.output, global: opts.global };
+        let resolvedGlobal = normalizedOpts.global;
+        if (!normalizedOpts.output) {
+          resolvedGlobal = await runInstallTypeSelect({ global: normalizedOpts.global });
+        }
+
+        const agentOpts = {
+          agent: agentName,
+          output: normalizedOpts.output,
+          global: resolvedGlobal,
+        };
         const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
         const cwd = process.cwd();
 

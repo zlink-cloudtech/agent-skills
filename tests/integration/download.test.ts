@@ -33,7 +33,9 @@ vi.mock("../../cli/src/lib/interactive-flow.js", () => ({
   readBrandName: vi.fn().mockResolvedValue("TestBrand"),
   readCliVersion: vi.fn().mockResolvedValue("0.1.0"),
   runInteractiveAgentSelect: vi.fn(),
-  runInstallTypeSelect: vi.fn().mockResolvedValue(false),
+  runInstallTypeSelect: vi.fn().mockImplementation(async (opts: { global?: boolean }) => {
+    return opts.global ?? false;
+  }),
   runSkillSelect: vi.fn(),
   runReviewStep: vi.fn().mockResolvedValue(undefined),
   runConfirmStep: vi.fn(),
@@ -137,6 +139,22 @@ describe("skillkit download", () => {
     await expect(
       fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
     ).resolves.toBeUndefined();
+  });
+
+  it("prompts install scope when --global is omitted (with ref download)", async () => {
+    const tmpDir = getPath();
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+    try {
+      vi.mocked(runInstallTypeSelect).mockClear();
+      vi.mocked(runInstallTypeSelect).mockResolvedValueOnce(false);
+      await runDownload(["download", "anthropics/mock-skill", "--agent", "copilot"]);
+    } finally {
+      process.chdir(originalCwd);
+    }
+
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledOnce();
+    expect(vi.mocked(runInstallTypeSelect)).toHaveBeenCalledWith({ global: undefined });
   });
 
   it("AC2: installs to .claude/skills/<name>/ for --agent claude", async () => {
