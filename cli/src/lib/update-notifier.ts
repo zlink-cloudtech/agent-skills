@@ -248,6 +248,15 @@ export async function checkForUpdates(): Promise<void> {
             `   Tip: run ${chalk.bold("skillkit config set-update-check false")} to disable.\n\n`,
         );
         await writeUpdateCache({ ...failurePatch, lastFailureWarnAt: new Date().toISOString() });
+      } else if (cooldownEnabled && newCount >= threshold && lastWarnAt > 0 && !cooldownExpired) {
+        // At/above threshold but cooldown still active — show a brief skip notice.
+        const nextCheckTime = new Date(lastWarnAt + durationMs).toLocaleString();
+        process.stderr.write(
+          `\n${chalk.dim("⏭  Update check skipped (cooldown active).")} ` +
+            `Next check: ${nextCheckTime}\n` +
+            `   Tip: run ${chalk.bold("skillkit config reset-update-cooldown")} to reset.\n\n`,
+        );
+        await writeUpdateCache(failurePatch);
       } else {
         await writeUpdateCache(failurePatch);
       }

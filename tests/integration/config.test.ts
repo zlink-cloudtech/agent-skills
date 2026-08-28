@@ -457,7 +457,9 @@ describe("checkForUpdates — Plan B failure backoff", () => {
 
     await checkForUpdates();
 
-    expect(stderr()).toBe("");
+    expect(stderr()).toContain("Update check skipped (cooldown active)");
+    expect(stderr()).toContain("Next check:");
+    expect(stderr()).toContain("reset-update-cooldown");
   });
 
   it("B4: warning shown again after cooldown expires", async () => {
