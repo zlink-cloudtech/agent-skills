@@ -237,10 +237,14 @@ export async function checkForUpdates(): Promise<void> {
         const diagLine = diag
           ? `   ${chalk.dim(`[${diag.protocol}]`)} ${diag.request ? `${diag.request} → ` : ""}${diag.reason}\n`
           : `   Protocol: ${resolvedProtocol}\n`;
+        const nextCheckLine = cooldownEnabled
+          ? `   Next check: ${new Date(now + durationMs).toLocaleString()}\n`
+          : `   Next check: next run\n`;
         process.stderr.write(
           `\n${chalk.yellow("⚠  Update check failed")} ` +
             `(${newCount} consecutive failure${newCount > 1 ? "s" : ""}).\n` +
             diagLine +
+            nextCheckLine +
             `   Tip: run ${chalk.bold("skillkit config set-update-check false")} to disable.\n\n`,
         );
         await writeUpdateCache({ ...failurePatch, lastFailureWarnAt: new Date().toISOString() });

@@ -533,6 +533,7 @@ describe("checkForUpdates — Plan B failure backoff", () => {
     await checkForUpdates();
 
     expect(stderr()).toContain("Update check failed");
+    expect(stderr()).toContain("Next check: next run");
   });
 
   it("B8: cooldown threshold and duration are read from config", async () => {
@@ -559,6 +560,7 @@ describe("checkForUpdates — Plan B failure backoff", () => {
     await checkForUpdates();
 
     expect(stderr()).toContain("Update check failed");
+    expect(stderr()).toContain("Next check:");
   });
 
   it("B9: resetUpdateCooldown clears cached failure state", async () => {
