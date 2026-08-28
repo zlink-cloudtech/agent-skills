@@ -47,7 +47,9 @@ _skillkit_completion() {
           break
         fi
       done
-      [[ \${is_used} -eq 0 ]] && result="\${result} \${opt}"
+      if [[ \${is_used} -eq 0 ]]; then
+        result+=" \${opt}"
+      fi
     done
     
     echo "\${result# }"
@@ -164,11 +166,15 @@ _skillkit_completion() {
       ;;
     config)
       if [[ \${COMP_CWORD} -eq 2 ]]; then
-        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check set-update-protocol show" -- "\${cur}"))
+        COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -- "\${cur}"))
         return 0
       fi
       case "\${prev}" in
         set-update-check)
+          COMPREPLY=($(compgen -W "true false" -- "\${cur}"))
+          return 0
+          ;;
+        set-update-cooldown)
           COMPREPLY=($(compgen -W "true false" -- "\${cur}"))
           return 0
           ;;
@@ -354,9 +360,11 @@ _skillkit() {
           ;;
         config)
           if [[ \${#words} -eq 3 ]]; then
-            local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL' 'set-release-token:Save GitHub Releases bearer token' 'set-update-check:Enable or disable automatic update checks' 'set-update-protocol:Set update-checker protocol')
+            local subcommands=('set-token:Save auth token' 'set-registry:Save registry URL' 'set-release-token:Save GitHub Releases bearer token' 'set-update-check:Enable or disable automatic update checks' 'set-update-protocol:Set update-checker protocol' 'set-update-cooldown:Enable or disable the update cooldown gate' 'set-cooldown-threshold:Set the failure count before cooldown applies' 'set-cooldown-duration:Set the cooldown duration in milliseconds' 'reset-update-cooldown:Reset stored cooldown state' 'show:Show config file location and contents')
             _describe 'subcommand' subcommands
           elif [[ \${words[2]} == 'set-update-check' ]]; then
+            _arguments '*:value:(true false)'
+          elif [[ \${words[2]} == 'set-update-cooldown' ]]; then
             _arguments '*:value:(true false)'
           elif [[ \${words[2]} == 'set-update-protocol' ]]; then
             _arguments '*:protocol:(github-release npm-registry)'
@@ -491,14 +499,20 @@ complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option
 complete -c skillkit -n "__fish_seen_subcommand_from sync; and not __fish_option_seen --force"   -l force  -d "Overwrite existing installations"
 
 # config subcommands
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-token           -d "Save auth token"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-registry        -d "Save registry URL"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-release-token   -d "Save GitHub Releases bearer token"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-update-check    -d "Enable or disable automatic update checks"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a set-update-protocol -d "Set update-checker protocol"
-complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol show" -a show                -d "Show config file location and contents"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-token              -d "Save auth token"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-registry           -d "Save registry URL"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-release-token      -d "Save GitHub Releases bearer token"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-update-check       -d "Enable or disable automatic update checks"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-update-protocol    -d "Set update-checker protocol"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-update-cooldown    -d "Enable or disable the update cooldown gate"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-cooldown-threshold -d "Set the failure count before cooldown applies"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a set-cooldown-duration  -d "Set the cooldown duration in milliseconds"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a reset-update-cooldown  -d "Reset stored cooldown state"
+complete -c skillkit -n "__fish_seen_subcommand_from config; and not __fish_seen_subcommand_from set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -a show                   -d "Show config file location and contents"
 # config set-update-check argument
 complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-check" -a "true false" -d "Enable or disable update checks"
+# config set-update-cooldown argument
+complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-cooldown" -a "true false" -d "Enable or disable update cooldown"
 # config set-update-protocol argument
 complete -c skillkit -n "__fish_seen_subcommand_from config; and __fish_seen_subcommand_from set-update-protocol" -a "github-release npm-registry" -d "Update-checker protocol"
 
@@ -652,6 +666,10 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
           @{ name = 'set-release-token';   help = 'Save GitHub Releases bearer token' }
           @{ name = 'set-update-check';    help = 'Enable or disable automatic update checks' }
           @{ name = 'set-update-protocol'; help = 'Set update-checker protocol' }
+          @{ name = 'set-update-cooldown'; help = 'Enable or disable the update cooldown gate' }
+          @{ name = 'set-cooldown-threshold'; help = 'Set the failure count before cooldown applies' }
+          @{ name = 'set-cooldown-duration'; help = 'Set the cooldown duration in milliseconds' }
+          @{ name = 'reset-update-cooldown'; help = 'Reset stored cooldown state' }
           @{ name = 'show';                help = 'Show config file location and contents' }
         )
         $configSubcmds | Where-Object { $_.name -like "$wordToComplete*" } | ForEach-Object {
@@ -661,6 +679,9 @@ Register-ArgumentCompleter -Native -CommandName skillkit -ScriptBlock {
       }
       switch ($configSub) {
         'set-update-check' {
+          @('true', 'false') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
+        }
+        'set-update-cooldown' {
           @('true', 'false') | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { New-Completion $_ $_ }
         }
         'set-update-protocol' {

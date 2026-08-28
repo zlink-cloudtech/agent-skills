@@ -31,6 +31,12 @@ export interface CliConfig {
   releaseToken?: string;
   /** Update-checker protocol plugin key (default: "github-release") */
   updateProtocol?: string;
+  /** Whether the failure cooldown is active before showing repeated warnings (default: true) */
+  cooldownEnabled?: boolean;
+  /** Number of consecutive failures required before the cooldown warning gate activates (default: 3) */
+  cooldownFailureThreshold?: number;
+  /** Cooldown duration in milliseconds before warning again after a threshold breach (default: 86400000) */
+  cooldownDurationMs?: number;
   /** Environment variables to inject into process.env on startup (lower priority than shell env) */
   env?: Record<string, string>;
 }

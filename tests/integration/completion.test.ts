@@ -390,6 +390,30 @@ describe("skillkit completion", () => {
     expect(ps).toContain("show");
   });
 
+  it("AC16b: config completion includes cooldown commands in all shells", async () => {
+    const { stdout: bash } = await runCompletion(["completion", "bash"]);
+    const { stdout: zsh } = await runCompletion(["completion", "zsh"]);
+    const { stdout: fish } = await runCompletion(["completion", "fish"]);
+    const { stdout: ps } = await runCompletion(["completion", "powershell"]);
+
+    expect(bash).toContain("set-update-cooldown");
+    expect(bash).toContain("set-cooldown-threshold");
+    expect(bash).toContain("set-cooldown-duration");
+    expect(bash).toContain("reset-update-cooldown");
+    expect(zsh).toContain("set-update-cooldown");
+    expect(zsh).toContain("set-cooldown-threshold");
+    expect(zsh).toContain("set-cooldown-duration");
+    expect(zsh).toContain("reset-update-cooldown");
+    expect(fish).toContain("set-update-cooldown");
+    expect(fish).toContain("set-cooldown-threshold");
+    expect(fish).toContain("set-cooldown-duration");
+    expect(fish).toContain("reset-update-cooldown");
+    expect(ps).toContain("set-update-cooldown");
+    expect(ps).toContain("set-cooldown-threshold");
+    expect(ps).toContain("set-cooldown-duration");
+    expect(ps).toContain("reset-update-cooldown");
+  });
+
   it("AC17: `add` command is present and completes skill refs + --agent + --config in all shells", async () => {
     const { stdout: bash } = await runCompletion(["completion", "bash"]);
     const { stdout: zsh } = await runCompletion(["completion", "zsh"]);

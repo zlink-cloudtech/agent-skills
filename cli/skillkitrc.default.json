@@ -2,5 +2,8 @@
   "registry": "https://skills.ai.zlinkcloudtech.com",
   "checkUpdates": true,
   "updateProtocol": "github-release",
+  "cooldownEnabled": true,
+  "cooldownFailureThreshold": 3,
+  "cooldownDurationMs": 86400000,
   "env": {}
 }

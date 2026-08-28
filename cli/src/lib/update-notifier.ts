@@ -18,13 +18,18 @@ const UPDATE_CHECK_TIMEOUT_MS = 3000;
 export const UPDATE_CACHE_PATH = path.join(os.homedir(), ".skillkit-update-cache.json");
 
 /**
- * Number of consecutive failures before showing the timeout warning.
- * Keeps noise low on transient network blips.
+ * Default number of consecutive failures before the warning gate activates.
+ * This is overridden by the config fields `cooldownFailureThreshold` and `cooldownDurationMs`.
  */
 export const FAILURE_THRESHOLD = 3;
 
-/** After showing the failure warning, suppress further warnings for this many ms (24 h). */
+/** Default cooldown window after warning is displayed (24 h). */
 export const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/** Reset the cooldown state so the next failure can warn again immediately. */
+export async function resetUpdateCooldown(): Promise<void> {
+  await writeUpdateCache({ failureCount: 0, lastFailureWarnAt: undefined, lastFailure: undefined });
+}
 
 /** Diagnostic snapshot of a single plugin failure stored in the update cache. */
 export interface FailureCacheEntry {
@@ -198,13 +203,18 @@ export async function checkForUpdates(): Promise<void> {
         );
       }
     } else {
-      // Failure — count up, persist diagnostics, and conditionally warn.
       const cache = await readUpdateCache();
       const newCount = (cache.failureCount ?? 0) + 1;
       const now = Date.now();
-
+      const threshold = Number.isFinite(config.cooldownFailureThreshold)
+        ? Math.max(1, Number(config.cooldownFailureThreshold))
+        : FAILURE_THRESHOLD;
+      const durationMs = Number.isFinite(config.cooldownDurationMs)
+        ? Math.max(0, Number(config.cooldownDurationMs))
+        : COOLDOWN_MS;
+      const cooldownEnabled = config.cooldownEnabled ?? true;
       const lastWarnAt = cache.lastFailureWarnAt ? new Date(cache.lastFailureWarnAt).getTime() : 0;
-      const cooldownExpired = now - lastWarnAt > COOLDOWN_MS;
+      const cooldownExpired = now - lastWarnAt > durationMs;
 
       const failurePatch: Partial<UpdateCache> = {
         failureCount: newCount,
@@ -219,7 +229,10 @@ export async function checkForUpdates(): Promise<void> {
           : cache.lastFailure,
       };
 
-      if (newCount >= FAILURE_THRESHOLD && cooldownExpired) {
+      const shouldWarn =
+        !cooldownEnabled || (newCount >= threshold && (lastWarnAt === 0 || cooldownExpired));
+
+      if (shouldWarn) {
         const diag = failurePatch.lastFailure;
         const diagLine = diag
           ? `   ${chalk.dim(`[${diag.protocol}]`)} ${diag.request ? `${diag.request} → ` : ""}${diag.reason}\n`

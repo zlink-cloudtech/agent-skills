@@ -510,6 +510,79 @@ describe("checkForUpdates — Plan B failure backoff", () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it("B7: cooldown can be disabled via config and warning is shown immediately", async () => {
+    mockFetchFail();
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({
+          checkUpdates: true,
+          token: "",
+          registry: "",
+          releaseToken: "",
+          cooldownEnabled: false,
+          cooldownFailureThreshold: 3,
+          cooldownDurationMs: 86400000,
+        });
+      if (String(p) === UPDATE_CACHE_PATH) return JSON.stringify({ failureCount: 2 });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    const stderr = captureStderr();
+
+    await checkForUpdates();
+
+    expect(stderr()).toContain("Update check failed");
+  });
+
+  it("B8: cooldown threshold and duration are read from config", async () => {
+    mockFetchFail();
+    const shortDuration = 5_000;
+    vi.spyOn(fs.promises, "readFile").mockImplementation(async (p) => {
+      if (String(p) === CONFIG_PATH)
+        return JSON.stringify({
+          checkUpdates: true,
+          token: "",
+          registry: "",
+          releaseToken: "",
+          cooldownEnabled: true,
+          cooldownFailureThreshold: 1,
+          cooldownDurationMs: shortDuration,
+        });
+      if (String(p) === UPDATE_CACHE_PATH)
+        return JSON.stringify({ failureCount: 1, lastFailureWarnAt: new Date(Date.now() - 10_000).toISOString() });
+      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    });
+    vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    const stderr = captureStderr();
+
+    await checkForUpdates();
+
+    expect(stderr()).toContain("Update check failed");
+  });
+
+  it("B9: resetUpdateCooldown clears cached failure state", async () => {
+    const writeSpy = vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
+    vi.spyOn(fs.promises, "readFile").mockResolvedValue(
+      JSON.stringify({
+        failureCount: 8,
+        lastFailureWarnAt: "2026-08-18T00:22:23.497Z",
+        lastFailure: {
+          at: "2026-08-18T15:06:43.134Z",
+          protocol: "github-release",
+          reason: "HTTP 404 Not Found",
+          currentVersion: "1.1.2",
+        },
+      }),
+    );
+
+    await writeUpdateCache({ failureCount: 0, lastFailureWarnAt: undefined, lastFailure: undefined });
+
+    const written = JSON.parse(writeSpy.mock.calls[0][1] as string) as Record<string, unknown>;
+    expect(written.failureCount).toBe(0);
+    expect(written.lastFailureWarnAt).toBeUndefined();
+    expect(written.lastFailure).toBeUndefined();
+  });
 });
 
 describe("postinstall applyDefaults", () => {

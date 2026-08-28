@@ -35,9 +35,22 @@ export async function readConfig(): Promise<Required<CliConfig>> {
   const checkUpdates = fileConfig.checkUpdates ?? true;
   const releaseToken = process.env.SKILLKIT_RELEASE_TOKEN ?? fileConfig.releaseToken ?? "";
   const updateProtocol = fileConfig.updateProtocol ?? "github-release";
+  const cooldownEnabled = fileConfig.cooldownEnabled ?? true;
+  const cooldownFailureThreshold = Number(fileConfig.cooldownFailureThreshold ?? 3);
+  const cooldownDurationMs = Number(fileConfig.cooldownDurationMs ?? 24 * 60 * 60 * 1000);
   const env = fileConfig.env ?? {};
 
-  return { token, registry, checkUpdates, releaseToken, updateProtocol, env };
+  return {
+    token,
+    registry,
+    checkUpdates,
+    releaseToken,
+    updateProtocol,
+    cooldownEnabled,
+    cooldownFailureThreshold,
+    cooldownDurationMs,
+    env,
+  };
 }
 
 /** Merges `patch` into the persisted config file and writes it with mode 600. FR-008/FR-009 */

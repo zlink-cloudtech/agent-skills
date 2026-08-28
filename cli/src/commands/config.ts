@@ -88,6 +88,77 @@ export function registerConfig(program: Command): void {
     });
 
   config
+    .command("set-update-cooldown <enabled>")
+    .description('Enable or disable the update-check cooldown gate: "true" or "false"')
+    .action(async (enabled: string) => {
+      const normalized = enabled.toLowerCase();
+      if (normalized !== "true" && normalized !== "false") {
+        process.stderr.write(`Error: invalid value "${enabled}". Expected "true" or "false".\n`);
+        process.exitCode = 1;
+        return;
+      }
+      try {
+        await writeConfig({ cooldownEnabled: normalized === "true" });
+        console.log(`Update cooldown ${normalized === "true" ? "enabled" : "disabled"} in ${CONFIG_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
+
+  config
+    .command("set-cooldown-threshold <count>")
+    .description("Set the failure count required before the cooldown warning gate activates")
+    .action(async (count: string) => {
+      const number = Number(count);
+      if (!Number.isInteger(number) || number < 1) {
+        process.stderr.write(`Error: invalid threshold "${count}". Expected an integer >= 1.\n`);
+        process.exitCode = 1;
+        return;
+      }
+      try {
+        await writeConfig({ cooldownFailureThreshold: number });
+        console.log(`Update cooldown threshold set to ${number} in ${CONFIG_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
+
+  config
+    .command("set-cooldown-duration <milliseconds>")
+    .description("Set the cooldown duration in milliseconds before warnings are shown again")
+    .action(async (milliseconds: string) => {
+      const number = Number(milliseconds);
+      if (!Number.isFinite(number) || number < 0) {
+        process.stderr.write(`Error: invalid duration "${milliseconds}". Expected a number >= 0.\n`);
+        process.exitCode = 1;
+        return;
+      }
+      try {
+        await writeConfig({ cooldownDurationMs: number });
+        console.log(`Update cooldown duration set to ${number}ms in ${CONFIG_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
+
+  config
+    .command("reset-update-cooldown")
+    .description("Reset the stored update-check failure cooldown state")
+    .action(async () => {
+      try {
+        const { resetUpdateCooldown, UPDATE_CACHE_PATH } = await import("../lib/update-notifier.js");
+        await resetUpdateCooldown();
+        console.log(`Update cooldown state reset in ${UPDATE_CACHE_PATH}`);
+      } catch (err) {
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        process.exitCode = 1;
+      }
+    });
+
+  config
     .command("show")
     .description("Show config file location and its current contents")
     .action(async () => {

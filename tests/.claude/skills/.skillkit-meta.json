@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "mock-skill": {
+      "ref": "anthropics/mock-skill",
+      "version": "2.0.0",
+      "installedAt": "2026-08-18T00:42:25.955Z"
+    }
+  }
+}

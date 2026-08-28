@@ -127,6 +127,20 @@ describe("update-checker plugin framework", () => {
     expect(receivedCtx!.timeoutMs).toBeGreaterThan(0);
     expect(receivedCtx!.currentVersion).toBeDefined();
   });
+
+  it("fetchLatestVersion does not fallback when github-release fails", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 404,
+      statusText: "Not Found",
+    } as Response);
+
+    const result = await fetchLatestVersion();
+
+    expect(result.version).toBeNull();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0][0]).toContain("api.github.com/repos/zlink-cloudtech/agent-skills/releases/latest");
+  });
 });
 
 describe("checkForUpdates with custom protocol", () => {
