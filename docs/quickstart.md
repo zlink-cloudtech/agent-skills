@@ -265,12 +265,6 @@ skillkit completion bash > /etc/bash_completion.d/skillkit
 
 # Bash — current session / add to ~/.bashrc
 source <(skillkit completion bash)
-
-# Zsh — write to your fpath
-skillkit completion zsh > "${fpath[1]}/_skillkit"
-
-# Fish
-skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 ```
 
 ### Scaffold a new skill

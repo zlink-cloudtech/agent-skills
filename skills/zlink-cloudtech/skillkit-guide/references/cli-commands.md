@@ -317,19 +317,6 @@ Output a shell completion script that enables tab-completion for all `skillkit` 
 skillkit completion bash > /etc/bash_completion.d/skillkit
 # or inline (add to ~/.bashrc):
 source <(skillkit completion bash)
-
-# Zsh — write to your fpath
-skillkit completion zsh > "${fpath[1]}/_skillkit"
-
-# Fish
-skillkit completion fish > ~/.config/fish/completions/skillkit.fish
-```
-
-```powershell
-# PowerShell — add to your profile for persistent completion
-skillkit completion powershell >> $PROFILE
-# or inline (load for current session only):
-Invoke-Expression (& skillkit completion powershell | Out-String)
 ```
 
 **Notes:**

@@ -153,12 +153,6 @@ Enable tab-completion for all `skillkit` commands and options:
 skillkit completion bash > /etc/bash_completion.d/skillkit
 # or inline (add to ~/.bashrc):
 source <(skillkit completion bash)
-
-# Zsh
-skillkit completion zsh > "${fpath[1]}/_skillkit"
-
-# Fish
-skillkit completion fish > ~/.config/fish/completions/skillkit.fish
 ```
 
 ## Skill Manifest (`SKILL.md` frontmatter)
