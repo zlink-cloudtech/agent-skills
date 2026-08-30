@@ -99,7 +99,9 @@ export function registerConfig(program: Command): void {
       }
       try {
         await writeConfig({ cooldownEnabled: normalized === "true" });
-        console.log(`Update cooldown ${normalized === "true" ? "enabled" : "disabled"} in ${CONFIG_PATH}`);
+        console.log(
+          `Update cooldown ${normalized === "true" ? "enabled" : "disabled"} in ${CONFIG_PATH}`,
+        );
       } catch (err) {
         process.stderr.write(`Error: ${(err as Error).message}\n`);
         process.exitCode = 1;
@@ -131,7 +133,9 @@ export function registerConfig(program: Command): void {
     .action(async (milliseconds: string) => {
       const number = Number(milliseconds);
       if (!Number.isFinite(number) || number < 0) {
-        process.stderr.write(`Error: invalid duration "${milliseconds}". Expected a number >= 0.\n`);
+        process.stderr.write(
+          `Error: invalid duration "${milliseconds}". Expected a number >= 0.\n`,
+        );
         process.exitCode = 1;
         return;
       }
@@ -149,7 +153,8 @@ export function registerConfig(program: Command): void {
     .description("Reset the stored update-check failure cooldown state")
     .action(async () => {
       try {
-        const { resetUpdateCooldown, UPDATE_CACHE_PATH } = await import("../lib/update-notifier.js");
+        const { resetUpdateCooldown, UPDATE_CACHE_PATH } =
+          await import("../lib/update-notifier.js");
         await resetUpdateCooldown();
         console.log(`Update cooldown state reset in ${UPDATE_CACHE_PATH}`);
       } catch (err) {

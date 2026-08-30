@@ -12,14 +12,19 @@ export function registerPack(program: Command): void {
       try {
         const manifest = await readSkillManifest(dir);
         const namespace = manifest.organization ?? manifest.author;
-        const defaultOut = path.join(process.cwd(), `${namespace}-${manifest.name}-${manifest.version}.skill`);
+        const defaultOut = path.join(
+          process.cwd(),
+          `${namespace}-${manifest.name}-${manifest.version}.skill`,
+        );
         const packagePath = await packSkill(dir, {
           outFile: options.out ? path.resolve(options.out) : defaultOut,
           extension: ".skill",
         });
         process.stdout.write(`Created package ${packagePath}\n`);
       } catch (err) {
-        process.stderr.write(`Error: cannot package skill from ${dir}: ${(err as Error).message}\n`);
+        process.stderr.write(
+          `Error: cannot package skill from ${dir}: ${(err as Error).message}\n`,
+        );
         process.exitCode = 1;
       }
     });

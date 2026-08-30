@@ -8,10 +8,12 @@ import { useTempDir } from "../helpers/fixtures.js";
 async function captureStderr<T>(fn: () => Promise<T>): Promise<{ result: T; messages: string[] }> {
   const messages: string[] = [];
   const origStderr = process.stderr.write.bind(process.stderr);
-  const spy = vi.spyOn(process.stderr, "write").mockImplementation((...args: Parameters<typeof origStderr>) => {
-    messages.push(String(args[0]));
-    return origStderr(...args);
-  });
+  const spy = vi
+    .spyOn(process.stderr, "write")
+    .mockImplementation((...args: Parameters<typeof origStderr>) => {
+      messages.push(String(args[0]));
+      return origStderr(...args);
+    });
 
   try {
     const result = await fn();
@@ -205,7 +207,7 @@ describe("local-scanner scanLocalSkills", () => {
       [
         "---",
         "name: bad-version",
-        'description: Invalid semver fixture',
+        "description: Invalid semver fixture",
         'version: "not-semver"',
         "author: fixture-author",
         "license: MIT",
@@ -232,7 +234,7 @@ describe("local-scanner scanLocalSkills", () => {
       [
         "---",
         "name: real-skill",
-        'description: Valid symlink target fixture',
+        "description: Valid symlink target fixture",
         'version: "1.0.0"',
         "author: fixture-author",
         "license: MIT",
@@ -246,7 +248,11 @@ describe("local-scanner scanLocalSkills", () => {
 
     const { result: results, messages } = await captureStderr(() => scanLocalSkills(tmpDir));
     expect(results).toHaveLength(0);
-    expect(messages.some((m) => m.includes("symlinked-skill") && m.includes("symlinks are not supported"))).toBe(true);
+    expect(
+      messages.some(
+        (m) => m.includes("symlinked-skill") && m.includes("symlinks are not supported"),
+      ),
+    ).toBe(true);
   });
 
   it("T006-symlink-file-skip: skips symlinked file entries (FR-016a)", async () => {

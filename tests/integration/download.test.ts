@@ -1,6 +1,5 @@
 import path from "node:path";
 import fs from "node:fs";
-import { spawnSync } from "node:child_process";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Command } from "commander";
 import { registerDownload } from "../../cli/src/commands/download.js";
@@ -9,7 +8,6 @@ import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
 import { StorageService } from "../../backend/src/services/storage.js";
 import { packSkill } from "../../cli/src/lib/packager.js";
-import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 import type { SkillManifest } from "../../backend/src/types/skill.js";
 import * as yaml from "js-yaml";
 import {
@@ -21,10 +19,6 @@ import {
   installSelectedSkills,
   reportOutcomes,
 } from "../../cli/src/lib/interactive-flow.js";
-
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
-const TSX_BIN = path.join(REPO_ROOT, "node_modules", ".bin", "tsx");
-const CLI_ENTRY = path.join(REPO_ROOT, "cli", "src", "index.ts");
 
 // ─── Mock interactive-flow.ts so @inquirer/prompts is never invoked ──────────
 // (Mocking a local transformed module is reliable in forks pool; mocking ESM
@@ -50,7 +44,7 @@ function parseSkillMd(content: string): { frontmatter: Record<string, unknown>; 
   }
 
   return {
-    frontmatter: ((yaml.load(match[1]) as Record<string, unknown> | null) ?? {}),
+    frontmatter: (yaml.load(match[1]) as Record<string, unknown> | null) ?? {},
     body: match[2],
   };
 }
@@ -1423,7 +1417,7 @@ describe("skillkit download — skills.local/ support (T015)", () => {
   /**
    * Set up a project dir with skills.local/<name>/ containing skill fixture files.
    */
-async function setupProjectWithLocalSkill(
+  async function setupProjectWithLocalSkill(
     tmpDir: string,
     skillName: string,
     extraFiles: Record<string, string> = {},
@@ -1445,16 +1439,10 @@ license: "MIT"
 
 Local skill for testing.
 `;
-    await fs.promises.writeFile(
-      path.join(skillDir, "SKILL.md"),
-      skillMdContent,
-    );
+    await fs.promises.writeFile(path.join(skillDir, "SKILL.md"), skillMdContent);
     // Write extra content files (can override SKILL.md if needed)
     for (const [filename, content] of Object.entries(extraFiles)) {
-      await fs.promises.writeFile(
-        path.join(skillDir, filename),
-        content,
-      );
+      await fs.promises.writeFile(path.join(skillDir, filename), content);
     }
     return skillDir;
   }
@@ -1536,7 +1524,7 @@ license: "MIT"
     // Modify local skill SKILL.md with different content (valid frontmatter)
     await fs.promises.writeFile(
       path.join(tmpDir, "skills.local", "my-tool", "SKILL.md"),
-      "---\nname: my-tool\norganization: local\nversion: \"2.0.0\"\ndescription: \"Updated local skill\"\nauthor: \"local\"\ntags: [\"local\"]\nlicense: \"MIT\"\n---\n\n# my-tool v2\n\nUpdated content.\n",
+      '---\nname: my-tool\norganization: local\nversion: "2.0.0"\ndescription: "Updated local skill"\nauthor: "local"\ntags: ["local"]\nlicense: "MIT"\n---\n\n# my-tool v2\n\nUpdated content.\n',
     );
 
     // Reinstall with --force

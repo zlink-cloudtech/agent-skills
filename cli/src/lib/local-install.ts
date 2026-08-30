@@ -88,7 +88,11 @@ async function readManifestFromDir(dir: string): Promise<SkillManifest> {
   } catch (err) {
     // Preserve the original error message if it's descriptive
     const msg = (err as Error).message;
-    if (msg.includes("missing required field") || msg.includes("not valid semver") || msg.includes("must match")) {
+    if (
+      msg.includes("missing required field") ||
+      msg.includes("not valid semver") ||
+      msg.includes("must match")
+    ) {
       throw err;
     }
     throw new Error(`Cannot read SKILL.md in ${dir}`);
@@ -106,7 +110,6 @@ async function readManifestFromTarball(tarballPath: string): Promise<SkillManife
       cwd: tmpDir,
       filter: (p: string) => path.basename(p) === "SKILL.md",
     });
-    const skillMdPath = path.join(tmpDir, "SKILL.md");
     try {
       return await readSkillManifest(tmpDir);
     } catch {

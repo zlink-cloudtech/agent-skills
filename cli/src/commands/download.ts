@@ -39,7 +39,11 @@ type DownloadOpts = {
   global?: boolean;
 };
 
-function getQualifiedSkillRef(manifest: { name: string; author: string; organization?: string }): string {
+function getQualifiedSkillRef(manifest: {
+  name: string;
+  author: string;
+  organization?: string;
+}): string {
   return `${manifest.organization ?? manifest.author}/${manifest.name}`;
 }
 

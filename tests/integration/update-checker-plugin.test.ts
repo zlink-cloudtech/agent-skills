@@ -139,7 +139,9 @@ describe("update-checker plugin framework", () => {
 
     expect(result.version).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(fetchSpy.mock.calls[0][0]).toContain("api.github.com/repos/zlink-cloudtech/agent-skills/releases/latest");
+    expect(fetchSpy.mock.calls[0][0]).toContain(
+      "api.github.com/repos/zlink-cloudtech/agent-skills/releases/latest",
+    );
   });
 });
 

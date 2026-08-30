@@ -1,5 +1,4 @@
 import path from "node:path";
-import fs from "node:fs";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { startMockServer } from "../helpers/mock-server.js";
 import { useTempDir, MOCK_SKILL_DIR } from "../helpers/fixtures.js";
@@ -32,7 +31,7 @@ describe("download count", () => {
     await storage.saveSkill({ ...rawManifest, version: "2.0.0" }, tarball);
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN="***";
+    process.env.REGISTRY_TOKEN = "***";
     server = await startMockServer();
   });
 

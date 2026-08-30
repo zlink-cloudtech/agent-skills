@@ -84,7 +84,11 @@ export function registerPublish(program: Command): void {
             const { parseSkillMd } = await import("../lib/skill-frontmatter.js");
             const parsed = parseSkillMd(raw);
             parsed.frontmatter.draft = false;
-            await fs.promises.writeFile(skillMdPath, renderSkillMd(parsed.frontmatter, parsed.body), "utf8");
+            await fs.promises.writeFile(
+              skillMdPath,
+              renderSkillMd(parsed.frontmatter, parsed.body),
+              "utf8",
+            );
           }
 
           process.stdout.write("Packing skill...\n");

@@ -23,10 +23,12 @@ export async function packSkill(dir: string, options: PackSkillOptions = {}): Pr
 
   const extension = options.extension ?? ".skill";
   const namespace = manifest.organization ?? manifest.author;
-  const tempFile = options.outFile ?? path.join(
-    os.tmpdir(),
-    `${namespace}-${manifest.name}-${manifest.version}-${crypto.randomBytes(4).toString("hex")}${extension}`,
-  );
+  const tempFile =
+    options.outFile ??
+    path.join(
+      os.tmpdir(),
+      `${namespace}-${manifest.name}-${manifest.version}-${crypto.randomBytes(4).toString("hex")}${extension}`,
+    );
   const fileList = manifest.files?.length ? manifest.files : await defaultFileList(dir);
 
   await tar.c(

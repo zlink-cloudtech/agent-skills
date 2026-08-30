@@ -1,7 +1,5 @@
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { Command } from "commander";
 import { registerConfig } from "../../cli/src/commands/config.js";
 import { readConfig, CONFIG_PATH } from "../../cli/src/lib/config-file.js";
@@ -553,7 +551,10 @@ describe("checkForUpdates — Plan B failure backoff", () => {
           cooldownDurationMs: shortDuration,
         });
       if (String(p) === UPDATE_CACHE_PATH)
-        return JSON.stringify({ failureCount: 1, lastFailureWarnAt: new Date(Date.now() - 10_000).toISOString() });
+        return JSON.stringify({
+          failureCount: 1,
+          lastFailureWarnAt: new Date(Date.now() - 10_000).toISOString(),
+        });
       throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
     });
     vi.spyOn(fs.promises, "writeFile").mockResolvedValue(undefined);
@@ -580,7 +581,11 @@ describe("checkForUpdates — Plan B failure backoff", () => {
       }),
     );
 
-    await writeUpdateCache({ failureCount: 0, lastFailureWarnAt: undefined, lastFailure: undefined });
+    await writeUpdateCache({
+      failureCount: 0,
+      lastFailureWarnAt: undefined,
+      lastFailure: undefined,
+    });
 
     const written = JSON.parse(writeSpy.mock.calls[0][1] as string) as Record<string, unknown>;
     expect(written.failureCount).toBe(0);
@@ -707,4 +712,3 @@ describe("readConfig env injection", () => {
     expect(config.env).toEqual({});
   });
 });
-

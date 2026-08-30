@@ -22,9 +22,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const ROOT_PACKAGE_JSON = path.join(REPO_ROOT, "package.json");
 const VERSION_FILE = path.join(REPO_ROOT, "VERSION");
-const BACKEND_PKG = path.join(REPO_ROOT, "backend", "package.json");
-const CLI_PKG = path.join(REPO_ROOT, "cli", "package.json");
-const CLI_INDEX = path.join(REPO_ROOT, "cli", "src", "index.ts");
 const CHART_YAML = path.join(REPO_ROOT, "charts", "skills-registry", "Chart.yaml");
 const LOCAL_SKILL_MANIFEST = path.join(
   REPO_ROOT,
@@ -109,12 +106,7 @@ function expectVersionState(fixtureRoot: string, version: string, buildNum: numb
   expect(readProgramVersion(path.join(fixtureRoot, "cli", "src", "index.ts"))).toBe(version);
   expect(
     readSkillManifestVersion(
-      path.join(
-        fixtureRoot,
-        "skills.local",
-        "skillkit-update-protocol-guide",
-        "SKILL.md",
-      ),
+      path.join(fixtureRoot, "skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
     ),
   ).toBe(version);
 
@@ -240,21 +232,17 @@ function fixtureEnv(fixtureRoot: string): NodeJS.ProcessEnv {
 }
 
 function runFixtureGit(fixtureRoot: string, args: string[]): void {
-  execFileSync(
-    "git",
-    ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args],
-    {
-      cwd: fixtureRoot,
-      env: {
-        ...process.env,
-        GIT_CONFIG_NOSYSTEM: "1",
-        HOME: fixtureRoot,
-        HUSKY: "0",
-        XDG_CONFIG_HOME: fixtureRoot,
-      },
-      stdio: "pipe",
+  execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], {
+    cwd: fixtureRoot,
+    env: {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      HOME: fixtureRoot,
+      HUSKY: "0",
+      XDG_CONFIG_HOME: fixtureRoot,
     },
-  );
+    stdio: "pipe",
+  });
 }
 
 function readFixtureGitStdout(fixtureRoot: string, args: string[]): string {
@@ -409,9 +397,7 @@ describe("version consistency across manifests", () => {
 describe("patch version bump", () => {
   it("creates a [skip ci] release-style commit for local version bumps", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const expectedVersion = bumpPatch(
-      readVersionFile(path.join(fixtureRoot, "VERSION")).version,
-    );
+    const expectedVersion = bumpPatch(readVersionFile(path.join(fixtureRoot, "VERSION")).version);
     const expectedBuildNum = readBuildNum(path.join(fixtureRoot, "VERSION")) + 1;
 
     initializeFixtureGitRepo(fixtureRoot);
@@ -630,14 +616,10 @@ describe("dev version workflow", () => {
       "HEAD",
     ])}`;
 
-    const output = execFileSync(
-      "bash",
-      [path.join(fixtureRoot, "scripts", "version.sh"), "dev"],
-      {
-        cwd: fixtureRoot,
-        stdio: "pipe",
-      },
-    )
+    const output = execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "dev"], {
+      cwd: fixtureRoot,
+      stdio: "pipe",
+    })
       .toString()
       .trim();
 
@@ -670,15 +652,11 @@ describe("dev version workflow", () => {
     installFakePnpm(fixtureRoot);
 
     expect(() =>
-      execFileSync(
-        "bash",
-        [path.join(fixtureRoot, "scripts", "build-dev-image.sh"), "--push"],
-        {
-          cwd: fixtureRoot,
-          env: fixtureEnv(fixtureRoot),
-          stdio: "pipe",
-        },
-      ),
+      execFileSync("bash", [path.join(fixtureRoot, "scripts", "build-dev-image.sh"), "--push"], {
+        cwd: fixtureRoot,
+        env: fixtureEnv(fixtureRoot),
+        stdio: "pipe",
+      }),
     ).toThrow(/registry/i);
   });
 

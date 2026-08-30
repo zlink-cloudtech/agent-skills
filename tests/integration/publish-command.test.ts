@@ -17,7 +17,7 @@ function parseSkillMd(content: string): { frontmatter: Record<string, unknown>; 
   }
 
   return {
-    frontmatter: ((yaml.load(match[1]) as Record<string, unknown> | null) ?? {}),
+    frontmatter: (yaml.load(match[1]) as Record<string, unknown> | null) ?? {},
     body: match[2],
   };
 }
@@ -50,7 +50,10 @@ async function createDefaultUploadFixture(baseDir: string): Promise<string> {
   });
 }
 
-async function createPackageFixture(skillDir: string, extension: ".skill" | ".tgz"): Promise<string> {
+async function createPackageFixture(
+  skillDir: string,
+  extension: ".skill" | ".tgz",
+): Promise<string> {
   return packSkill(skillDir, { extension });
 }
 
@@ -72,10 +75,10 @@ describe("skillkit publish", () => {
     storageDir = path.join(tmpDir, "storage");
 
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN="***";
+    process.env.REGISTRY_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN="***";
+    process.env.SKILLKIT_TOKEN = "***";
   });
 
   afterEach(async () => {
@@ -215,6 +218,9 @@ describe("skillkit publish", () => {
       checkUpdates: false,
       releaseToken: "",
       updateProtocol: "github-release",
+      cooldownEnabled: true,
+      cooldownFailureThreshold: 3,
+      cooldownDurationMs: 24 * 60 * 60 * 1000,
       env: {},
     });
   });
@@ -252,6 +258,9 @@ describe("skillkit publish", () => {
       checkUpdates: false,
       releaseToken: "",
       updateProtocol: "github-release",
+      cooldownEnabled: true,
+      cooldownFailureThreshold: 3,
+      cooldownDurationMs: 24 * 60 * 60 * 1000,
       env: {},
     });
 

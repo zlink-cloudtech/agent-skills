@@ -12,7 +12,11 @@ import { readSkillManifest } from "../lib/skill-frontmatter.js";
 
 const NAME_REGEX = /^[a-z0-9_-]+$/;
 
-function getQualifiedSkillRef(manifest: SkillManifest): { namespace: string; name: string; ref: string } {
+function getQualifiedSkillRef(manifest: SkillManifest): {
+  namespace: string;
+  name: string;
+  ref: string;
+} {
   const namespace = manifest.organization ?? manifest.author;
   return {
     namespace,
@@ -75,7 +79,14 @@ export function createSkillsRouter(storage: StorageService, upload: multer.Multe
       }
 
       // Validate required fields
-      const REQUIRED_FIELDS = ["name", "version", "description", "author", "tags", "license"] as const;
+      const REQUIRED_FIELDS = [
+        "name",
+        "version",
+        "description",
+        "author",
+        "tags",
+        "license",
+      ] as const;
       for (const field of REQUIRED_FIELDS) {
         if (manifest[field] == null) {
           res.status(400).json({ error: `SKILL.md is missing required field: ${field}` });

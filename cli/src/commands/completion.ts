@@ -273,9 +273,7 @@ export function registerCompletion(program: Command): void {
           process.stdout.write(BASH_COMPLETION);
           break;
         default:
-          process.stderr.write(
-            `Error: unsupported shell '${shell}'. Supported shells: bash\n`,
-          );
+          process.stderr.write(`Error: unsupported shell '${shell}'. Supported shells: bash\n`);
           process.exitCode = 1;
       }
     });

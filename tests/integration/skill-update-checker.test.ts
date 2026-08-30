@@ -84,6 +84,9 @@ function mockConfig(registry: string, checkUpdates = true) {
     registry,
     releaseToken: "",
     updateProtocol: "github-release",
+    cooldownEnabled: true,
+    cooldownFailureThreshold: 3,
+    cooldownDurationMs: 24 * 60 * 60 * 1000,
     env: {},
   } satisfies Required<CliConfig>);
 }

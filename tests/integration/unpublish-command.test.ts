@@ -24,10 +24,10 @@ describe("skillkit unpublish", () => {
     const tmpDir = getPath();
     storageDir = path.join(tmpDir, "storage");
     process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN="***";
+    process.env.REGISTRY_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
-    process.env.SKILLKIT_TOKEN="***";
+    process.env.SKILLKIT_TOKEN = "***";
   });
 
   afterEach(async () => {
@@ -113,6 +113,9 @@ describe("skillkit unpublish", () => {
       checkUpdates: true,
       releaseToken: "",
       updateProtocol: "github-release",
+      cooldownEnabled: true,
+      cooldownFailureThreshold: 3,
+      cooldownDurationMs: 24 * 60 * 60 * 1000,
       env: {},
     });
 

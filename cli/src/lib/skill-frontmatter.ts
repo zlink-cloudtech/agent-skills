@@ -77,7 +77,7 @@ export async function readSkillManifest(skillDir: string): Promise<SkillManifest
     throw new Error(`Cannot read SKILL.md in ${skillDir}`);
   }
 
-  const [frontmatter, _body] = parseYamlFrontmatter(raw);
+  const [frontmatter] = parseYamlFrontmatter(raw);
   if (Object.keys(frontmatter).length === 0) {
     throw new Error("SKILL.md does not contain valid YAML frontmatter");
   }
@@ -115,7 +115,8 @@ export async function readSkillManifest(skillDir: string): Promise<SkillManifest
   for (const { field, label } of required) {
     const value = (frontmatter as Record<string, unknown>)[field];
     const isMissingDescription = field === "description" && typeof value !== "string";
-    const isMissingRequiredText = field !== "description" && (typeof value !== "string" || value.trim() === "");
+    const isMissingRequiredText =
+      field !== "description" && (typeof value !== "string" || value.trim() === "");
     if (isMissingDescription || isMissingRequiredText) {
       throw new Error(`SKILL.md frontmatter is missing required field: ${label}`);
     }
@@ -185,7 +186,10 @@ export async function tryReadSkillManifest(skillDir: string): Promise<SkillManif
  * Parse SKILL.md content into frontmatter and body.
  * Exported for use in upload command to rewrite draft status.
  */
-export function parseSkillMd(content: string): { frontmatter: Record<string, unknown>; body: string } {
+export function parseSkillMd(content: string): {
+  frontmatter: Record<string, unknown>;
+  body: string;
+} {
   const [fm, body] = parseYamlFrontmatter(content);
   return { frontmatter: fm, body };
 }

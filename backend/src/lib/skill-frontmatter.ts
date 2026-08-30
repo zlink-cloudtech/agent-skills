@@ -69,7 +69,8 @@ export async function readSkillManifest(dir: string): Promise<SkillManifest> {
   for (const { field, label } of required) {
     const value = manifest[field];
     const isMissingDescription = field === "description" && typeof value !== "string";
-    const isMissingRequiredText = field !== "description" && (typeof value !== "string" || value.trim() === "");
+    const isMissingRequiredText =
+      field !== "description" && (typeof value !== "string" || value.trim() === "");
     if (isMissingDescription || isMissingRequiredText) {
       throw new Error(`SKILL.md frontmatter is missing required field: ${label}`);
     }
@@ -79,7 +80,10 @@ export async function readSkillManifest(dir: string): Promise<SkillManifest> {
     throw new Error(`SKILL.md name "${String(name)}" must match ^[a-z0-9_-]+$`);
   }
 
-  if (organization != null && (typeof organization !== "string" || !ORGANIZATION_REGEX.test(organization))) {
+  if (
+    organization != null &&
+    (typeof organization !== "string" || !ORGANIZATION_REGEX.test(organization))
+  ) {
     throw new Error(`SKILL.md organization "${String(organization)}" must match ^[a-z0-9_-]+$`);
   }
 
