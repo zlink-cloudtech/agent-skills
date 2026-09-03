@@ -20,7 +20,7 @@ import "./lib/update-checker-npm-registry.js";
 
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("1.1.4");
+program.name("skillkit").description("Agent skills package manager").version("1.2.0");
 
 registerDownload(program);
 registerPublish(program);
