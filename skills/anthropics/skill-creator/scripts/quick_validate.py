@@ -8,9 +8,7 @@ level; `organization`, `author`, `version`, `homepage`, `tags`, `files`, and
 """
 
 import sys
-import os
 import re
-import yaml
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -22,6 +20,292 @@ SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?
 ALLOWED_TOP_LEVEL = {'name', 'description', 'license', 'metadata'}
 REQUIRED_TOP_LEVEL = ('name', 'description', 'license')
 REQUIRED_METADATA = ('organization', 'author', 'version', 'homepage')
+
+# ---------------------------------------------------------------------------
+# Minimal YAML frontmatter parser (standard library only)
+#
+# Frontmatter is a small, regular subset of YAML, so it is parsed here instead
+# of requiring PyYAML: the gate has to run on bare runners, containers, and
+# developer machines with nothing installed. Supported shapes are mappings,
+# block and flow sequences, quoted and plain scalars, booleans, numbers, null,
+# block scalars (| and >) and comments. Anchors, tags, multi-document input and
+# multi-line plain scalars are intentionally not supported.
+# ---------------------------------------------------------------------------
+
+NULL_TOKENS = {'null', '~'}
+TRUE_TOKENS = {'true', 'yes', 'on'}
+FALSE_TOKENS = {'false', 'no', 'off'}
+
+DOUBLE_QUOTE_ESCAPES = {
+    'n': '\n',
+    't': '\t',
+    'r': '\r',
+    '"': '"',
+    '\\': '\\',
+    '/': '/',
+}
+
+
+class FrontmatterError(ValueError):
+    """Raised when the frontmatter block cannot be parsed."""
+
+
+def find_comment_start(text):
+    """Index of a trailing comment marker outside quotes, or -1."""
+    in_single = False
+    in_double = False
+    for index, char in enumerate(text):
+        if char == "'" and not in_double:
+            in_single = not in_single
+        elif char == '"' and not in_single:
+            in_double = not in_double
+        elif char == '#' and not in_single and not in_double:
+            if index == 0 or text[index - 1] in ' \t':
+                return index
+    return -1
+
+
+def strip_comment(text):
+    marker = find_comment_start(text)
+    return (text if marker < 0 else text[:marker]).rstrip()
+
+
+def split_flow_items(text):
+    """Split the inside of a flow collection on top-level commas."""
+    items = []
+    current = []
+    depth = 0
+    in_single = False
+    in_double = False
+    for char in text:
+        if char == "'" and not in_double:
+            in_single = not in_single
+        elif char == '"' and not in_single:
+            in_double = not in_double
+        elif not in_single and not in_double:
+            if char in '[{':
+                depth += 1
+            elif char in ']}':
+                depth -= 1
+            elif char == ',' and depth == 0:
+                items.append(''.join(current))
+                current = []
+                continue
+        current.append(char)
+    remainder = ''.join(current)
+    if remainder.strip():
+        items.append(remainder)
+    return items
+
+
+def parse_quoted(text):
+    """Parse a single- or double-quoted scalar."""
+    if text[0] == "'":
+        return text[1:-1].replace("''", "'")
+    body = text[1:-1]
+    out = []
+    index = 0
+    while index < len(body):
+        char = body[index]
+        if char == '\\' and index + 1 < len(body):
+            index += 1
+            out.append(DOUBLE_QUOTE_ESCAPES.get(body[index], body[index]))
+        else:
+            out.append(char)
+        index += 1
+    return ''.join(out)
+
+
+def parse_scalar(text):
+    """Parse a one-line scalar value."""
+    value = strip_comment(text).strip()
+    if not value:
+        return None
+    if len(value) >= 2 and value[0] in '"\'' and value[-1] == value[0]:
+        return parse_quoted(value)
+    if value.startswith('[') and value.endswith(']'):
+        return [parse_scalar(item) for item in split_flow_items(value[1:-1])]
+    if value.startswith('{') and value.endswith('}'):
+        mapping = {}
+        for item in split_flow_items(value[1:-1]):
+            if ':' not in item:
+                raise FrontmatterError(f"invalid flow mapping entry: {item.strip()!r}")
+            key, item_value = item.split(':', 1)
+            mapping[str(parse_scalar(key))] = parse_scalar(item_value)
+        return mapping
+    lowered = value.lower()
+    if lowered in NULL_TOKENS:
+        return None
+    if lowered in TRUE_TOKENS:
+        return True
+    if lowered in FALSE_TOKENS:
+        return False
+    if re.fullmatch(r'[-+]?\d+', value):
+        return int(value)
+    if re.fullmatch(r'[-+]?(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?', value):
+        return float(value)
+    return value
+
+
+class FrontmatterParser:
+    """Indentation-driven parser for one frontmatter block."""
+
+    def __init__(self, text):
+        normalized = text.replace('\r\n', '\n').replace('\r', '\n')
+        self.lines = normalized.split('\n')
+        self.index = 0
+
+    # -- helpers ---------------------------------------------------------
+    def indentation(self, line):
+        stripped = line.lstrip(' ')
+        indent = len(line) - len(stripped)
+        if stripped.startswith('\t') or (indent and '\t' in line[:indent + 1]):
+            raise FrontmatterError("tabs are not allowed for indentation")
+        return indent
+
+    def peek(self):
+        while self.index < len(self.lines):
+            line = self.lines[self.index]
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                self.index += 1
+                continue
+            return self.indentation(line), stripped
+        return None
+
+    @staticmethod
+    def is_sequence_item(stripped):
+        return stripped == '-' or stripped.startswith('- ')
+
+    @staticmethod
+    def looks_like_mapping_item(text):
+        if text[0] in '"\'':
+            return False
+        return re.match(r'^[^:\s][^:]*:(\s|$)', text) is not None
+
+    # -- grammar ---------------------------------------------------------
+    def parse(self):
+        peeked = self.peek()
+        if peeked is None:
+            return {}
+        indent, stripped = peeked
+        if indent:
+            raise FrontmatterError(f"unexpected indentation at {stripped!r}")
+        if self.is_sequence_item(stripped):
+            raise FrontmatterError("frontmatter must be a mapping, got a sequence")
+        return self.parse_mapping(indent)
+
+    def parse_mapping(self, indent):
+        mapping = {}
+        while True:
+            peeked = self.peek()
+            if peeked is None:
+                break
+            current, stripped = peeked
+            if current < indent:
+                break
+            if current > indent:
+                raise FrontmatterError(f"unexpected indentation at {stripped!r}")
+            if self.is_sequence_item(stripped):
+                break
+            if ':' not in stripped:
+                raise FrontmatterError(f"expected 'key: value', got {stripped!r}")
+            key_text, rest = stripped.split(':', 1)
+            key = parse_scalar(key_text)
+            if isinstance(key, (list, dict)) or key is None:
+                raise FrontmatterError(f"invalid key {key_text.strip()!r}")
+            self.index += 1
+            mapping[str(key)] = self.parse_value(indent, rest)
+        return mapping
+
+    def parse_value(self, indent, rest):
+        text = strip_comment(rest).strip()
+        if text.startswith(('|', '>')):
+            return self.parse_block_scalar(indent, text)
+        if text:
+            return parse_scalar(text)
+        peeked = self.peek()
+        if peeked is None or peeked[0] <= indent:
+            return None
+        child_indent, stripped = peeked
+        if self.is_sequence_item(stripped):
+            return self.parse_sequence(child_indent)
+        return self.parse_mapping(child_indent)
+
+    def parse_sequence(self, indent):
+        items = []
+        while True:
+            peeked = self.peek()
+            if peeked is None:
+                break
+            current, stripped = peeked
+            if current != indent or not self.is_sequence_item(stripped):
+                if current > indent:
+                    raise FrontmatterError(f"unexpected indentation at {stripped!r}")
+                break
+            self.index += 1
+            item_text = strip_comment(stripped[1:].strip())
+            if not item_text:
+                peeked = self.peek()
+                if peeked is not None and peeked[0] > indent:
+                    items.append(self.parse_mapping(peeked[0]))
+                else:
+                    items.append(None)
+                continue
+            if self.looks_like_mapping_item(item_text):
+                key_text, rest = item_text.split(':', 1)
+                item_map = {str(parse_scalar(key_text)): self.parse_value(indent, rest)}
+                peeked = self.peek()
+                if peeked is not None and peeked[0] > indent:
+                    item_map.update(self.parse_mapping(peeked[0]))
+                items.append(item_map)
+                continue
+            items.append(parse_scalar(item_text))
+        return items
+
+    def parse_block_scalar(self, indent, indicator):
+        style = indicator[0]
+        chomp = indicator[1:2]
+        collected = []
+        block_indent = None
+        while self.index < len(self.lines):
+            line = self.lines[self.index]
+            if not line.strip():
+                collected.append('')
+                self.index += 1
+                continue
+            current = self.indentation(line)
+            if current <= indent:
+                break
+            if block_indent is None:
+                block_indent = current
+            collected.append(line[block_indent:] if len(line) > block_indent else '')
+            self.index += 1
+        if style == '>':
+            folded = []
+            for line in collected:
+                if not line:
+                    folded.append('\n')
+                elif folded and not folded[-1].endswith('\n'):
+                    folded.append(' ' + line)
+                else:
+                    folded.append(line)
+            text = ''.join(folded)
+        else:
+            text = '\n'.join(collected)
+        text = text.rstrip('\n')
+        if not text.strip():
+            return ''
+        if chomp == '-':
+            return text
+        if chomp == '+':
+            return text + '\n'
+        return text + '\n'
+
+
+def parse_frontmatter(text):
+    """Parse a SKILL.md frontmatter block into a dictionary."""
+    return FrontmatterParser(text).parse()
 
 
 def validate_skill(skill_path):
@@ -39,18 +323,18 @@ def validate_skill(skill_path):
         return False, "No YAML frontmatter found"
 
     # Extract frontmatter
-    match = re.match(r'^---\n(.*?)\n---', content, re.DOTALL)
+    match = re.match(r'^---\r?\n(.*?)\r?\n---', content, re.DOTALL)
     if not match:
         return False, "Invalid frontmatter format"
 
     frontmatter_text = match.group(1)
 
-    # Parse YAML frontmatter
+    # Parse YAML frontmatter with the bundled stdlib-only parser
     try:
-        frontmatter = yaml.safe_load(frontmatter_text)
+        frontmatter = parse_frontmatter(frontmatter_text)
         if not isinstance(frontmatter, dict):
             return False, "Frontmatter must be a YAML dictionary"
-    except yaml.YAMLError as e:
+    except FrontmatterError as e:
         return False, f"Invalid YAML in frontmatter: {e}"
 
     # Only name, description, license, and metadata may sit at the top level.

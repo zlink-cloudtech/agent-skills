@@ -5,7 +5,7 @@ license: Complete terms in LICENSE.txt
 metadata:
   organization: anthropics
   author: zlink-cloudtech
-  version: "2.4.0"
+  version: "2.4.1"
   homepage: https://github.com/anthropics/skills
   tags:
     - skill
@@ -227,7 +227,7 @@ For updates to an existing skill:
 - Keep any already-correct metadata.
 - Collect only the missing, malformed, or ambiguous fields before editing.
 
-Use `scripts/check_metadata.py <path-to-SKILL.md-or-skill-dir>` for a deterministic gate on frontmatter completeness. If the script reports missing or malformed metadata, fix those gaps before continuing.
+Use `scripts/check_metadata.py <path-to-SKILL.md-or-skill-dir>` for a deterministic gate on frontmatter completeness. If the script reports missing or malformed metadata, fix those gaps before continuing. Both bundled validators (`check_metadata.py` and `quick_validate.py`) run on the Python standard library alone, so no `pip install` is needed on a fresh machine or CI runner.
 
 ### Step 2: Plan Reusable Contents
 
@@ -361,7 +361,7 @@ Consult these reference guides based on your skill's needs:
 1. Use the skill on a realistic task
 2. Verify Agents produces correct output
 3. Check for gaps or misinterpretations
-4. If the skill depends on structured frontmatter, run `scripts/check_metadata.py` and verify it reports either a clean pass or specific missing metadata to fix
+4. If the skill depends on structured frontmatter, run `scripts/check_metadata.py` and `scripts/quick_validate.py` and verify they report either a clean pass or specific missing metadata to fix
 
 **For discipline-enforcing skills**, testing is more rigorous. Use the RED-GREEN-REFACTOR cycle adapted from TDD:
 - **RED**: Run pressure scenarios WITHOUT the skill — document exact failures and rationalizations

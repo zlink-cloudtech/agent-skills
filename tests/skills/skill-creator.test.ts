@@ -77,6 +77,39 @@ function runCheckMetadata(target: string) {
   });
 }
 
+const REPO_ROOT = path.resolve(__dirname, "../..");
+
+/** Write a literal SKILL.md into a temp skill directory. */
+function writeSkillMd(lines: string[]): string {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-test-"));
+  tempDirs.push(tempDir);
+  fs.writeFileSync(path.join(tempDir, "SKILL.md"), `${lines.join("\n")}\n`);
+  return tempDir;
+}
+
+/** Every skill directory in the repository, published and project-local. */
+function listRepoSkillDirs(): string[] {
+  const skillDirs: string[] = [];
+  for (const root of ["skills", "skills.local"]) {
+    const rootPath = path.join(REPO_ROOT, root);
+    if (!fs.existsSync(rootPath)) continue;
+    for (const entry of fs.readdirSync(rootPath, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const entryPath = path.join(rootPath, entry.name);
+      if (fs.existsSync(path.join(entryPath, "SKILL.md"))) {
+        skillDirs.push(entryPath);
+        continue;
+      }
+      for (const child of fs.readdirSync(entryPath, { withFileTypes: true })) {
+        if (!child.isDirectory()) continue;
+        const childPath = path.join(entryPath, child.name);
+        if (fs.existsSync(path.join(childPath, "SKILL.md"))) skillDirs.push(childPath);
+      }
+    }
+  }
+  return skillDirs.sort();
+}
+
 // ---------------------------------------------------------------------------
 // Structure
 // ---------------------------------------------------------------------------
@@ -571,6 +604,12 @@ describe("skill-creator: reference integrity", () => {
 });
 
 describe("skill-creator: bundled scripts", () => {
+  afterEach(() => {
+    for (const tempDir of tempDirs.splice(0)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it("includes a metadata validation helper script", () => {
     expect(fs.existsSync(METADATA_CHECK_PATH)).toBe(true);
   });
@@ -682,5 +721,105 @@ describe("skill-creator: bundled scripts", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("Tags must be an array of non-empty strings");
+  });
+
+  it("quick_validate parses folded scalars, flow sequences, and comments without third-party YAML", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: yaml-shapes",
+      "description: >-",
+      "  Use when the frontmatter mixes folded descriptions",
+      "  and flow-style sequences.",
+      "license: MIT",
+      "metadata:  # canonical metadata block",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/yaml-shapes  # trailing comment",
+      '  tags: [workflow, "validation"]',
+      "  files:",
+      "    - references/workflows.md",
+      "  draft: false",
+      "---",
+      "# Body",
+    ]);
+
+    const result = runQuickValidate(tempDir);
+
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+  });
+
+  it("quick_validate reads unquoted boolean tokens as booleans", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: boolean-tokens",
+      "description: Use when draft is written as a plain boolean token.",
+      "license: MIT",
+      "metadata:",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/boolean-tokens",
+      "  draft: no",
+      "---",
+      "# Body",
+    ]);
+
+    const result = runQuickValidate(tempDir);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+  });
+
+  it("quick_validate rejects quoted draft values", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: quoted-draft",
+      "description: Use when draft is quoted and therefore a string.",
+      "license: MIT",
+      "metadata:",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/quoted-draft",
+      '  draft: "true"',
+      "---",
+      "# Body",
+    ]);
+
+    const result = runQuickValidate(tempDir);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Draft must be a boolean");
+  });
+
+  it("quick_validate reports unparseable frontmatter instead of crashing", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: broken-frontmatter",
+      "this line has no colon separator",
+      "---",
+      "# Body",
+    ]);
+
+    const result = runQuickValidate(tempDir);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Invalid YAML in frontmatter");
+    expect(result.stdout.trim().split("\n").length).toBe(1);
+  });
+
+  it("quick_validate accepts every skill manifest in the repository", () => {
+    const failures = listRepoSkillDirs()
+      .map((skillDir) => ({ skillDir, result: runQuickValidate(skillDir) }))
+      .filter(({ result }) => result.status !== 0)
+      .map(
+        ({ skillDir, result }) =>
+          `${path.relative(REPO_ROOT, skillDir)}: ${result.stdout.trim()}${result.stderr.trim()}`,
+      );
+
+    expect(failures).toEqual([]);
   });
 });
