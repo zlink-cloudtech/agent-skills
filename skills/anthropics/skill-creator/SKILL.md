@@ -1,18 +1,18 @@
 ---
 name: skill-creator
-organization: anthropics
 description: Creates and improves AI agent skills with specialized knowledge, workflows, or tool integrations. Use when (1) creating a new skill from scratch, (2) updating or iterating on an existing skill, (3) writing SKILL.md frontmatter and description for discoverability, (4) deciding how to structure scripts, references, and assets for context efficiency, (5) testing or bulletproofing a discipline-enforcing skill against rationalization, or (6) packaging a skill for distribution.
-version: "2.2.0"
-author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
 metadata:
-    hermes:
-        tags:
-            - skill
-            - development
-            - guide
-            - integration
-            - agents
+  organization: anthropics
+  author: zlink-cloudtech
+  version: "2.4.0"
+  homepage: https://github.com/anthropics/skills
+  tags:
+    - skill
+    - development
+    - guide
+    - integration
+    - agents
 ---
 
 # Skill Creator
@@ -103,9 +103,11 @@ Every skill consists of a required SKILL.md file and optional bundled resources:
 ```
 skill-name/
 ├── SKILL.md (required)
-│   ├── YAML frontmatter metadata (required)
-│   │   ├── name: (required)
-│   │   └── description: (required)
+│   ├── YAML frontmatter (required)
+│   │   ├── name: (required, top level)
+│   │   ├── description: (required, top level)
+│   │   ├── license: (required, top level)
+│   │   └── metadata: (required fields: organization, author, version, homepage)
 │   └── Markdown instructions (required)
 └── Bundled Resources (optional)
     ├── scripts/          - Executable code (Python/Bash/etc.)
@@ -117,7 +119,7 @@ skill-name/
 
 Every SKILL.md consists of:
 
-- **Frontmatter** (YAML): Contains `name` and `description` fields. These are the only fields that Claude reads to determine when the skill gets used, thus it is very important to be clear and comprehensive in describing what the skill is, and when it should be used.
+- **Frontmatter** (YAML): Contains `name`, `description`, and `license` at the top level, plus a `metadata` mapping for everything else (`organization`, `author`, `version`, `homepage`, `tags`, `files`, `draft`). Agents read `name` and `description` to decide when the skill applies, so it is very important to be clear and comprehensive in describing what the skill is and when it should be used.
 - **Body** (Markdown): Instructions and guidance for using the skill. Only loaded AFTER the skill triggers (if at all).
 
 #### Bundled Resources (optional)
@@ -211,12 +213,13 @@ If required metadata is missing or ambiguous, stop and collect it before creatin
 This gate applies to both new skills and updates to existing, non-compliant skills.
 
 Minimum required information to collect:
-- `name` - plain skill slug, not `organization/name`
-- `description` - trigger conditions only
-- `organization` - owning namespace or organization
-- `author` - author or maintainer attribution
-- `version` - semver for the skill release
-- `license` - license string required by the manifest
+- `name` (top level) - plain skill slug, not `organization/name`
+- `description` (top level) - trigger conditions only
+- `license` (top level) - license string required by the manifest
+- `metadata.organization` - owning namespace or organization
+- `metadata.author` - author or maintainer attribution
+- `metadata.version` - semver for the skill release
+- `metadata.homepage` - canonical absolute http(s) URL for the skill or its project
 - `skill goal / scenario` - what problem the skill solves and when it should trigger
 
 For updates to an existing skill:
@@ -293,16 +296,28 @@ description: Use when executing plans - dispatches subagent per task with code r
 
 **Self-check before moving on:** Read each sentence in your description and ask: "Does this describe WHEN to use the skill (good) or HOW it works / what it covers (bad)?" Delete any sentence that answers "how" or "what it covers".
 
-Preferred frontmatter shape:
+Preferred frontmatter shape (only `name`, `description`, and `license` sit at the top level):
 
 ```yaml
+---
 name: skill-name
-organization: owning-org
 description: Trigger conditions only. Use when...
-version: "1.0.0"
-author: maintainer-or-author
 license: SPDX-or-project-license
+metadata:
+  organization: owning-org
+  author: maintainer-or-author
+  version: "1.0.0"
+  homepage: https://github.com/owning-org/skill-name
+  tags:
+    - keyword
+  draft: false
+---
 ```
+
+`metadata.homepage` is required. It must be an absolute `http` or `https` URL;
+`skillkit publish` rejects manifests without it. Legacy manifests that keep these
+fields at the top level are still readable, but new and updated skills must use the
+nested `metadata` form.
 
 Check `name` again before moving on: it must be a plain slug, not a qualified ref. Put the namespace in `organization`.
 

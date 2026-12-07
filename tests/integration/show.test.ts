@@ -79,6 +79,7 @@ describe("skillkit show", () => {
     expect(output).toMatch(/Mock skill for integration testing/);
     expect(output).toMatch(/anthropics/);
     expect(output).toMatch(/testing/); // tag from SKILL.md frontmatter
+    expect(output).toMatch(/Homepage: https:\/\/example\.com\/mock-skill/);
   });
 
   it("AC4: shows specific version detail and SKILL.md preview when @version supplied", async () => {
@@ -87,6 +88,7 @@ describe("skillkit show", () => {
     expect(output).toMatch(/1\.0\.0/);
     expect(output).toMatch(/Mock skill for integration testing/);
     expect(output).toMatch(/anthropics/);
+    expect(output).toMatch(/Homepage: https:\/\/example\.com\/mock-skill/);
     // First 50 lines of SKILL.md content must appear in preview
     expect(output).toMatch(/Mock Skill|Mock skill used in integration tests/i);
   });
@@ -167,12 +169,15 @@ describe("skillkit show — local skill support (T030)", () => {
       path.join(skillDir, "SKILL.md"),
       `---
 name: ${name}
-organization: local
-version: "1.0.0"
 description: "Local ${name} skill"
-author: "local"
-tags: ["local-tag"]
 license: "MIT"
+metadata:
+  organization: local
+  author: "local"
+  version: "1.0.0"
+  tags:
+    - "local-tag"
+  homepage: "https://example.com/${name}"
 ---
 
 # ${name}
@@ -195,6 +200,7 @@ Local skill.
     expect(output).toMatch(/1\.0\.0/);
     expect(output).toMatch(/Location:/i);
     expect(output).toMatch(/skills\.local/);
+    expect(output).toMatch(/Homepage: https:\/\/example\.com\/my-local-tool/);
     expect(process.exitCode).toBeUndefined();
   });
 

@@ -2,7 +2,11 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import semver from "semver";
-import { readSkillManifest } from "../lib/skill-frontmatter.js";
+import {
+  normalizeMetadata,
+  parseFrontmatter,
+  readSkillManifest,
+} from "../lib/skill-frontmatter.js";
 import type { SkillManifest, SkillSummary, SkillVersion } from "../types/skill.js";
 
 /** On-disk manifest includes sha256 + publishedAt written at upload time. */
@@ -91,6 +95,7 @@ export class StorageService {
           description: latest.description,
           author: latest.author,
           tags: latest.tags,
+          homepage: latest.homepage,
           downloads: totalDownloads,
         });
       }
@@ -244,6 +249,7 @@ export class StorageService {
           author: m.author,
           tags: m.tags ?? [],
           license: m.license,
+          homepage: m.homepage,
           publishedAt: m.publishedAt ?? new Date().toISOString(),
           downloads: counts[m.version] ?? 0,
         });
@@ -270,60 +276,62 @@ async function computeFileSha256(filePath: string): Promise<string> {
 async function readStoredManifest(dir: string): Promise<StoredManifest> {
   const manifest = await readSkillManifest(dir);
   const raw = await fs.promises.readFile(path.join(dir, "SKILL.md"), "utf8");
-  const sha256 = readQuotedFrontmatterField(raw, "sha256");
-  const publishedAt = readQuotedFrontmatterField(raw, "publishedAt");
+  const frontmatter = parseFrontmatter(raw);
+  if (!frontmatter) {
+    throw new Error("SKILL.md does not contain valid YAML frontmatter");
+  }
+  const metadata = normalizeMetadata(frontmatter.metadata);
 
   return {
     ...manifest,
-    sha256,
-    publishedAt,
+    sha256: requireStoredField(metadata.sha256 ?? frontmatter.sha256, "sha256"),
+    publishedAt: requireStoredField(metadata.publishedAt ?? frontmatter.publishedAt, "publishedAt"),
   };
 }
 
-function readQuotedFrontmatterField(content: string, field: string): string {
-  const match = content.match(new RegExp(`^${field}:\\s*(.+)$`, "m"));
-  if (!match) {
+/** Read a registry-managed field, preferring the canonical nested location. */
+function requireStoredField(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.trim() === "") {
     throw new Error(`SKILL.md is missing required stored field: ${field}`);
   }
-
-  const rawValue = match[1].trim();
-  if (rawValue.startsWith('"')) {
-    return JSON.parse(rawValue) as string;
-  }
-
-  if (rawValue.startsWith("'") && rawValue.endsWith("'")) {
-    return rawValue.slice(1, -1);
-  }
-
-  return rawValue;
+  return value;
 }
 
 function serializeStoredManifest(manifest: StoredManifest): string {
   const lines = [
     "---",
     `name: ${JSON.stringify(manifest.name)}`,
-    `version: ${JSON.stringify(manifest.version)}`,
     `description: ${JSON.stringify(manifest.description)}`,
-    `author: ${JSON.stringify(manifest.author)}`,
-    `tags: ${JSON.stringify(manifest.tags)}`,
     `license: ${JSON.stringify(manifest.license)}`,
+    "metadata:",
   ];
 
   if (manifest.organization) {
-    lines.push(`organization: ${JSON.stringify(manifest.organization)}`);
-  }
-
-  if (manifest.files) {
-    lines.push(`files: ${JSON.stringify(manifest.files)}`);
-  }
-
-  if (manifest.draft !== undefined) {
-    lines.push(`draft: ${String(manifest.draft)}`);
+    lines.push(`  organization: ${JSON.stringify(manifest.organization)}`);
   }
 
   lines.push(
-    `sha256: ${JSON.stringify(manifest.sha256)}`,
-    `publishedAt: ${JSON.stringify(manifest.publishedAt)}`,
+    `  author: ${JSON.stringify(manifest.author)}`,
+    `  version: ${JSON.stringify(manifest.version)}`,
+  );
+
+  if (manifest.homepage) {
+    lines.push(`  homepage: ${JSON.stringify(manifest.homepage)}`);
+  }
+
+  lines.push(`  tags: ${JSON.stringify(manifest.tags)}`);
+
+  if (manifest.files) {
+    lines.push(`  files: ${JSON.stringify(manifest.files)}`);
+  }
+
+  if (manifest.draft !== undefined) {
+    lines.push(`  draft: ${String(manifest.draft)}`);
+  }
+
+  lines.push(
+    `  sha256: ${JSON.stringify(manifest.sha256)}`,
+    `  publishedAt: ${JSON.stringify(manifest.publishedAt)}`,
     "---",
     "",
   );

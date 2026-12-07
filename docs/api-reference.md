@@ -78,7 +78,10 @@ Content-Type: multipart/form-data
 |------------|------|----------|-------------|
 | `tarball` | file | Yes | The skill package. Standard extension: `.skill`; `.tgz` remains accepted for compatibility. Maximum size: **10 MB**. |
 
-The server extracts `SKILL.md` from the uploaded archive to read the manifest.
+The server extracts `SKILL.md` from the uploaded archive to read the manifest. The manifest must
+include `metadata.homepage` holding an absolute `http` or `https` URL; uploads without it are
+rejected with `400 Bad Request`. Manifests are stored in the canonical nested layout; legacy flat
+manifests are still accepted on upload.
 
 **Success `201 Created`:**
 ```json
@@ -100,7 +103,7 @@ The server extracts `SKILL.md` from the uploaded archive to read the manifest.
 | `500 Internal Server Error` | Unhandled server-side error | `{ "error": "Internal server error" }` |
 
 > [!NOTE]
-> The CLI (`skillkit publish`) enforces the `draft` flag client-side before sending the request. If `SKILL.md` contains `draft: true`, the CLI prompts for confirmation and writes `draft: false` locally before packaging and publishing. The registry itself does not inspect the `draft` field.
+> The CLI (`skillkit publish`) enforces the `draft` flag client-side before sending the request. If `SKILL.md` contains `metadata.draft: true`, the CLI prompts for confirmation and writes `metadata.draft: false` locally before packaging and publishing. The registry itself does not inspect the `draft` field.
 
 ---
 
@@ -238,6 +241,26 @@ The CLI follows this sequence to ensure download integrity (SHA256 verification)
 
 ## Type Definitions
 
+The **on-disk** manifest keeps only `name`, `description`, and `license` at the top level; every
+other field is nested under `metadata`:
+
+```yaml
+---
+name: mcp-builder
+description: ...
+license: MIT
+metadata:
+  organization: anthropics
+  author: anthropics
+  version: "1.2.0"
+  homepage: https://github.com/anthropics/skills
+  tags: [mcp, protocol]
+---
+```
+
+API responses use the **normalized flat shape** below (the server flattens `metadata` when
+reading and re-nests it when writing).
+
 ```typescript
 interface SkillSummary {
   name: string;           // "<author>/<skill-name>"
@@ -245,6 +268,7 @@ interface SkillSummary {
   description: string;
   author: string;
   tags: string[];
+  homepage?: string;      // canonical http(s) URL of the latest version
 }
 
 interface SkillVersion {
@@ -253,6 +277,7 @@ interface SkillVersion {
   author: string;
   tags: string[];
   license: string;
+  homepage?: string;      // canonical http(s) URL
   publishedAt: string;    // ISO 8601 UTC timestamp
   sha256: string;         // hex SHA256 of the uploaded package
 }
@@ -265,6 +290,7 @@ interface SkillManifest {
   author: string;
   tags: string[];
   license: string;
+  homepage?: string;      // required on upload; absolute http(s) URL
   files?: string[];       // optional explicit inclusion list
 }
 ```

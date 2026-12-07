@@ -86,6 +86,7 @@ export function createSkillsRouter(storage: StorageService, upload: multer.Multe
         "author",
         "tags",
         "license",
+        "homepage",
       ] as const;
       for (const field of REQUIRED_FIELDS) {
         if (manifest[field] == null) {

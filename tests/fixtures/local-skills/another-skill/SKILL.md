@@ -1,10 +1,12 @@
 ---
 name: another-skill
-organization: test
 description: Another local skill for testing
-version: 1.0.0
-author: test
 license: MIT
+metadata:
+  organization: test
+  author: test
+  version: 1.0.0
+  homepage: https://example.com/another-skill
 ---
 
 # Another Skill

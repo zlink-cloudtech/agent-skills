@@ -1,16 +1,19 @@
 ---
 name: skillkit-update-protocol-guide
-version: 1.2.0
 description: Guide for developing custom update-checker plugins for the skillkit CLI. Use when users want to create a plugin that fetches the latest version from a custom upstream release source (e.g. GitLab, Gitea, npm registry, or a proprietary API). Covers the plugin interface, registration, built-in protocol reference, and end-to-end development workflow.
-author: zlink-cloudtech
 license: MIT
-tags:
-  - skillkit
-  - plugin
-  - update-checker
-  - protocol
-  - development
-  - guide
+metadata:
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: 1.2.0
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - skillkit
+    - plugin
+    - update-checker
+    - protocol
+    - development
+    - guide
 ---
 
 # Update-Checker Plugin Guide

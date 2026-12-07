@@ -1,18 +1,18 @@
 ---
 name: readme-creator
 description: Create comprehensive, professional README.md files for software projects. Use when users want to (1) create a new README from scratch, (2) improve or rewrite an existing README, (3) add specific sections like badges, installation, or usage examples, or (4) follow best practices for GitHub project documentation.
-organization: zlink-cloudtech
-version: "1.1.0"
-author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
 metadata:
-  hermes:
-    tags:
-      - readme
-      - documentation
-      - github
-      - markdown
-      - professional
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: "1.1.2"
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - readme
+    - documentation
+    - github
+    - markdown
+    - professional
 ---
 
 # README Creator

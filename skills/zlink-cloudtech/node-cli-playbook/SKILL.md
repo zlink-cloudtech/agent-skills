@@ -1,20 +1,20 @@
 ---
 name: node-cli-playbook
 description: "Playbook for building production-grade Node.js CLI tools with TypeScript (ESM + Commander.js + Vitest). Use when (1) scaffolding a new CLI project from scratch, (2) adding interactive prompts, error handling, or config persistence to an existing CLI, (3) setting up monorepo structure with CI/CD and version management, (4) implementing shell completion, auto-updates, or a private registry backend, or (5) running a guided init to scaffold a verified, zero-failure project skeleton from a natural-language description. Provides progressive 4-tier adoption — start with Tier 1 foundations and add tiers as the project grows. NOT for: Python/Go/Rust CLI tools, Deno or Bun runtimes, or non-Commander CLI frameworks (yargs, oclif, meow)."
-organization: zlink-cloudtech
-version: "0.19.0"
-author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
 metadata:
-  hermes:
-    tags:
-      - cli
-      - nodejs
-      - typescript
-      - esm
-      - commander
-      - blueprint
-      - monorepo
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: "0.19.2"
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - cli
+    - nodejs
+    - typescript
+    - esm
+    - commander
+    - blueprint
+    - monorepo
 ---
 
 # Node CLI Playbook

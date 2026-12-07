@@ -88,16 +88,27 @@ SKILL.md is the single source of truth for skill metadata. The YAML frontmatter 
 ```yaml
 ---
 name: "<skill-name>"             # required, plain slug
-organization: "<organization>"   # optional owner/namespace for published refs
-version: "1.0.0"                 # semver
-description: "..."
-author: "<author>"
-tags: []
-license: "MIT"
-files: []                        # optional: explicit file inclusion list
-draft: true                      # optional: CLI prompts for confirmation before publishing
+description: "..."               # required
+license: "MIT"                   # required
+metadata:                        # everything else lives here
+  organization: "<organization>" # optional owner/namespace for published refs
+  author: "<author>"             # required
+  version: "1.0.0"               # required, semver
+  homepage: "https://..."        # required: absolute http(s) URL for the skill/project
+  tags: []                       # optional
+  files: []                      # optional: explicit file inclusion list
+  draft: true                    # optional: CLI prompts for confirmation before publishing
 ---
 ```
+
+Only `name`, `description`, and `license` are allowed at the top level; all other fields live
+under `metadata`. `metadata.homepage` is required: `skillkit publish` and the registry reject
+manifests that omit it, and the value must be an absolute `http` or `https` URL.
+
+**Legacy flat manifests** (fields such as `version` or `author` at the top level) are still read
+for backward compatibility so previously published versions keep installing. New and updated
+skills must use the nested form; `skillkit publish` prints a deprecation warning when it detects
+the legacy layout. Writers (`skillkit init`, registry storage) only emit the nested form.
 
 Published skill refs are derived as `<organization>/<name>` when `organization` is present, otherwise `<author>/<name>`.
 
@@ -202,7 +213,7 @@ backend/storage/skills/
 └── <namespace>/
     └── <name>/
         └── <version>/
-            ├── SKILL.md      # manifest (frontmatter with sha256 + publishedAt)
+            ├── SKILL.md      # manifest (metadata.sha256 + metadata.publishedAt)
             └── skill.tgz     # tarball
 ```
 
@@ -277,6 +288,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
 | `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, fish, default, error) |
 | `tests/integration/update-checker-plugin.test.ts` | update-checker plugin framework, protocol dispatch, config set-update-protocol |
+| `tests/integration/frontmatter-metadata.test.ts` | nested `metadata` parsing, legacy flat compatibility, tags precedence, draft rewrite helpers |
 
 ---
 

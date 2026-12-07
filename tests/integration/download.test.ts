@@ -1282,12 +1282,13 @@ describe("skillkit download (interactive mode — US3)", () => {
       path.join(localSkillDir, "SKILL.md"),
       `---
 name: local-only-tool
-organization: local
-version: "1.0.0"
 description: "A local tool"
-author: "local"
-tags: []
 license: "MIT"
+metadata:
+  organization: local
+  author: "local"
+  version: "1.0.0"
+  tags: []
 ---
 
 # Local Only Tool
@@ -1322,12 +1323,13 @@ license: "MIT"
       path.join(localSkillDir, "SKILL.md"),
       `---
 name: skill-a
-organization: local
-version: "0.9.0"
 description: "Local version of skill-a"
-author: "local"
-tags: []
 license: "MIT"
+metadata:
+  organization: local
+  author: "local"
+  version: "0.9.0"
+  tags: []
 ---
 
 # Skill A
@@ -1427,12 +1429,14 @@ describe("skillkit download — skills.local/ support (T015)", () => {
     // Write SKILL.md with proper YAML frontmatter (replaces skill.json)
     const skillMdContent = `---
 name: ${skillName}
-organization: local
-version: "1.0.0"
 description: "Local ${skillName} skill"
-author: "local"
-tags: ["local"]
 license: "MIT"
+metadata:
+  organization: local
+  author: "local"
+  version: "1.0.0"
+  tags:
+    - "local"
 ---
 
 # ${skillName}
@@ -1452,11 +1456,13 @@ Local skill for testing.
     await setupProjectWithLocalSkill(tmpDir, "my-tool", {
       "SKILL.md": `---
 name: my-tool
-organization: local
-version: "1.0.0"
 description: "My Tool for testing"
-author: "local"
 license: "MIT"
+metadata:
+  organization: local
+  author: "local"
+  version: "1.0.0"
+  tags: []
 ---
 
 # My Tool
@@ -1524,7 +1530,7 @@ license: "MIT"
     // Modify local skill SKILL.md with different content (valid frontmatter)
     await fs.promises.writeFile(
       path.join(tmpDir, "skills.local", "my-tool", "SKILL.md"),
-      '---\nname: my-tool\norganization: local\nversion: "2.0.0"\ndescription: "Updated local skill"\nauthor: "local"\ntags: ["local"]\nlicense: "MIT"\n---\n\n# my-tool v2\n\nUpdated content.\n',
+      '---\nname: my-tool\ndescription: "Updated local skill"\nlicense: "MIT"\nmetadata:\n  organization: local\n  author: "local"\n  version: "2.0.0"\n  tags: ["local"]\n---\n\n# my-tool v2\n\nUpdated content.\n',
     );
 
     // Reinstall with --force

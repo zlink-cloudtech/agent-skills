@@ -236,12 +236,13 @@ describe("skillkit add — local: ref support (T025)", () => {
       path.join(skillDir, "SKILL.md"),
       `---
 name: ${name}
-organization: local
-version: "1.0.0"
 description: "Local ${name} skill"
-author: "local"
-tags: []
 license: "MIT"
+metadata:
+  organization: local
+  author: "local"
+  version: "1.0.0"
+  tags: []
 ---
 
 # ${name}

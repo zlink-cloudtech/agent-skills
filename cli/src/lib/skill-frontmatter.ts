@@ -44,24 +44,132 @@ const ORGANIZATION_REGEX = /^[a-z0-9_-]+$/;
 /** Loose semver check: major.minor.patch with optional pre-release/build metadata */
 const SEMVER_LOOSE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
+/** Fields that must remain at the top level of the frontmatter. */
+const TOP_LEVEL_ONLY_FIELDS = ["name", "description", "license"] as const;
+
+/** Fields that live under `metadata` in the canonical nested format. */
+const METADATA_FIELDS = [
+  "organization",
+  "author",
+  "version",
+  "tags",
+  "homepage",
+  "files",
+  "draft",
+] as const;
+
+type Frontmatter = Record<string, unknown>;
+
 function isValidSemver(version: string): boolean {
   return SEMVER_LOOSE.test(version);
+}
+
+/** Homepage must be an absolute http(s) URL. */
+function isValidHomepage(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Normalize the SKILL.md `metadata` block into a plain record.
+ *
+ * The canonical form is a mapping. For compatibility with hand-written manifests
+ * that use a YAML sequence of single-key mappings, entries are merged (a later
+ * key wins over an earlier one).
+ */
+export function normalizeMetadata(raw: unknown): Frontmatter {
+  if (raw == null) {
+    return {};
+  }
+
+  if (Array.isArray(raw)) {
+    const merged: Frontmatter = {};
+    for (const entry of raw) {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        throw new Error("SKILL.md metadata entries must be single-key mappings");
+      }
+      const keys = Object.keys(entry as Frontmatter);
+      if (keys.length !== 1) {
+        throw new Error("SKILL.md metadata entries must be single-key mappings");
+      }
+      merged[keys[0]] = (entry as Frontmatter)[keys[0]];
+    }
+    return merged;
+  }
+
+  if (typeof raw === "object") {
+    return raw as Frontmatter;
+  }
+
+  throw new Error("SKILL.md metadata must be a mapping");
+}
+
+/** Read a field from `metadata`, falling back to legacy top-level frontmatter. */
+function pick(frontmatter: Frontmatter, metadata: Frontmatter, field: string): unknown {
+  return metadata[field] ?? frontmatter[field];
+}
+
+/** True when a manifest still places metadata fields at the top level. */
+export function detectLegacyFrontmatter(frontmatter: Frontmatter): boolean {
+  return METADATA_FIELDS.some((field) => frontmatter[field] !== undefined);
+}
+
+/**
+ * Set the draft flag where the document actually keeps it, preserving the
+ * document's layout (nested files keep `metadata.draft`, legacy files keep
+ * the top-level `draft`).
+ */
+export function setDraftFlag(frontmatter: Frontmatter, value: boolean): void {
+  if (frontmatter.metadata == null) {
+    frontmatter.draft = value;
+    return;
+  }
+
+  const metadata = normalizeMetadata(frontmatter.metadata);
+  metadata.draft = value;
+  frontmatter.metadata = metadata;
+  delete frontmatter.draft;
 }
 
 /**
  * Read a SKILL.md file and parse its YAML frontmatter into a SkillManifest.
  *
- * Hermes-compatible frontmatter fields:
- * - name (required): "<skill-name>"
- * - organization (optional): "<organization>"
- * - version (required): semver string
- * - description (required): string
- * - author (required): string
- * - license (required): string
- * - tags (optional): string[] — also reads from metadata.hermes.tags if tags is absent
- * - files (optional): string[] — explicit file inclusion list
- * - draft (optional): boolean
- * - platforms (optional): string[] — OS compatibility
+ * Canonical frontmatter layout:
+ *
+ * ```yaml
+ * ---
+ * name: skill-name
+ * description: ...
+ * license: MIT
+ * metadata:
+ *   organization: owning-org
+ *   author: maintainer
+ *   version: "1.0.0"
+ *   homepage: https://...
+ *   tags: []
+ *   files: []
+ *   draft: false
+ * ---
+ * ```
+ *
+ * Legacy manifests that keep `organization`, `author`, `version`, `tags`,
+ * `homepage`, `files`, or `draft` at the top level are still accepted; nested
+ * values take precedence field by field.
+ *
+ * Validation rules:
+ * - name (required, top level): "<skill-name>"
+ * - organization (optional, metadata): "<organization>"
+ * - version (required, metadata): semver string
+ * - description (required, top level): string
+ * - author (required, metadata): string
+ * - license (required, top level): string
+ * - homepage (required for publish, metadata): absolute http(s) URL
+ * - tags/files (optional, metadata): string[] — also reads metadata.hermes.tags
+ * - draft (optional, metadata): boolean
  *
  * @param skillDir  Directory containing SKILL.md
  * @returns Parsed SkillManifest
@@ -82,26 +190,33 @@ export async function readSkillManifest(skillDir: string): Promise<SkillManifest
     throw new Error("SKILL.md does not contain valid YAML frontmatter");
   }
 
-  // Extract fields from frontmatter
-  const name = frontmatter.name as string | undefined;
-  const organization = frontmatter.organization as string | undefined;
-  const version = frontmatter.version as string | undefined;
-  const description = frontmatter.description as string | undefined;
-  const author = frontmatter.author as string | undefined;
-  const license = frontmatter.license as string | undefined;
+  const metadata = normalizeMetadata(frontmatter.metadata);
 
-  // tags: prefer top-level, fall back to metadata.hermes.tags
-  let tags: unknown = frontmatter.tags;
-  if (tags == null && frontmatter.metadata) {
-    const meta = frontmatter.metadata as Record<string, unknown> | undefined;
-    if (meta?.hermes) {
-      const hermesMeta = meta.hermes as Record<string, unknown> | undefined;
-      tags = hermesMeta?.tags;
+  for (const field of TOP_LEVEL_ONLY_FIELDS) {
+    if (metadata[field] !== undefined) {
+      throw new Error(`SKILL.md field "${field}" must be top-level, not under metadata`);
     }
   }
 
-  const files = frontmatter.files;
-  const draft = frontmatter.draft as boolean | undefined;
+  // Required fields that stay at the top level
+  const name = frontmatter.name as string | undefined;
+  const description = frontmatter.description as string | undefined;
+  const license = frontmatter.license as string | undefined;
+
+  // Fields stored under `metadata` (with legacy top-level fallback)
+  const organization = pick(frontmatter, metadata, "organization") as string | undefined;
+  const version = pick(frontmatter, metadata, "version") as string | undefined;
+  const author = pick(frontmatter, metadata, "author") as string | undefined;
+  const homepage = pick(frontmatter, metadata, "homepage") as string | undefined;
+  const files = pick(frontmatter, metadata, "files");
+  const draft = pick(frontmatter, metadata, "draft") as boolean | undefined;
+
+  // tags: metadata.tags, then legacy top-level tags, then metadata.hermes.tags
+  let tags: unknown = pick(frontmatter, metadata, "tags");
+  if (tags == null && typeof metadata.hermes === "object" && metadata.hermes !== null) {
+    const hermes = metadata.hermes as Frontmatter;
+    tags = hermes.tags;
+  }
 
   // Validate required fields
   const required: { field: keyof SkillManifest; label: string }[] = [
@@ -113,7 +228,7 @@ export async function readSkillManifest(skillDir: string): Promise<SkillManifest
   ];
 
   for (const { field, label } of required) {
-    const value = (frontmatter as Record<string, unknown>)[field];
+    const value = (frontmatter as Record<string, unknown>)[field] ?? metadata[field];
     const isMissingDescription = field === "description" && typeof value !== "string";
     const isMissingRequiredText =
       field !== "description" && (typeof value !== "string" || value.trim() === "");
@@ -132,6 +247,13 @@ export async function readSkillManifest(skillDir: string): Promise<SkillManifest
     (typeof organization !== "string" || !ORGANIZATION_REGEX.test(organization))
   ) {
     throw new Error(`SKILL.md organization "${String(organization)}" must match ^[a-z0-9_-]+$`);
+  }
+
+  if (
+    homepage != null &&
+    (typeof homepage !== "string" || homepage.trim() === "" || !isValidHomepage(homepage))
+  ) {
+    throw new Error(`SKILL.md homepage "${String(homepage)}" must be a valid http(s) URL`);
   }
 
   if (
@@ -162,6 +284,7 @@ export async function readSkillManifest(skillDir: string): Promise<SkillManifest
     organization: typeof organization === "string" ? organization : undefined,
     version,
     description,
+    homepage: typeof homepage === "string" ? homepage : undefined,
     author,
     tags: Array.isArray(tags) ? tags : [],
     license,
@@ -184,7 +307,7 @@ export async function tryReadSkillManifest(skillDir: string): Promise<SkillManif
 
 /**
  * Parse SKILL.md content into frontmatter and body.
- * Exported for use in upload command to rewrite draft status.
+ * Exported for use in publish command to rewrite draft status.
  */
 export function parseSkillMd(content: string): {
   frontmatter: Record<string, unknown>;
