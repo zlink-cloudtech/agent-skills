@@ -1,6 +1,7 @@
 {
   "name": "agent-skills",
   "private": true,
+  "version": "1.2.1",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
@@ -9,10 +10,11 @@
     "lint": "pnpm -r lint",
     "clean": "pnpm -r clean",
     "docker:dev": "bash scripts/build-dev-image.sh",
-    "version:bump": "bash scripts/version.sh bump --local-commit",
+    "version": "bash scripts/version.sh adopt",
     "version:dry-run": "bash scripts/version.sh bump --dry-run",
     "version:dev": "bash scripts/version.sh dev",
     "version:check": "bash scripts/version.sh check",
+    "version:verify-tag": "bash scripts/version.sh verify-tag",
     "setup-hooks": "bash scripts/setup-hooks.sh",
     "push-skills": "node scripts/push-skills.js",
     "push-skills:dry-run": "node scripts/push-skills.js --dry-run",
