@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,22 +6,34 @@ import { describe, expect, it } from "vitest";
 import { readSkillManifest } from "../../cli/src/lib/skill-frontmatter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SKILLS_ROOT = path.resolve(__dirname, "../../skills");
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
+/**
+ * Only git-tracked skills are managed and published by this repository, so git
+ * is the source of truth here: untracked third-party vendor copies (or a
+ * checked-out submodule) under `skills/` are not owned by this repo and must not
+ * be validated or published from it.
+ */
 function getPublishedSkillDirs(): string[] {
-  const namespaces = fs.readdirSync(SKILLS_ROOT, { withFileTypes: true });
+  let listedFiles: string;
 
-  return namespaces.flatMap((namespace) => {
-    if (!namespace.isDirectory()) {
-      return [];
-    }
+  try {
+    listedFiles = execFileSync("git", ["ls-files", "-z", "--", "skills"], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Unable to enumerate published skills: this test requires a git working tree at ${REPO_ROOT}. ` +
+        `Tracked files under "skills" could not be listed (${reason}).`,
+    );
+  }
 
-    const namespaceDir = path.join(SKILLS_ROOT, namespace.name);
-    return fs
-      .readdirSync(namespaceDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => path.join(namespaceDir, entry.name));
-  });
+  return listedFiles
+    .split("\0")
+    .filter((filePath) => filePath.endsWith("/SKILL.md"))
+    .map((filePath) => path.dirname(path.join(REPO_ROOT, filePath)));
 }
 
 describe("published skills", () => {
