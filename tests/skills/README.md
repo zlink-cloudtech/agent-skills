@@ -20,6 +20,12 @@ Run with the rest of the test suite:
 pnpm test
 ```
 
+The skill-authoring and metadata gates live in [`../helpers/skill-gate.ts`](../helpers/skill-gate.ts):
+a TypeScript mirror of the helpers bundled with the `skill-creator` skill, built on `js-yaml`.
+`pnpm test` therefore needs **no Python interpreter**. When `python3` is available (CI provisions
+it), `skill-creator.test.ts` additionally runs smoke and parity checks against the shipped
+`scripts/*.py` helpers; without it those four checks self-skip.
+
 ## `scenarios/` — Manual agent test scenarios (not run by CI)
 
 Markdown checklists describing end-to-end scenarios that must be run manually with a **fresh subagent**. They serve as:

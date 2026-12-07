@@ -11,6 +11,7 @@ import {
   renderSkillMd as renderCliSkillMd,
 } from "../../cli/src/lib/skill-frontmatter.js";
 import { readSkillManifest as readBackendSkillManifest } from "../../backend/src/lib/skill-frontmatter.js";
+import { checkMetadata, validateSkill } from "../helpers/skill-gate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(__dirname, "../../skills/anthropics/skill-creator");
@@ -65,16 +66,22 @@ function makeTempSkillDir(frontmatter: Frontmatter): string {
   return tempDir;
 }
 
-function runQuickValidate(skillDir: string) {
-  return spawnSync("python3", [QUICK_VALIDATE_PATH, skillDir], {
-    encoding: "utf8",
-  });
-}
+/**
+ * The bundled Python helpers are optional for this suite: the repository gate
+ * runs in TypeScript (`tests/helpers/skill-gate.ts`), so a machine or container
+ * without an interpreter still gets full coverage. Checks that need the real
+ * scripts are gated with `describe.skipIf` / `it.skipIf`.
+ */
+const pythonAvailable = (() => {
+  try {
+    return spawnSync("python3", ["--version"], { encoding: "utf8" }).status === 0;
+  } catch {
+    return false;
+  }
+})();
 
-function runCheckMetadata(target: string) {
-  return spawnSync("python3", [METADATA_CHECK_PATH, target], {
-    encoding: "utf8",
-  });
+function runPythonHelper(scriptPath: string, target: string) {
+  return spawnSync("python3", [scriptPath, target], { encoding: "utf8" });
 }
 
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -618,14 +625,14 @@ describe("skill-creator: bundled scripts", () => {
     expect(fs.existsSync(QUICK_VALIDATE_PATH)).toBe(true);
   });
 
-  it("check_metadata passes for skill-creator itself", () => {
-    const result = runCheckMetadata(SKILL_DIR);
+  it("metadata gate passes for skill-creator itself", () => {
+    const result = checkMetadata(SKILL_DIR);
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Metadata gate: PASS");
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(true);
   });
 
-  it("check_metadata accepts the canonical nested layout", () => {
+  it("metadata gate accepts the canonical nested layout", () => {
     const tempDir = makeTempSkillDir({
       name: "metadata-gate-skill",
       description: "Use when validating canonical metadata.",
@@ -636,13 +643,13 @@ describe("skill-creator: bundled scripts", () => {
       homepage: "https://example.com/metadata-gate-skill",
     });
 
-    const result = runCheckMetadata(tempDir);
+    const result = checkMetadata(tempDir);
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Metadata gate: PASS");
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(true);
   });
 
-  it("check_metadata reports a missing metadata.version", () => {
+  it("metadata gate reports a missing metadata.version", () => {
     const tempDir = makeTempSkillDir({
       name: "metadata-gate-skill",
       description: "Use when validating canonical metadata.",
@@ -652,13 +659,13 @@ describe("skill-creator: bundled scripts", () => {
       homepage: "https://example.com/metadata-gate-skill",
     });
 
-    const result = runCheckMetadata(tempDir);
+    const result = checkMetadata(tempDir);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("missing `metadata.version`");
+    expect(result.ok).toBe(false);
+    expect(result.issues.join("\n")).toContain("missing `metadata.version`");
   });
 
-  it("check_metadata suggests moving legacy flat fields under metadata", () => {
+  it("metadata gate suggests moving legacy flat fields under metadata", () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-legacy-"));
     tempDirs.push(tempDir);
     fs.writeFileSync(
@@ -677,14 +684,14 @@ describe("skill-creator: bundled scripts", () => {
       ].join("\n"),
     );
 
-    const result = runCheckMetadata(tempDir);
+    const result = checkMetadata(tempDir);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("missing `metadata.version`");
-    expect(result.stdout).toContain("Move legacy top-level");
+    expect(result.ok).toBe(false);
+    expect(result.issues.join("\n")).toContain("missing `metadata.version`");
+    expect(result.suggestions.join("\n")).toContain("Move legacy top-level");
   });
 
-  it("quick_validate accepts the current manifest metadata schema", () => {
+  it("authoring gate accepts the current manifest metadata schema", () => {
     const tempDir = makeTempSkillDir({
       name: "skill-creator",
       organization: "anthropics",
@@ -698,14 +705,13 @@ describe("skill-creator: bundled scripts", () => {
       draft: false,
     });
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Skill is valid!");
-    expect(result.stderr).toBe("");
+    expect(result.ok).toBe(true);
+    expect(result.message).toBe("Skill is valid!");
   });
 
-  it("quick_validate rejects malformed tags arrays", () => {
+  it("authoring gate rejects malformed tags arrays", () => {
     const tempDir = makeTempSkillDir({
       name: "skill-creator",
       organization: "anthropics",
@@ -717,13 +723,13 @@ describe("skill-creator: bundled scripts", () => {
       tags: ["workflow", 1],
     });
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Tags must be an array of non-empty strings");
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Tags must be an array of non-empty strings");
   });
 
-  it("quick_validate parses folded scalars, flow sequences, and comments without third-party YAML", () => {
+  it("authoring gate reads folded scalars, flow sequences, and comments", () => {
     const tempDir = writeSkillMd([
       "---",
       "name: yaml-shapes",
@@ -744,36 +750,13 @@ describe("skill-creator: bundled scripts", () => {
       "# Body",
     ]);
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.stderr).toBe("");
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Skill is valid!");
+    expect(result.ok).toBe(true);
+    expect(result.message).toBe("Skill is valid!");
   });
 
-  it("quick_validate reads unquoted boolean tokens as booleans", () => {
-    const tempDir = writeSkillMd([
-      "---",
-      "name: boolean-tokens",
-      "description: Use when draft is written as a plain boolean token.",
-      "license: MIT",
-      "metadata:",
-      "  organization: anthropics",
-      "  author: zlink-cloudtech",
-      '  version: "1.2.3"',
-      "  homepage: https://example.com/boolean-tokens",
-      "  draft: no",
-      "---",
-      "# Body",
-    ]);
-
-    const result = runQuickValidate(tempDir);
-
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Skill is valid!");
-  });
-
-  it("quick_validate rejects quoted draft values", () => {
+  it("authoring gate rejects quoted draft values", () => {
     const tempDir = writeSkillMd([
       "---",
       "name: quoted-draft",
@@ -789,13 +772,13 @@ describe("skill-creator: bundled scripts", () => {
       "# Body",
     ]);
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Draft must be a boolean");
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Draft must be a boolean");
   });
 
-  it("quick_validate reports unparseable frontmatter instead of crashing", () => {
+  it("authoring gate reports unparseable frontmatter instead of crashing", () => {
     const tempDir = writeSkillMd([
       "---",
       "name: broken-frontmatter",
@@ -804,22 +787,155 @@ describe("skill-creator: bundled scripts", () => {
       "# Body",
     ]);
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Invalid YAML in frontmatter");
-    expect(result.stdout.trim().split("\n").length).toBe(1);
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Invalid YAML in frontmatter");
+    expect(result.message).not.toContain("\n");
   });
 
-  it("quick_validate accepts every skill manifest in the repository", () => {
+  it("authoring gate accepts every skill manifest in the repository", () => {
     const failures = listRepoSkillDirs()
-      .map((skillDir) => ({ skillDir, result: runQuickValidate(skillDir) }))
-      .filter(({ result }) => result.status !== 0)
-      .map(
-        ({ skillDir, result }) =>
-          `${path.relative(REPO_ROOT, skillDir)}: ${result.stdout.trim()}${result.stderr.trim()}`,
-      );
+      .map((skillDir) => ({ skillDir, result: validateSkill(skillDir) }))
+      .filter(({ result }) => !result.ok)
+      .map(({ skillDir, result }) => `${path.relative(REPO_ROOT, skillDir)}: ${result.message}`);
 
     expect(failures).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Bundled Python helpers — only exercised when an interpreter is available
+// ---------------------------------------------------------------------------
+describe.skipIf(!pythonAvailable)("skill-creator: bundled python helpers", () => {
+  afterEach(() => {
+    for (const tempDir of tempDirs.splice(0)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("quick_validate still runs and accepts skill-creator itself", () => {
+    const result = runPythonHelper(QUICK_VALIDATE_PATH, SKILL_DIR);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+  });
+
+  it("check_metadata still runs and accepts skill-creator itself", () => {
+    const result = runPythonHelper(METADATA_CHECK_PATH, SKILL_DIR);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Metadata gate: PASS");
+  });
+
+  it("reads unquoted boolean tokens as booleans (YAML 1.1 compatibility)", () => {
+    // The bundled stdlib parser accepts `no`/`on` as booleans; js-yaml (YAML 1.2,
+    // used by the CLI and the TypeScript gate) keeps them as strings. This test
+    // pins the shipped helper's own behaviour, which is why it needs a real
+    // interpreter instead of the TypeScript mirror.
+    const tempDir = writeSkillMd([
+      "---",
+      "name: boolean-tokens",
+      "description: Use when draft is written as a plain boolean token.",
+      "license: MIT",
+      "metadata:",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/boolean-tokens",
+      "  draft: no",
+      "---",
+      "# Body",
+    ]);
+
+    const result = runPythonHelper(QUICK_VALIDATE_PATH, tempDir);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+  });
+
+  it("agrees with the TypeScript gate on every fixture and repository skill", () => {
+    const fixtures: string[] = [
+      SKILL_DIR,
+      ...listRepoSkillDirs(),
+      makeTempSkillDir({
+        name: "parity-valid",
+        description: "Use when checking gate parity between implementations.",
+        license: "MIT",
+        organization: "anthropics",
+        author: "zlink-cloudtech",
+        version: "1.2.3",
+        homepage: "https://example.com/parity-valid",
+        tags: ["workflow"],
+        draft: false,
+      }),
+      makeTempSkillDir({
+        name: "parity-missing-version",
+        description: "Use when checking gate parity with an incomplete manifest.",
+        license: "MIT",
+        organization: "anthropics",
+        author: "zlink-cloudtech",
+        homepage: "https://example.com/parity-missing-version",
+      }),
+      makeTempSkillDir({
+        name: "parity-bad-tags",
+        description: "Use when checking gate parity with malformed tags.",
+        license: "MIT",
+        organization: "anthropics",
+        author: "zlink-cloudtech",
+        version: "1.2.3",
+        homepage: "https://example.com/parity-bad-tags",
+        tags: ["workflow", 1],
+      }),
+      writeSkillMd([
+        "---",
+        "name: parity-legacy",
+        "description: Legacy flat manifest",
+        "license: MIT",
+        "organization: anthropics",
+        "author: zlink-cloudtech",
+        'version: "1.0.0"',
+        "homepage: https://example.com/parity-legacy",
+        "---",
+        "# Body",
+      ]),
+      writeSkillMd([
+        "---",
+        "name: parity-quoted-draft",
+        "description: Use when draft is quoted and therefore a string.",
+        "license: MIT",
+        "metadata:",
+        "  organization: anthropics",
+        "  author: zlink-cloudtech",
+        '  version: "1.2.3"',
+        "  homepage: https://example.com/parity-quoted-draft",
+        '  draft: "true"',
+        "---",
+        "# Body",
+      ]),
+      writeSkillMd([
+        "---",
+        "name: parity-broken",
+        "this line has no colon separator",
+        "---",
+        "# Body",
+      ]),
+    ];
+
+    const mismatches: string[] = [];
+    for (const dir of fixtures) {
+      const label = path.relative(REPO_ROOT, dir).replace(/^\.\.\//, "");
+      const authoring = runPythonHelper(QUICK_VALIDATE_PATH, dir);
+      const metadata = runPythonHelper(METADATA_CHECK_PATH, dir);
+
+      if ((authoring.status === 0) !== validateSkill(dir).ok) {
+        mismatches.push(`authoring gate: ${label}`);
+      }
+      if ((metadata.status === 0) !== checkMetadata(dir).ok) {
+        mismatches.push(`metadata gate: ${label}`);
+      }
+    }
+
+    expect(mismatches).toEqual([]);
   });
 });

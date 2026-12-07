@@ -372,11 +372,18 @@ or bundled-resource guidance change, the following files in that skill **must be
 
 | Convention change | What to update in `skill-creator/` |
 |-------------------|------------------------------------|
-| Frontmatter or required metadata changed | Update the metadata guidance and examples in `SKILL.md`, and update `scripts/check_metadata.py` if the gate logic must enforce the new rule |
+| Frontmatter or required metadata changed | Update the metadata guidance and examples in `SKILL.md`, `scripts/check_metadata.py` / `scripts/quick_validate.py` when the gate must enforce the rule, and the TypeScript mirror `tests/helpers/skill-gate.ts` |
 | Skill creation or update workflow changed | Update the creation/update process in `SKILL.md` |
 | Resource organization guidance changed (`scripts/`, `references/`, `assets/`) | Update the structure guidance in `SKILL.md` |
 | Testing or packaging expectations changed | Update the testing/packaging sections in `SKILL.md` and any affected helper scripts |
-| New validation rule added for skills | Update `SKILL.md` and add or adjust deterministic checks under `scripts/` when the rule can be enforced automatically |
+| New validation rule added for skills | Update `SKILL.md`, add or adjust deterministic checks under `scripts/` when the rule can be enforced automatically, and mirror the rule in `tests/helpers/skill-gate.ts` |
+
+**Why the mirror exists:** `tests/helpers/skill-gate.ts` implements the same authoring and
+metadata gates in TypeScript (over `js-yaml`, the parser the CLI and registry use), so `pnpm test`
+never requires Python. The Python helpers under `scripts/` remain the copy that ships with the
+skill, and `tests/skills/skill-creator.test.ts` runs smoke plus parity checks against them
+whenever `python3` is available — which CI guarantees via `actions/setup-python`. Keep the two
+implementations in step; the parity test fails on any verdict mismatch.
 
 **IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
 modified, its `version` field in SKILL.md frontmatter **must be incremented in the same commit** according
