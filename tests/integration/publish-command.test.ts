@@ -26,9 +26,23 @@ function renderSkillMd(frontmatter: Record<string, unknown>, body: string): stri
   return `---\n${yaml.dump(frontmatter, { lineWidth: -1 }).trimEnd()}\n---\n${body}`;
 }
 
+const TOP_LEVEL_KEYS = new Set(["name", "description", "license"]);
+
+/** Return the manifest's `metadata` mapping, creating it when absent. */
+function metadataOf(frontmatter: Record<string, unknown>): Record<string, unknown> {
+  const current = frontmatter.metadata;
+  if (current && typeof current === "object" && !Array.isArray(current)) {
+    return current as Record<string, unknown>;
+  }
+  const created: Record<string, unknown> = {};
+  frontmatter.metadata = created;
+  return created;
+}
+
 async function createUploadFixture(
   baseDir: string,
   overrides: Record<string, unknown>,
+  omit: string[] = [],
 ): Promise<string> {
   const skillDir = path.join(baseDir, `upload-fixture-${Math.random().toString(16).slice(2)}`);
   await fs.promises.cp(MOCK_SKILL_DIR, skillDir, { recursive: true });
@@ -36,7 +50,28 @@ async function createUploadFixture(
   const manifestPath = path.join(skillDir, "SKILL.md");
   const raw = await fs.promises.readFile(manifestPath, "utf8");
   const { frontmatter, body } = parseSkillMd(raw);
-  Object.assign(frontmatter, overrides);
+  const metadata = metadataOf(frontmatter);
+
+  for (const key of omit) {
+    if (TOP_LEVEL_KEYS.has(key)) delete frontmatter[key];
+    else delete metadata[key];
+  }
+
+  for (const [key, value] of Object.entries(overrides)) {
+    if (key === "metadata") continue;
+    if (value === undefined) {
+      if (TOP_LEVEL_KEYS.has(key)) delete frontmatter[key];
+      else delete metadata[key];
+      continue;
+    }
+    if (TOP_LEVEL_KEYS.has(key)) frontmatter[key] = value;
+    else metadata[key] = value;
+  }
+
+  if (overrides.metadata !== undefined) {
+    frontmatter.metadata = overrides.metadata;
+  }
+
   await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
 
   return skillDir;
@@ -161,9 +196,10 @@ describe("skillkit publish", () => {
 
     const storedSkillMd = await fs.promises.readFile(skillJsonPath, "utf8");
     const stored = parseSkillMd(storedSkillMd).frontmatter;
+    const storedMetadata = stored.metadata as Record<string, unknown>;
     expect(stored.name).toBe("mock-skill");
-    expect(stored.organization).toBe("anthropics");
-    expect(stored.author).toBe("test-author");
+    expect(storedMetadata.organization).toBe("anthropics");
+    expect(storedMetadata.author).toBe("test-author");
 
     const listRes = await fetch(`${server.baseUrl}/skills`);
     const skills = (await listRes.json()) as Array<{ name: string }>;
@@ -186,6 +222,188 @@ describe("skillkit publish", () => {
 
     const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
     await expect(fs.promises.access(skillJsonPath)).resolves.toBeUndefined();
+  });
+
+  it("rejects a manifest that omits the required homepage field", async () => {
+    const skillDir = await createUploadFixture(
+      getPath(),
+      { name: "mock-skill", organization: "anthropics", author: "anthropics" },
+      ["homepage"],
+    );
+
+    let stderrOutput = "";
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
+    try {
+      await runPublish(["publish", skillDir]);
+    } finally {
+      stderrSpy.mockRestore();
+    }
+
+    expect(process.exitCode).toBe(1);
+    expect(stderrOutput).toMatch(/missing required field: homepage/i);
+
+    const listRes = await fetch(`${server.baseUrl}/skills`);
+    const skills = (await listRes.json()) as Array<{ name: string }>;
+    expect(skills.some((s) => s.name === "anthropics/mock-skill")).toBe(false);
+  });
+
+  it("rejects a homepage that is not an http(s) URL", async () => {
+    const skillDir = await createUploadFixture(getPath(), {
+      name: "mock-skill",
+      homepage: "ftp://example.com/mock-skill",
+    });
+
+    let stderrOutput = "";
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
+    try {
+      await runPublish(["publish", skillDir]);
+    } finally {
+      stderrSpy.mockRestore();
+    }
+
+    expect(process.exitCode).toBe(1);
+    expect(stderrOutput).toMatch(/homepage.*valid http\(s\) URL/i);
+  });
+
+  it("stores homepage in the registry manifest and serves it from list/show", async () => {
+    const skillDir = await createDefaultUploadFixture(getPath());
+    await runPublish(["publish", skillDir]);
+    expect(process.exitCode).toBeUndefined();
+
+    const storedSkillMd = await fs.promises.readFile(
+      path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md"),
+      "utf8",
+    );
+    const storedFrontmatter = parseSkillMd(storedSkillMd).frontmatter;
+    const storedMetadata = storedFrontmatter.metadata as Record<string, unknown>;
+    expect(storedMetadata.homepage).toBe("https://example.com/mock-skill");
+
+    const versionRes = await fetch(`${server.baseUrl}/skills/anthropics/mock-skill/0.1.0`);
+    expect(versionRes.ok).toBe(true);
+    const versionMeta = (await versionRes.json()) as { homepage?: string };
+    expect(versionMeta.homepage).toBe("https://example.com/mock-skill");
+
+    const listRes = await fetch(`${server.baseUrl}/skills`);
+    const list = (await listRes.json()) as Array<{ name: string; homepage?: string }>;
+    expect(list.find((s) => s.name === "anthropics/mock-skill")?.homepage).toBe(
+      "https://example.com/mock-skill",
+    );
+  });
+
+  it("registry rejects an uploaded package whose manifest omits homepage", async () => {
+    const skillDir = await createUploadFixture(
+      getPath(),
+      { name: "no-homepage", organization: "anthropics", author: "anthropics" },
+      ["homepage"],
+    );
+    const packagePath = await packSkill(skillDir);
+
+    const form = new FormData();
+    form.append("tarball", new Blob([await fs.promises.readFile(packagePath)]), "no-homepage.tgz");
+    const res = await fetch(`${server.baseUrl}/skills`, {
+      method: "POST",
+      headers: { Authorization: "Bearer ***" },
+      body: form,
+    });
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toMatch(/homepage/i);
+  });
+
+  it("accepts a legacy flat manifest and stores the canonical nested layout", async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, "legacy-skill");
+    await fs.promises.mkdir(skillDir, { recursive: true });
+    await fs.promises.writeFile(
+      path.join(skillDir, "SKILL.md"),
+      `---
+name: legacy-skill
+organization: anthropics
+version: "0.2.0"
+description: Legacy flat manifest
+author: anthropics
+tags: [legacy]
+license: MIT
+homepage: https://example.com/legacy-skill
+draft: false
+---
+
+# Legacy Skill
+`,
+      "utf8",
+    );
+
+    let stderrOutput = "";
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderrOutput += String(chunk);
+      return true;
+    });
+    try {
+      await runPublish(["publish", skillDir]);
+    } finally {
+      stderrSpy.mockRestore();
+    }
+
+    expect(process.exitCode).toBeUndefined();
+    expect(stderrOutput).toMatch(/legacy flat frontmatter/i);
+
+    const stored = parseSkillMd(
+      await fs.promises.readFile(
+        path.join(storageDir, "anthropics", "legacy-skill", "0.2.0", "SKILL.md"),
+        "utf8",
+      ),
+    ).frontmatter;
+
+    expect(Object.keys(stored).sort()).toEqual(
+      ["description", "license", "metadata", "name"].sort(),
+    );
+    const metadata = stored.metadata as Record<string, unknown>;
+    expect(metadata.version).toBe("0.2.0");
+    expect(metadata.organization).toBe("anthropics");
+    expect(metadata.homepage).toBe("https://example.com/legacy-skill");
+  });
+
+  it("rewrites the draft flag in place for legacy manifests", async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, "legacy-draft-skill");
+    await fs.promises.mkdir(skillDir, { recursive: true });
+    const manifestPath = path.join(skillDir, "SKILL.md");
+    await fs.promises.writeFile(
+      manifestPath,
+      `---
+name: legacy-draft-skill
+version: "0.3.0"
+description: Legacy draft manifest
+author: anthropics
+license: MIT
+homepage: https://example.com/legacy-draft-skill
+draft: true
+---
+
+# Legacy Draft Skill
+`,
+      "utf8",
+    );
+
+    const mockRl = {
+      question: vi.fn((_prompt: string, cb: (answer: string) => void) => cb("y")),
+      close: vi.fn(),
+    };
+    vi.spyOn(readline, "createInterface").mockReturnValue(mockRl as unknown as readline.Interface);
+
+    await runPublish(["publish", skillDir]);
+    expect(process.exitCode).toBeUndefined();
+
+    const updated = parseSkillMd(await fs.promises.readFile(manifestPath, "utf8")).frontmatter;
+    expect(updated.draft).toBe(false);
+    expect(updated.metadata).toBeUndefined();
   });
 
   it("AC3: returns 409 Conflict on duplicate name+version publish", async () => {
@@ -279,7 +497,7 @@ describe("skillkit publish", () => {
     const manifestPath = path.join(skillDir, "SKILL.md");
     const raw = await fs.promises.readFile(manifestPath, "utf8");
     const { frontmatter, body } = parseSkillMd(raw);
-    frontmatter.draft = true;
+    metadataOf(frontmatter).draft = true;
     await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
 
     // Simulate user answering 'y' (promote to formal)
@@ -296,7 +514,9 @@ describe("skillkit publish", () => {
     // SKILL.md on disk should be rewritten with draft: false
     const updatedRaw = await fs.promises.readFile(manifestPath, "utf8");
     const updatedManifest = parseSkillMd(updatedRaw).frontmatter;
-    expect(updatedManifest.draft).toBe(false);
+    const updatedMetadata = updatedManifest.metadata as Record<string, unknown>;
+    expect(updatedMetadata.draft).toBe(false);
+    expect(updatedManifest.draft).toBeUndefined();
 
     // Skill should be published in registry storage
     const skillJsonPath = path.join(storageDir, "anthropics", "mock-skill", "0.1.0", "SKILL.md");
@@ -312,7 +532,7 @@ describe("skillkit publish", () => {
     const manifestPath = path.join(skillDir, "SKILL.md");
     const raw = await fs.promises.readFile(manifestPath, "utf8");
     const { frontmatter, body } = parseSkillMd(raw);
-    frontmatter.draft = true;
+    metadataOf(frontmatter).draft = true;
     await fs.promises.writeFile(manifestPath, renderSkillMd(frontmatter, body), "utf8");
 
     // Simulate user answering 'n' (abort)

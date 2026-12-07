@@ -60,12 +60,29 @@ describe("skillkit init", () => {
 
     expect(manifest).toHaveProperty("name");
     expect(typeof manifest.name).toBe("string");
-    expect(manifest.version).toBe("0.1.0");
     expect(manifest).toHaveProperty("description");
-    expect(manifest.organization).toBe("<organization>");
-    expect(manifest).toHaveProperty("author");
-    expect(manifest.tags).toEqual([]);
     expect(manifest.license).toBe("MIT");
+
+    const metadata = manifest.metadata as Record<string, unknown>;
+    expect(metadata.version).toBe("0.1.0");
+    expect(metadata.organization).toBe("<organization>");
+    expect(metadata).toHaveProperty("author");
+    expect(metadata.tags).toEqual([]);
+    expect(typeof metadata.homepage).toBe("string");
+  });
+
+  it("AC2b: keeps only name, description, license and metadata at the top level", async () => {
+    const tmpDir = getPath();
+    const skillDir = path.join(tmpDir, "canonical-skill");
+
+    await runInit(["init", skillDir]);
+
+    const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
+    const manifest = parseFrontmatter(raw) as Record<string, unknown>;
+
+    expect(Object.keys(manifest).sort()).toEqual(
+      ["description", "license", "metadata", "name"].sort(),
+    );
   });
 
   it("AC4: SKILL.md scaffolded by init has draft: true", async () => {
@@ -77,7 +94,7 @@ describe("skillkit init", () => {
     const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
     const manifest = parseFrontmatter(raw) as Record<string, unknown>;
 
-    expect(manifest.draft).toBe(true);
+    expect((manifest.metadata as Record<string, unknown>).draft).toBe(true);
   });
 
   it("AC3: prompts for confirmation when SKILL.md already exists and user declines (default)", async () => {
@@ -122,7 +139,7 @@ describe("skillkit init", () => {
     // SKILL.md should have been overwritten with the template
     const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
     const manifest = parseFrontmatter(raw) as Record<string, unknown>;
-    expect(manifest.version).toBe("0.1.0");
+    expect((manifest.metadata as Record<string, unknown>).version).toBe("0.1.0");
 
     // skills.local should NOT be created when overwriting an existing skill
     await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();
@@ -146,7 +163,7 @@ describe("skillkit init", () => {
     // SKILL.md should have been overwritten with the template
     const raw = await fs.promises.readFile(path.join(skillDir, "SKILL.md"), "utf8");
     const manifest = parseFrontmatter(raw) as Record<string, unknown>;
-    expect(manifest.version).toBe("0.1.0");
+    expect((manifest.metadata as Record<string, unknown>).version).toBe("0.1.0");
 
     // skills.local should NOT be created when overwriting an existing skill
     await expect(fs.promises.access(path.join(skillDir, "skills.local"))).rejects.toThrow();

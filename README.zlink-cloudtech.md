@@ -209,30 +209,45 @@ Each skill is described by `SKILL.md` frontmatter and can be packaged into a `.s
 ```yaml
 ---
 name: skill-name
-organization: your-org
-version: "1.0.0"
 description: Brief description of what this skill does
-author: your-name
-tags:
-  - agent
-  - integration
 license: MIT
-files:
-  - references/
-  - scripts/
-draft: false
+metadata:
+  organization: your-org
+  author: your-name
+  version: "1.0.0"
+  homepage: https://github.com/your-org/your-skill
+  tags:
+    - agent
+    - integration
+  files:
+    - references/
+    - scripts/
+  draft: false
 ---
 ```
+
+Only `name`, `description`, and `license` are top-level fields. Everything else is grouped under
+`metadata`. Legacy flat manifests are still read for compatibility, but new skills must use the
+nested form.
+
+Top-level fields:
 
 | Field | Required | Description |
 |-------|----------|-------------|
 | `name` | ✅ | Plain skill slug — must match `^[a-z0-9_-]+$` |
-| `organization` | — | Optional owning namespace used for qualified refs and package naming |
-| `version` | ✅ | Semantic version (e.g. `1.0.0`) |
 | `description` | ✅ | Short description of what the skill does |
-| `author` | ✅ | Author namespace |
-| `tags` | ✅ | Array of keyword strings |
 | `license` | ✅ | SPDX license identifier (e.g. `MIT`) |
+| `metadata` | ✅ | Mapping that holds every other field |
+
+`metadata` fields:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `organization` | — | Optional owning namespace used for qualified refs and package naming |
+| `author` | ✅ | Author namespace |
+| `version` | ✅ | Semantic version (e.g. `1.0.0`) |
+| `homepage` | ✅ | Absolute `http(s)` URL for the skill or its project |
+| `tags` | — | Array of keyword strings |
 | `files` | — | Explicit file inclusion list for packaging |
 | `draft` | — | When `true`, skill is a draft. `skillkit init` sets this by default. Must be `false` (or absent) before publishing. |
 

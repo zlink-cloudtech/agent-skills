@@ -5,7 +5,13 @@ import type { Command } from "commander";
 import { packSkill } from "../lib/packager.js";
 import { readConfig } from "../lib/config-file.js";
 import { RegistryClient } from "../lib/registry-client.js";
-import { readSkillManifest } from "../lib/skill-frontmatter.js";
+import {
+  detectLegacyFrontmatter,
+  parseSkillMd,
+  readSkillManifest,
+  renderSkillMd,
+  setDraftFlag,
+} from "../lib/skill-frontmatter.js";
 
 const NAME_REGEX = /^[a-z0-9_-]+$/;
 
@@ -47,8 +53,8 @@ export function registerPublish(program: Command): void {
           let manifest;
           try {
             manifest = await readSkillManifest(inputPath);
-          } catch {
-            process.stderr.write(`Error: cannot read SKILL.md in ${inputPath}\n`);
+          } catch (err) {
+            process.stderr.write(`Error: ${(err as Error).message}\n`);
             process.exitCode = 1;
             return;
           }
@@ -57,6 +63,27 @@ export function registerPublish(program: Command): void {
             process.stderr.write(
               `Error: SKILL.md name "${manifest.name}" must match ^[a-z0-9_-]+$\n`,
             );
+            process.exitCode = 1;
+            return;
+          }
+
+          // Deprecation notice for legacy flat frontmatter (still publishable).
+          try {
+            const rawManifest = await fs.promises.readFile(
+              path.join(inputPath, "SKILL.md"),
+              "utf8",
+            );
+            if (detectLegacyFrontmatter(parseSkillMd(rawManifest).frontmatter)) {
+              process.stderr.write(
+                "⚠ SKILL.md uses legacy flat frontmatter; move fields under metadata\n",
+              );
+            }
+          } catch {
+            // Manifest already parsed successfully; ignore read failures here.
+          }
+
+          if (!manifest.homepage) {
+            process.stderr.write("Error: SKILL.md is missing required field: homepage\n");
             process.exitCode = 1;
             return;
           }
@@ -80,10 +107,8 @@ export function registerPublish(program: Command): void {
             // Rewrite SKILL.md with draft: false before publishing.
             const skillMdPath = path.join(inputPath, "SKILL.md");
             const raw = await fs.promises.readFile(skillMdPath, "utf8");
-            const { renderSkillMd } = await import("../lib/skill-frontmatter.js");
-            const { parseSkillMd } = await import("../lib/skill-frontmatter.js");
             const parsed = parseSkillMd(raw);
-            parsed.frontmatter.draft = false;
+            setDraftFlag(parsed.frontmatter, false);
             await fs.promises.writeFile(
               skillMdPath,
               renderSkillMd(parsed.frontmatter, parsed.body),

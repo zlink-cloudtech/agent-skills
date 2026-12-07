@@ -35,6 +35,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The skill-creator Python helpers are optional for the test suite (the
+      # bundled-script checks self-skip without an interpreter), but CI provisions
+      # one so the smoke and parity tests actually run against the shipped scripts.
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
 

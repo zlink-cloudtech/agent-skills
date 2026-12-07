@@ -1,19 +1,19 @@
 ---
 name: skillkit-guide
 description: Guide for AI agents to fluently use the skillkit CLI tool. Use when users want to (1) install or configure skillkit, (2) discover, download, or manage skills from the registry, (3) create and publish a new skill, (4) batch-install skills via .skillkit.yaml sync, or (5) understand the skill manifest format and project structure. This skill covers the complete skillkit workflow end-to-end.
-organization: zlink-cloudtech
-version: "1.6.0"
-author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
 metadata:
-  hermes:
-    tags:
-      - skillkit
-      - cli
-      - skills
-      - registry
-      - workflow
-      - agent
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: "1.8.0"
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - skillkit
+    - cli
+    - skills
+    - registry
+    - workflow
+    - agent
 ---
 
 # Skillkit Guide
@@ -160,23 +160,27 @@ source <(skillkit completion bash)
 ```yaml
 ---
 name: <skill-name>
-organization: <author>
 description: ...
-version: "1.0.0"
-author: <author>
 license: MIT
-files:
-  - SKILL.md
-  - references/
-draft: true
 metadata:
-  hermes:
-    tags:
-      - tag1
+  organization: <organization>
+  author: <author>
+  version: "1.0.0"
+  homepage: https://github.com/<organization>/<skill-name>
+  tags:
+    - tag1
+  files:
+    - SKILL.md
+    - references/
+  draft: true
 ---
 
 # Skill content
 ```
+
+Only `name`, `description`, and `license` are top-level fields; everything else is grouped under
+`metadata`. `metadata.homepage` is required: publish fails when it is missing or is not an absolute
+`http(s)` URL. Legacy flat manifests are still readable, but new skills should use this nested form.
 
 ## Skill Project Structure
 

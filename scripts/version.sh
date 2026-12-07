@@ -88,10 +88,31 @@ sync_manifests() {
     }
   "
 
-  sed -i "s/^version: .*/version: $version/" "$CHART_YAML"
-  sed -i "s/^appVersion: .*/appVersion: \"$version\"/" "$CHART_YAML"
-  sed -i "s/\.version(\"[^\"]*\")/.version(\"$version\")/" "$CLI_INDEX"
-  sed -i "s/^version: .*/version: $version/" "$LOCAL_SKILL_MANIFEST"
+  SYNC_VERSION="$version" \
+  SYNC_CHART="$CHART_YAML" \
+  SYNC_CLI_INDEX="$CLI_INDEX" \
+  SYNC_LOCAL_SKILL_MANIFEST="$LOCAL_SKILL_MANIFEST" \
+  node -e '
+    const fs = require("fs");
+    const version = process.env.SYNC_VERSION;
+    const replace = (file, pattern, replacement, label) => {
+      const source = fs.readFileSync(file, "utf8");
+      if (!pattern.test(source)) {
+        console.error(`ERROR: cannot find ${label} in ${file}`);
+        process.exit(1);
+      }
+      fs.writeFileSync(file, source.replace(pattern, replacement));
+    };
+    replace(process.env.SYNC_CHART, /^version: .*$/m, `version: ${version}`, "Chart version");
+    replace(process.env.SYNC_CHART, /^appVersion: .*$/m, `appVersion: "${version}"`, "Chart appVersion");
+    replace(process.env.SYNC_CLI_INDEX, /\.version\("[^"]*"\)/, `.version("${version}")`, "CLI version");
+    replace(
+      process.env.SYNC_LOCAL_SKILL_MANIFEST,
+      /^([ \t]+)version:\s*.*$/m,
+      (_match, indent) => `${indent}version: ${version}`,
+      "skills.local metadata.version",
+    );
+  ' 
 
   echo "Synced all manifests → $version" >&2
 }
@@ -112,7 +133,9 @@ check_manifests() {
   }
 
   read_json_version() { node -p "JSON.parse(require('fs').readFileSync('$1','utf8')).version"; }
-  read_yaml_field() { grep "^${2}:" "$1" | awk '{print $2}' | tr -d '"'; }
+  read_yaml_field() {
+    grep -E "^[[:space:]]*${2}:" "$1" | head -n 1 | awk '{print $2}' | tr -d '"'
+  }
   read_cli_src_version() { grep '\.version("' "$1" | sed 's/.*\.version("\([^"]*\)").*/\1/'; }
 
   echo "── Source ─────────────────────────────────────────"

@@ -11,6 +11,7 @@ import {
   renderSkillMd as renderCliSkillMd,
 } from "../../cli/src/lib/skill-frontmatter.js";
 import { readSkillManifest as readBackendSkillManifest } from "../../backend/src/lib/skill-frontmatter.js";
+import { checkMetadata, validateSkill } from "../helpers/skill-gate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_DIR = path.resolve(__dirname, "../../skills/anthropics/skill-creator");
@@ -20,11 +21,14 @@ const QUICK_VALIDATE_PATH = path.join(SKILL_DIR, "scripts/quick_validate.py");
 
 interface Frontmatter {
   name?: unknown;
-  organization?: unknown;
   description?: unknown;
   license?: unknown;
+  metadata?: unknown;
   [key: string]: unknown;
 }
+
+/** Frontmatter keys that must stay at the top level. */
+const TOP_LEVEL_KEYS = new Set(["name", "description", "license"]);
 
 const tempDirs: string[] = [];
 
@@ -36,17 +40,81 @@ function renderSkillMd(frontmatter: Frontmatter, body = "# Test Skill\n"): strin
   return `---\n${yaml.dump(frontmatter).trimEnd()}\n---\n${body}`;
 }
 
+/** Turn a flat test fixture into the canonical nested manifest shape. */
+function canonicalManifest(fields: Frontmatter): Frontmatter {
+  const metadata: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (TOP_LEVEL_KEYS.has(key)) continue;
+    if (key === "metadata") {
+      Object.assign(metadata, value as Record<string, unknown>);
+      continue;
+    }
+    metadata[key] = value;
+  }
+  return {
+    name: fields.name,
+    description: fields.description,
+    license: fields.license,
+    metadata,
+  };
+}
+
 function makeTempSkillDir(frontmatter: Frontmatter): string {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-test-"));
   tempDirs.push(tempDir);
-  fs.writeFileSync(path.join(tempDir, "SKILL.md"), renderSkillMd(frontmatter));
+  fs.writeFileSync(path.join(tempDir, "SKILL.md"), renderSkillMd(canonicalManifest(frontmatter)));
   return tempDir;
 }
 
-function runQuickValidate(skillDir: string) {
-  return spawnSync("python3", [QUICK_VALIDATE_PATH, skillDir], {
-    encoding: "utf8",
-  });
+/**
+ * The bundled Python helpers are optional for this suite: the repository gate
+ * runs in TypeScript (`tests/helpers/skill-gate.ts`), so a machine or container
+ * without an interpreter still gets full coverage. Checks that need the real
+ * scripts are gated with `describe.skipIf` / `it.skipIf`.
+ */
+const pythonAvailable = (() => {
+  try {
+    return spawnSync("python3", ["--version"], { encoding: "utf8" }).status === 0;
+  } catch {
+    return false;
+  }
+})();
+
+function runPythonHelper(scriptPath: string, target: string) {
+  return spawnSync("python3", [scriptPath, target], { encoding: "utf8" });
+}
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
+
+/** Write a literal SKILL.md into a temp skill directory. */
+function writeSkillMd(lines: string[]): string {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-test-"));
+  tempDirs.push(tempDir);
+  fs.writeFileSync(path.join(tempDir, "SKILL.md"), `${lines.join("\n")}\n`);
+  return tempDir;
+}
+
+/** Every skill directory in the repository, published and project-local. */
+function listRepoSkillDirs(): string[] {
+  const skillDirs: string[] = [];
+  for (const root of ["skills", "skills.local"]) {
+    const rootPath = path.join(REPO_ROOT, root);
+    if (!fs.existsSync(rootPath)) continue;
+    for (const entry of fs.readdirSync(rootPath, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const entryPath = path.join(rootPath, entry.name);
+      if (fs.existsSync(path.join(entryPath, "SKILL.md"))) {
+        skillDirs.push(entryPath);
+        continue;
+      }
+      for (const child of fs.readdirSync(entryPath, { withFileTypes: true })) {
+        if (!child.isDirectory()) continue;
+        const childPath = path.join(entryPath, child.name);
+        if (fs.existsSync(path.join(childPath, "SKILL.md"))) skillDirs.push(childPath);
+      }
+    }
+  }
+  return skillDirs.sort();
 }
 
 // ---------------------------------------------------------------------------
@@ -60,7 +128,8 @@ describe("skill-creator: structure", () => {
   it("SKILL.md has valid semver version", () => {
     const raw = fs.readFileSync(path.join(SKILL_DIR, "SKILL.md"), "utf8");
     const { frontmatter } = parseSkillMd(raw);
-    expect(frontmatter.version).toMatch(/^\d+\.\d+\.\d+$/);
+    const metadata = frontmatter.metadata as Record<string, unknown>;
+    expect(metadata.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it("no extraneous doc files in skill root (README, CHANGELOG, etc.)", () => {
@@ -76,10 +145,12 @@ describe("skill-creator: structure", () => {
 // ---------------------------------------------------------------------------
 describe("skill-creator: frontmatter", () => {
   let frontmatter: Frontmatter;
+  let metadata: Record<string, unknown>;
 
   beforeAll(() => {
     const content = fs.readFileSync(SKILL_MD_PATH, "utf8");
     ({ frontmatter } = parseSkillMd(content));
+    metadata = frontmatter.metadata as Record<string, unknown>;
   });
 
   afterEach(() => {
@@ -98,8 +169,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
     });
 
@@ -110,8 +181,8 @@ describe("skill-creator: frontmatter", () => {
   });
 
   it("'organization' is optional but must be a slug when present", () => {
-    if (frontmatter.organization != null) {
-      expect(frontmatter.organization).toMatch(/^[a-z0-9_-]+$/);
+    if (metadata.organization != null) {
+      expect(metadata.organization).toMatch(/^[a-z0-9_-]+$/);
     }
   });
 
@@ -120,8 +191,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
     });
 
@@ -135,8 +206,8 @@ describe("skill-creator: frontmatter", () => {
       name: 123,
       organization: 456,
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
     });
 
@@ -150,8 +221,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       tags: ["workflow", 1],
       files: ["references/workflows.md", false],
@@ -170,7 +241,7 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: 123,
-      version: frontmatter.version,
+      version: metadata.version,
       author: false,
       license: frontmatter.license,
     });
@@ -183,13 +254,13 @@ describe("skill-creator: frontmatter", () => {
     );
   });
 
-  it("rejects malformed top-level tags even when metadata fallback exists", async () => {
+  it("rejects malformed metadata tags even when hermes fallback exists", async () => {
     const tempDir = makeTempSkillDir({
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       tags: "bad-tags",
       metadata: {
@@ -212,8 +283,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       tags: ["workflow", "   "],
       files: ["references/workflows.md", ""],
@@ -232,8 +303,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "Anthropics Inc",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
     });
 
@@ -250,8 +321,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       files: ["references/workflows.md", false],
     });
@@ -269,7 +340,7 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
+      version: metadata.version,
       author: false,
       license: frontmatter.license,
     });
@@ -287,8 +358,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       draft: "yes",
     });
@@ -309,11 +380,12 @@ describe("skill-creator: frontmatter", () => {
       [
         "---",
         "name: skill-creator",
-        "organization: anthropics",
         `description: ${frontmatter.description}`,
-        `version: ${frontmatter.version}`,
-        `author: ${frontmatter.author}`,
         `license: ${frontmatter.license}`,
+        "metadata:",
+        "  organization: anthropics",
+        `  version: ${metadata.version}`,
+        `  author: ${metadata.author}`,
         "---",
         "# Body",
       ].join("\r\n"),
@@ -329,12 +401,12 @@ describe("skill-creator: frontmatter", () => {
     const content = [
       "---",
       'name: skill-creator',
-      'organization: anthropics',
       'description: test skill',
-      'version: "1.0.0"',
-      'author: zlink-cloudtech',
       'license: MIT',
       'metadata:',
+      '  organization: anthropics',
+      '  author: zlink-cloudtech',
+      '  version: "1.0.0"',
       '  hermes:',
       '    tags: ["workflow"]',
       "---",
@@ -356,8 +428,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       tags: ["local", "tool"],
     });
@@ -371,8 +443,8 @@ describe("skill-creator: frontmatter", () => {
       name: "skill-creator",
       organization: "anthropics",
       description: frontmatter.description,
-      version: frontmatter.version,
-      author: frontmatter.author,
+      version: metadata.version,
+      author: metadata.author,
       license: frontmatter.license,
       metadata: {
         hermes: {
@@ -394,7 +466,7 @@ describe("skill-creator: frontmatter", () => {
       organization: "anthropics",
       description: frontmatter.description,
       version: "1.2.3beta",
-      author: frontmatter.author,
+      author: metadata.author,
       license: frontmatter.license,
     });
 
@@ -424,21 +496,25 @@ describe("skill-creator: frontmatter", () => {
     expect(desc).not.toMatch(/then (packages|validates|creates)/);
   });
 
-  it("only contains allowed frontmatter keys", () => {
+  it("keeps only name, description, license and metadata at the top level", () => {
+    expect(Object.keys(frontmatter).sort()).toEqual(
+      ["description", "license", "metadata", "name"].sort(),
+    );
+  });
+
+  it("only contains allowed metadata keys", () => {
     const ALLOWED = new Set([
-      "name",
       "organization",
-      "description",
-      "version",
       "author",
-      "license",
+      "version",
+      "homepage",
       "files",
       "draft",
       "allowed-tools",
-      "metadata",
       "tags",
+      "hermes",
     ]);
-    const unexpected = Object.keys(frontmatter).filter((k) => !ALLOWED.has(k));
+    const unexpected = Object.keys(metadata).filter((k) => !ALLOWED.has(k));
     expect(unexpected).toEqual([]);
   });
 });
@@ -483,12 +559,12 @@ describe("skill-creator: body", () => {
   });
 
   it("documents the minimum required metadata and skill intent fields", () => {
-    expect(body).toContain("- `name` - plain skill slug, not `organization/name`");
-    expect(body).toContain("- `description` - trigger conditions only");
-    expect(body).toContain("- `organization` - owning namespace or organization");
-    expect(body).toContain("- `author` - author or maintainer attribution");
-    expect(body).toContain("- `version` - semver for the skill release");
-    expect(body).toContain("- `license` - license string required by the manifest");
+    expect(body).toContain("- `name` (top level) - plain skill slug, not `organization/name`");
+    expect(body).toContain("- `description` (top level) - trigger conditions only");
+    expect(body).toContain("- `metadata.organization` - owning namespace or organization");
+    expect(body).toContain("- `metadata.author` - author or maintainer attribution");
+    expect(body).toContain("- `metadata.version` - semver for the skill release");
+    expect(body).toContain("- `license` (top level) - license string required by the manifest");
     expect(body).toContain("- `skill goal / scenario` - what problem the skill solves and when it should trigger");
   });
 
@@ -535,6 +611,12 @@ describe("skill-creator: reference integrity", () => {
 });
 
 describe("skill-creator: bundled scripts", () => {
+  afterEach(() => {
+    for (const tempDir of tempDirs.splice(0)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it("includes a metadata validation helper script", () => {
     expect(fs.existsSync(METADATA_CHECK_PATH)).toBe(true);
   });
@@ -543,7 +625,73 @@ describe("skill-creator: bundled scripts", () => {
     expect(fs.existsSync(QUICK_VALIDATE_PATH)).toBe(true);
   });
 
-  it("quick_validate accepts the current manifest metadata schema", () => {
+  it("metadata gate passes for skill-creator itself", () => {
+    const result = checkMetadata(SKILL_DIR);
+
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("metadata gate accepts the canonical nested layout", () => {
+    const tempDir = makeTempSkillDir({
+      name: "metadata-gate-skill",
+      description: "Use when validating canonical metadata.",
+      license: "MIT",
+      organization: "anthropics",
+      author: "zlink-cloudtech",
+      version: "1.2.3",
+      homepage: "https://example.com/metadata-gate-skill",
+    });
+
+    const result = checkMetadata(tempDir);
+
+    expect(result.issues).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("metadata gate reports a missing metadata.version", () => {
+    const tempDir = makeTempSkillDir({
+      name: "metadata-gate-skill",
+      description: "Use when validating canonical metadata.",
+      license: "MIT",
+      organization: "anthropics",
+      author: "zlink-cloudtech",
+      homepage: "https://example.com/metadata-gate-skill",
+    });
+
+    const result = checkMetadata(tempDir);
+
+    expect(result.ok).toBe(false);
+    expect(result.issues.join("\n")).toContain("missing `metadata.version`");
+  });
+
+  it("metadata gate suggests moving legacy flat fields under metadata", () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-creator-legacy-"));
+    tempDirs.push(tempDir);
+    fs.writeFileSync(
+      path.join(tempDir, "SKILL.md"),
+      [
+        "---",
+        "name: legacy-skill",
+        "description: Legacy flat manifest",
+        "license: MIT",
+        "organization: anthropics",
+        "author: zlink-cloudtech",
+        'version: "1.0.0"',
+        "homepage: https://example.com/legacy-skill",
+        "---",
+        "# Body",
+      ].join("\n"),
+    );
+
+    const result = checkMetadata(tempDir);
+
+    expect(result.ok).toBe(false);
+    expect(result.issues.join("\n")).toContain("missing `metadata.version`");
+    expect(result.suggestions.join("\n")).toContain("Move legacy top-level");
+  });
+
+  it("authoring gate accepts the current manifest metadata schema", () => {
     const tempDir = makeTempSkillDir({
       name: "skill-creator",
       organization: "anthropics",
@@ -551,19 +699,19 @@ describe("skill-creator: bundled scripts", () => {
       version: "1.2.3",
       author: "zlink-cloudtech",
       license: "MIT",
+      homepage: "https://example.com/skill-creator",
       tags: ["workflow", "validation"],
       files: ["references/workflows.md"],
       draft: false,
     });
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Skill is valid!");
-    expect(result.stderr).toBe("");
+    expect(result.ok).toBe(true);
+    expect(result.message).toBe("Skill is valid!");
   });
 
-  it("quick_validate rejects malformed tags arrays", () => {
+  it("authoring gate rejects malformed tags arrays", () => {
     const tempDir = makeTempSkillDir({
       name: "skill-creator",
       organization: "anthropics",
@@ -571,12 +719,223 @@ describe("skill-creator: bundled scripts", () => {
       version: "1.2.3",
       author: "zlink-cloudtech",
       license: "MIT",
+      homepage: "https://example.com/skill-creator",
       tags: ["workflow", 1],
     });
 
-    const result = runQuickValidate(tempDir);
+    const result = validateSkill(tempDir);
 
-    expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Tags must be an array of non-empty strings");
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Tags must be an array of non-empty strings");
+  });
+
+  it("authoring gate reads folded scalars, flow sequences, and comments", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: yaml-shapes",
+      "description: >-",
+      "  Use when the frontmatter mixes folded descriptions",
+      "  and flow-style sequences.",
+      "license: MIT",
+      "metadata:  # canonical metadata block",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/yaml-shapes  # trailing comment",
+      '  tags: [workflow, "validation"]',
+      "  files:",
+      "    - references/workflows.md",
+      "  draft: false",
+      "---",
+      "# Body",
+    ]);
+
+    const result = validateSkill(tempDir);
+
+    expect(result.ok).toBe(true);
+    expect(result.message).toBe("Skill is valid!");
+  });
+
+  it("authoring gate rejects quoted draft values", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: quoted-draft",
+      "description: Use when draft is quoted and therefore a string.",
+      "license: MIT",
+      "metadata:",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/quoted-draft",
+      '  draft: "true"',
+      "---",
+      "# Body",
+    ]);
+
+    const result = validateSkill(tempDir);
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Draft must be a boolean");
+  });
+
+  it("authoring gate reports unparseable frontmatter instead of crashing", () => {
+    const tempDir = writeSkillMd([
+      "---",
+      "name: broken-frontmatter",
+      "this line has no colon separator",
+      "---",
+      "# Body",
+    ]);
+
+    const result = validateSkill(tempDir);
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("Invalid YAML in frontmatter");
+    expect(result.message).not.toContain("\n");
+  });
+
+  it("authoring gate accepts every skill manifest in the repository", () => {
+    const failures = listRepoSkillDirs()
+      .map((skillDir) => ({ skillDir, result: validateSkill(skillDir) }))
+      .filter(({ result }) => !result.ok)
+      .map(({ skillDir, result }) => `${path.relative(REPO_ROOT, skillDir)}: ${result.message}`);
+
+    expect(failures).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Bundled Python helpers — only exercised when an interpreter is available
+// ---------------------------------------------------------------------------
+describe.skipIf(!pythonAvailable)("skill-creator: bundled python helpers", () => {
+  afterEach(() => {
+    for (const tempDir of tempDirs.splice(0)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("quick_validate still runs and accepts skill-creator itself", () => {
+    const result = runPythonHelper(QUICK_VALIDATE_PATH, SKILL_DIR);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+  });
+
+  it("check_metadata still runs and accepts skill-creator itself", () => {
+    const result = runPythonHelper(METADATA_CHECK_PATH, SKILL_DIR);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Metadata gate: PASS");
+  });
+
+  it("reads unquoted boolean tokens as booleans (YAML 1.1 compatibility)", () => {
+    // The bundled stdlib parser accepts `no`/`on` as booleans; js-yaml (YAML 1.2,
+    // used by the CLI and the TypeScript gate) keeps them as strings. This test
+    // pins the shipped helper's own behaviour, which is why it needs a real
+    // interpreter instead of the TypeScript mirror.
+    const tempDir = writeSkillMd([
+      "---",
+      "name: boolean-tokens",
+      "description: Use when draft is written as a plain boolean token.",
+      "license: MIT",
+      "metadata:",
+      "  organization: anthropics",
+      "  author: zlink-cloudtech",
+      '  version: "1.2.3"',
+      "  homepage: https://example.com/boolean-tokens",
+      "  draft: no",
+      "---",
+      "# Body",
+    ]);
+
+    const result = runPythonHelper(QUICK_VALIDATE_PATH, tempDir);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Skill is valid!");
+  });
+
+  it("agrees with the TypeScript gate on every fixture and repository skill", () => {
+    const fixtures: string[] = [
+      SKILL_DIR,
+      ...listRepoSkillDirs(),
+      makeTempSkillDir({
+        name: "parity-valid",
+        description: "Use when checking gate parity between implementations.",
+        license: "MIT",
+        organization: "anthropics",
+        author: "zlink-cloudtech",
+        version: "1.2.3",
+        homepage: "https://example.com/parity-valid",
+        tags: ["workflow"],
+        draft: false,
+      }),
+      makeTempSkillDir({
+        name: "parity-missing-version",
+        description: "Use when checking gate parity with an incomplete manifest.",
+        license: "MIT",
+        organization: "anthropics",
+        author: "zlink-cloudtech",
+        homepage: "https://example.com/parity-missing-version",
+      }),
+      makeTempSkillDir({
+        name: "parity-bad-tags",
+        description: "Use when checking gate parity with malformed tags.",
+        license: "MIT",
+        organization: "anthropics",
+        author: "zlink-cloudtech",
+        version: "1.2.3",
+        homepage: "https://example.com/parity-bad-tags",
+        tags: ["workflow", 1],
+      }),
+      writeSkillMd([
+        "---",
+        "name: parity-legacy",
+        "description: Legacy flat manifest",
+        "license: MIT",
+        "organization: anthropics",
+        "author: zlink-cloudtech",
+        'version: "1.0.0"',
+        "homepage: https://example.com/parity-legacy",
+        "---",
+        "# Body",
+      ]),
+      writeSkillMd([
+        "---",
+        "name: parity-quoted-draft",
+        "description: Use when draft is quoted and therefore a string.",
+        "license: MIT",
+        "metadata:",
+        "  organization: anthropics",
+        "  author: zlink-cloudtech",
+        '  version: "1.2.3"',
+        "  homepage: https://example.com/parity-quoted-draft",
+        '  draft: "true"',
+        "---",
+        "# Body",
+      ]),
+      writeSkillMd([
+        "---",
+        "name: parity-broken",
+        "this line has no colon separator",
+        "---",
+        "# Body",
+      ]),
+    ];
+
+    const mismatches: string[] = [];
+    for (const dir of fixtures) {
+      const label = path.relative(REPO_ROOT, dir).replace(/^\.\.\//, "");
+      const authoring = runPythonHelper(QUICK_VALIDATE_PATH, dir);
+      const metadata = runPythonHelper(METADATA_CHECK_PATH, dir);
+
+      if ((authoring.status === 0) !== validateSkill(dir).ok) {
+        mismatches.push(`authoring gate: ${label}`);
+      }
+      if ((metadata.status === 0) !== checkMetadata(dir).ok) {
+        mismatches.push(`metadata gate: ${label}`);
+      }
+    }
+
+    expect(mismatches).toEqual([]);
   });
 });

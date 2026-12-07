@@ -1,6 +1,6 @@
 # Quickstart — Agent Skills Platform
 
-**Last Updated**: 2026-03-28
+**Last Updated**: 2026-12-07
 
 ---
 
@@ -44,7 +44,7 @@ skillkit download
 
 1. The CLI fetches the skill catalog from the registry. If the registry is unreachable, it exits immediately with an error and the configured registry URL — no TUI is shown.
 2. An ASCII-rendered header displaying the product logo, name, and version appears.
-3. You are prompted to choose a target agent type (Copilot, Claude, or Roo). Skills already installed for the chosen agent are marked with an `[installed]` badge in the list.
+3. You are prompted to choose a target agent type (Copilot, Claude, Roo, or Hermes). Skills already installed for the chosen agent are marked with an `[installed]` badge in the list.
 4. You are prompted to choose the installation scope: **Project-local** (under the current working directory) or **Global** (in your home directory).
 5. A scrollable, multi-select list of available skills is displayed showing each skill's name, version, and author.
 6. A review step shows the description for each skill you selected (with a friendly fallback when no description is published).
@@ -83,16 +83,20 @@ skillkit download --output ./my-skills/
 
 ```bash
 # Install latest version for GitHub Copilot (default)
-# → .github/skills/anthropics/mcp-builder/
+# → .github/skills/mcp-builder/
 skillkit download anthropics/mcp-builder
 
 # Install for Claude
-# → .claude/skills/anthropics/mcp-builder/
+# → .claude/skills/mcp-builder/
 skillkit download anthropics/mcp-builder --agent claude
 
 # Install for Roo
-# → .roo/skills/anthropics/mcp-builder/
+# → .roo/skills/mcp-builder/
 skillkit download anthropics/mcp-builder --agent roo
+
+# Install for Hermes (namespaced: <author>/<name>)
+# → .hermes/skills/anthropics/mcp-builder/
+skillkit download anthropics/mcp-builder --agent hermes
 
 # Install a specific version
 skillkit download anthropics/mcp-builder@1.2.0
@@ -125,7 +129,7 @@ skills:
   # - anthropics/mcp-builder@1.0.0
   # - ref: anthropics/skill-creator
   #   agent: claude    # per-skill agent override
-  # - local:my-tool   # project-local skill (no registry, no version key)
+  # - local:my-tool    # install from skills.local/my-tool/ (project-local skill)
 ```
 
 ### Edit and sync
@@ -161,27 +165,31 @@ Projects can include a `skills.local/` directory for skills that are not publish
 ### Create a local skill
 
 ```bash
-# Create the directory structure
+# Create the skill directory
 mkdir -p skills.local/my-tool
 
-# Create a minimal skill.json manifest
-cat > skills.local/my-tool/skill.json << 'EOF'
-{
-  "name": "my-org/my-tool",
-  "version": "0.1.0",
-  "description": "A project-local skill",
-  "author": "my-org",
-  "tags": ["local", "utility"],
-  "license": "MIT"
-}
-EOF
-
-# Add the main skill instructions file
+# SKILL.md is the only manifest — there is no separate manifest file
 cat > skills.local/my-tool/SKILL.md << 'EOF'
+---
+name: "my-tool"
+description: "A project-local skill"
+license: "MIT"
+metadata:
+  organization: "my-org"
+  author: "my-org"
+  version: "0.1.0"
+  homepage: "https://example.com/my-tool"
+  tags: ["local", "utility"]
+---
+
 # My Tool
 ...instructions for the agent...
 EOF
 ```
+
+The directory name (`my-tool`) is the ref used by `skillkit download`, `show`, and `add`. The
+frontmatter parser still requires `description`, `license`, `metadata.author`, and
+`metadata.version`; `metadata.homepage` is only mandatory when publishing.
 
 ### Discover and install local skills
 
@@ -245,7 +253,8 @@ Local-source entries show a `[local]` badge and the path to the source directory
 ### Prerequisites
 
 - A running registry (or access to the default registry)
-- A valid publish token — contact the registry operator
+- A valid publish token — contact the registry operator (or pass `--no-auth` when publishing to a
+  local development registry)
 
 ### Configure authentication
 
@@ -276,54 +285,99 @@ skillkit init ./my-skill/
 Generates:
 ```
 my-skill/
-└── skill.json   ← manifest with placeholder fields (version: "0.1.0", draft: true)
+└── SKILL.md   ← manifest + instructions with placeholder fields (version: "0.1.0", draft: true)
 ```
 
-`skillkit init` creates only `skill.json`. It does **not** create or overwrite `SKILL.md`, so any existing content is preserved. If `skill.json` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
+`skillkit init` creates only `SKILL.md`. It does **not** create or overwrite any other file, so any existing content is preserved. If `SKILL.md` already exists, the CLI prompts for confirmation before overwriting; pass `--force` to skip the prompt.
 
-Edit `skill.json` — fill in all fields and set `draft: false` when ready to publish:
-```json
-{
-  "name": "your-org/your-skill",
-  "version": "0.1.0",
-  "description": "What this skill does",
-  "author": "your-org",
-  "tags": ["your", "tags"],
-  "license": "MIT",
-  "draft": false
-}
+The scaffolded frontmatter is the canonical nested layout — edit it in place and set
+`metadata.draft: false` when ready to publish:
+
+```markdown
+---
+name: "<skill-name>"
+description: "TODO: describe what this skill does"
+license: "MIT"
+metadata:
+  organization: "<organization>"
+  author: "<author>"
+  version: "0.1.0"
+  homepage: "https://example.com"
+  tags: []
+  draft: true
+---
+
+# Skill Name
+
+TODO: describe what this skill does and how to use it.
 ```
 
-`name` must match `^[a-z0-9_-]+/[a-z0-9_-]+$`.
+Required metadata:
+
+| Field | Required | Notes |
+|-------|----------|-------|
+| `name` | Yes | Top level; plain slug matching `^[a-z0-9_-]+$` (no `author/` prefix) |
+| `description` | Yes | Top level |
+| `license` | Yes | Top level; e.g. `MIT` |
+| `metadata.author` | Yes | Maintainer namespace |
+| `metadata.version` | Yes | Semver, e.g. `0.1.0` |
+| `metadata.homepage` | Yes (to publish) | Absolute `http(s)` URL; replace the scaffolded placeholder |
+| `metadata.organization` | No | Optional owner namespace used for published refs; must match `^[a-z0-9_-]+$` |
+| `metadata.tags` | No | Array of strings |
+| `metadata.files` | No | Explicit file inclusion list for packaging |
+| `metadata.draft` | No | Boolean, `true` in new scaffolds |
 
 > [!NOTE]
-> The `draft` field defaults to `true` in newly scaffolded skills. Draft skills **cannot be published** without confirmation — see the Publish section below.
+> `metadata.draft` defaults to `true` in newly scaffolded skills. Draft skills **cannot be published** without confirmation — see the Publish section below.
 
 ### Publish
 
 ```bash
+# Build a .skill package without publishing
 skillkit pack ./my-skill/
+
+# Publish a skill directory (packaged automatically)
 skillkit publish ./my-skill/
-# or publish an existing package directly
+
+# Publish an existing package directly
 skillkit publish ./your-org-your-skill-0.1.0.skill
+skillkit publish ./your-org-your-skill-0.1.0.tgz
+
+# Publish to an unauthenticated local registry (development only)
+skillkit publish ./my-skill/ --no-auth
 ```
 
-The CLI will:
+`publish` accepts a skill directory or a `.skill`/`.tgz` package. For a directory the CLI will:
+
 1. Validate `SKILL.md` frontmatter and required fields
-2. **Check for draft status** — if `draft: true`, prompt you to promote to a formal release:
+2. Print a deprecation warning when the manifest uses the legacy flat layout: `⚠ SKILL.md uses legacy flat frontmatter; move fields under metadata`
+3. Reject a manifest without `metadata.homepage`, or with a value that is not an absolute `http(s)` URL
+4. **Check for draft status** — if `metadata.draft: true`, prompt you to promote to a formal release:
    ```
    ⚠  This skill is marked as draft. Publish as a formal release? (y/N)
    ```
-  Answering `y` sets `draft: false` in your local `SKILL.md` and proceeds. Answering `n` aborts with no changes.
-3. Package the directory into a `.skill` archive when you publish a directory (respecting `files` list if present)
-4. Publish to the registry with SHA256 integrity hash
-5. Print the published `name`, `version`, and `sha256`
+   Answering `y` rewrites `metadata.draft: false` in your local `SKILL.md` and proceeds. Answering `n` aborts with no changes and exit code `0`.
+5. Package the directory into a `.skill` archive (respecting `metadata.files` if present)
+6. Publish to the registry with a SHA256 integrity hash
+7. Print the published `name`, `version`, and `sha256`
+
+New and updated skills must use the nested `metadata` form; the legacy flat layout is still
+readable so previously published versions keep installing, but it is deprecated for new work.
 
 ### Verify
 
 ```bash
 skillkit show your-org/your-skill
 ```
+
+### Delete a published version
+
+```bash
+skillkit unpublish your-org/your-skill@1.0.0 --force
+```
+
+The ref must include `@version`, and `--force` is required to confirm the deletion. Unpublish
+uses the same token as publishing.
 
 ---
 
@@ -341,7 +395,7 @@ pnpm install
 cp .env.example .env
 # Edit .env: set REGISTRY_TOKEN=<secret>
 
-# Start the registry server (dev mode with ts-node)
+# Start the registry server (dev mode with tsx watch)
 cd backend && pnpm dev
 # Server listens on http://localhost:3000 by default
 
@@ -361,11 +415,15 @@ skillkit config set-registry http://localhost:3000
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `Error: Authentication required` | No token configured | Run `skillkit config set-token <token>` |
-| `Error: Version already exists` | Duplicate publish attempt | Bump `version` in `SKILL.md` |
+| `Error: no token configured. Run 'skillkit config set-token <token>' first.` | No publish token | Run `skillkit config set-token <token>` |
+| `Error: SKILL.md is missing required field: homepage` / `Error: HTTP 400: SKILL.md is missing required field: homepage` | `metadata.homepage` absent | Add an absolute `http(s)` URL under `metadata` |
+| `Error: SKILL.md homepage "<value>" must be a valid http(s) URL` | Homepage is not absolute or not http(s) | Fix `metadata.homepage` |
+| `Error: HTTP 409: Version already exists` | Duplicate publish attempt | Bump `metadata.version` in `SKILL.md` |
 | `Error: Checksum mismatch` | Corrupt download | Re-run the download command |
-| `Aborted — set draft: false in SKILL.md before publishing.` | Skill has `draft: true` and user declined the prompt | Set `draft: false` in `SKILL.md`, or answer `y` when prompted |
+| `Aborted — set draft: false in SKILL.md before publishing.` | Skill has `metadata.draft: true` and user declined the prompt (exits `0`) | Set `metadata.draft: false`, or answer `y` when prompted |
+| `⚠ SKILL.md uses legacy flat frontmatter; move fields under metadata` | Metadata fields sit at the top level (warning only) | Move them under `metadata` |
+| `Run with --force to confirm unpublish.` | `unpublish` called without `--force` | Re-run with `--force` |
 | `Error: .skillkit.yaml not found` | Missing project config | Run `skillkit sync init` |
-| `Error: SKILL.md name must match ^[a-z0-9_-]+$` | Invalid `SKILL.md` name format | Fix the `name` field |
+| `Error: SKILL.md name "<value>" must match ^[a-z0-9_-]+$` | Invalid `SKILL.md` name format | Fix the top-level `name` field |
 | `Error: Registry unavailable at <url>` | Backend not reachable | Check server is running and URL is correct |
-| `Error: File too large` | Package exceeds 10 MB | Trim skill files; check `files` in `SKILL.md` |
+| `Error: File too large` | Package exceeds 10 MB | Trim skill files; check `metadata.files` in `SKILL.md` |

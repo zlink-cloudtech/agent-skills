@@ -6,6 +6,8 @@ export interface SkillManifest {
   organization?: string;
   version: string;
   description: string;
+  /** Canonical http(s) project homepage. Required for newly published skills. */
+  homepage?: string;
   author: string;
   tags: string[];
   license: string;
@@ -21,6 +23,8 @@ export interface SkillVersion {
   author: string;
   tags: string[];
   license: string;
+  /** Canonical http(s) project homepage, when recorded */
+  homepage?: string;
   publishedAt: string;
   /** Number of times this version has been downloaded */
   downloads?: number;
@@ -32,6 +36,8 @@ export interface SkillSummary {
   description: string;
   author: string;
   tags: string[];
+  /** Canonical http(s) project homepage of the latest version, when recorded */
+  homepage?: string;
   /** Total number of downloads across all versions */
   downloads?: number;
 }

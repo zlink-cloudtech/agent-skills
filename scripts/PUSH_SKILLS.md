@@ -1,31 +1,35 @@
 # Push Skills Script
 
-自动发现并推送 `skills/` 目录下的所有技能到配置的 Registry。
+自动发现 `skills/<author>/<name>/` 下的所有技能，并把它们发布到配置的 Registry。
+完整的行为说明、输出示例与 CI 集成见英文参考 [docs/scripts/push-skills.md](../docs/scripts/push-skills.md)。
 
 ## 快速开始
 
 ```bash
-# 检查哪些技能会被推送（不会真正上传）
+# 预览会被推送的技能（不调用 CLI，不访问 Registry）
 npm run push-skills:dry-run
 
-# 推送所有技能到 Registry
+# 推送所有技能
 npm run push-skills
 
-# 或使用 shell 脚本
-./scripts/push-skills.sh
+# 或使用 shell 包装脚本（参数完全相同）
+./scripts/push-skills.sh --dry-run
 ```
 
 ## 用法
 
 ```bash
-# 基本用法
+# 默认顺序推送
 npm run push-skills
 
-# 干跑模式（预览，不实际上传）
+# 干跑：只发现并打印，不执行发布
 npm run push-skills -- --dry-run
 
-# 并行推送（指定并发数）
+# 并行推送（N > 1 时走并行路径）
 npm run push-skills -- --parallel=4
+
+# 覆盖 Registry 与 Token
+npm run push-skills -- --registry=https://your-registry.com --token=<token>
 
 # 组合选项
 npm run push-skills -- --dry-run --parallel=2
@@ -33,195 +37,174 @@ npm run push-skills -- --dry-run --parallel=2
 
 ## 脚本工作原理
 
-1. **发现阶段**
-   - 扫描 `skills/<author>/<skill-name>/` 目录结构
-   - 检查每个技能目录中是否存在 `skill.json` 文件
-   - 读取并验证 manifest
+1. **发现**：扫描 `skills/<author>/<skill-name>/`，读取其中的 `SKILL.md`，用 `js-yaml` 解析
+   YAML frontmatter，并规范化为扁平 manifest。
+2. **校验**：要求 `name`、`version`、`author` 均为非空字符串；不合格的目录打印黄色
+   `⚠ Skipping ...` 警告后跳过，不中断整体运行。
+3. **构建**：`cli/dist/` 不存在时先执行
+   `pnpm --filter=@zlink-cloudtech/skillkit build`。
+4. **发布**：对每个技能执行 `node cli/dist/index.js publish <技能目录>`，并把
+   `SKILLKIT_REGISTRY` / `SKILLKIT_TOKEN` 注入子进程环境；`--parallel=1` 时顺序执行，
+   大于 1 时走并行路径。
+5. **报告**：打印成功/失败数量；失败项在 `Errors:` 下逐条列出。单个技能失败不影响退出码。
 
-2. **上传阶段**
-   - 为每个发现的技能执行 `skillkit publish <path>`
-   - 支持顺序上传（默认）或并行上传
-
-3. **报告**
-   - 显示成功/失败的技能统计
-   - 详细列出失败的技能和错误信息
-
-## 环境变量
-
-脚本继承全局 Registry 配置：
-
-```bash
-# 可选：覆盖 Registry URL（默认从 ~/.skillkitrc.json 读取）
-export SKILLKIT_REGISTRY=https://your-registry.com
-
-# 可选：覆盖 Token（默认从 ~/.skillkitrc.json 读取）
-export SKILLKIT_TOKEN=your-token
-
-# 然后执行
-npm run push-skills
-```
-
-如果未设置环境变量，脚本会读取 `~/.skillkitrc.json` 配置文件。
+`SKILL.md` 的 frontmatter 是唯一的元数据来源。
 
 ## 技能目录结构
 
-脚本期望的目录结构：
-
-```
+```text
 skills/
-├── <author>/
-│   └── <skill-name>/
-│       ├── skill.json          # 必需：技能 manifest
-│       ├── SKILL.md            # 推荐：技能文档
-│       ├── LICENSE.txt         # 推荐：许可证
-│       └── ...                 # 其他技能文件
-└── ...
+└── <author>/
+    └── <skill-name>/
+        ├── SKILL.md      # 必需：frontmatter 即 manifest
+        ├── LICENSE.txt   # 推荐
+        └── ...           # 其他技能资源
 ```
 
-## skill.json 格式
+## SKILL.md frontmatter
 
-```json
-{
-  "name": "author/skill-name",
-  "version": "1.0.0",
-  "description": "技能描述",
-  "author": "author",
-  "tags": ["tag1", "tag2"],
-  "license": "MIT"
-}
+规范写法把 `name`、`description`、`license` 放在顶层，其余字段放进 `metadata`：
+
+```yaml
+---
+name: readme-creator
+description: Create comprehensive, professional README.md files for software projects.
+license: MIT
+metadata:
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: "1.1.2"
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - readme
+    - documentation
+---
 ```
 
-**要求**：
-- `name` 字段必须遵循 `author/skill-name` 格式（小写字母、数字、下划线、横线）
-- `version` 字段必须是有效的语义化版本号
+必填字段：
+
+| 字段           | 说明                                                                             |
+| -------------- | -------------------------------------------------------------------------------- |
+| `name`         | 技能名（slug），同时作为发布名                                                   |
+| `version`      | 语义化版本号                                                                     |
+| `author`       | 作者                                                                             |
+| `organization` | 可选；存在时发布引用为 `<organization>/<name>`，否则用 `skills/<author>/` 目录名 |
+
+`name` 只从顶层读取；`version`、`author` 按 `metadata.<field> ?? <field>` 取值。任一必填字段缺失
+或为空字符串时，该目录会被跳过。
+
+### 兼容旧版扁平字段
+
+旧技能可能把元数据直接写在顶层。脚本逐字段按 `metadata.<field> ?? <field>` 取值，嵌套值优先：
+
+```yaml
+---
+name: legacy-skill
+description: A skill with a legacy flat manifest.
+license: MIT
+author: zlink-cloudtech # 旧版扁平字段
+version: "1.0.0" # 旧版扁平字段
+tags:
+  - legacy
+---
+```
+
+新技能与变更后的技能应使用嵌套形式；`skillkit publish` 检测到扁平布局会打印弃用警告。
+
+## 跳过规则
+
+以下情况会打印黄色 `⚠ Skipping <author>/<name> (...)` 警告并跳过，其余技能继续发布：
+
+| 情况                         | 警告内容                                           |
+| ---------------------------- | -------------------------------------------------- |
+| 目录下没有 `SKILL.md`        | `no SKILL.md found`                                |
+| frontmatter 缺失或 YAML 非法 | `invalid SKILL.md frontmatter`                     |
+| 文件读取失败                 | `cannot read SKILL.md`                             |
+| 缺少必填字段                 | `SKILL.md missing required field: version, author` |
+
+典型例子是未跟踪的 vendor 拷贝 `skills/gitlab/gitlab-ci-skill/`：其 frontmatter 只有 `name`
+和 `description`，没有 `version` / `author`，因此被跳过；其余技能照常发布。
 
 ## 选项说明
 
-### `--dry-run`
+| 选项             | 说明                                                     |
+| ---------------- | -------------------------------------------------------- |
+| `--dry-run`      | 只发现并打印，不执行任何发布；并行模式下同样不会调用 CLI |
+| `--parallel=N`   | 并发数，默认 `1`（顺序路径）；`N > 1` 时走并行路径       |
+| `--registry=URL` | 覆盖 Registry 地址                                       |
+| `--token=TOKEN`  | 覆盖 Registry Token                                      |
 
-预览模式，显示会被推送的技能列表，但不实际执行上传。用于验证发现逻辑是否正确。
+`--parallel=N` 只用于选择顺序或并行路径；并行路径会一次性对所有技能发起发布，`N` 本身不
+限制并发度。
 
-### `--parallel=N`
+干跑时的输出差异：
 
-并行推送数量（N >= 1）。默认值为 1（顺序推送）。
+- 顺序模式（默认）：每个技能打印 `→ Pushing <ref>@<version>... (dry-run, skipped)`。
+- 并行模式：每个技能打印 `✓ <ref>@<version> (dry-run)`，同样不联系 Registry。
 
-- `--parallel=1`: 顺序上传（默认，更稳定）
-- `--parallel=4`: 同时上传最多 4 个技能（更快）
+最后统一打印 `[DRY RUN] Would push N skill(s)`。
 
-## 错误处理
+## 配置优先级
 
-脚本会跳过以下情况的技能：
-
-- 缺少 `skill.json` 文件
-- `skill.json` 格式无效（不是有效 JSON）
-- `name` 字段格式不符合要求
-- 上传 API 返回错误（会详细记录错误信息）
-
-## 示例场景
-
-### 场景 1：首次推送所有技能
+1. 命令行参数：`--registry=`、`--token=`
+2. 环境变量：`SKILLKIT_REGISTRY`、`SKILLKIT_TOKEN`
+3. `~/.skillkitrc.json` 中的 `registry` / `token`
+4. 默认值：Registry 为 `https://registry.skills.zlink.dev`，Token 为空
 
 ```bash
-# 1. 验证配置
-npm run push-skills:dry-run
+# 写入 ~/.skillkitrc.json（模式 600）
+node cli/dist/index.js config set-token <your-token>
 
-# 2. 推送技能
+# 或仅在当前会话生效
+export SKILLKIT_TOKEN=<your-token>
+export SKILLKIT_REGISTRY=https://your-registry.com
 npm run push-skills
-```
-
-### 场景 2：快速推送多个技能
-
-```bash
-# 使用 4 个并发连接加速
-npm run push-skills -- --parallel=4
-```
-
-### 场景 3：在 CI/CD 中使用
-
-```bash
-#!/bin/bash
-set -e
-
-# 从环境变量读取 token
-export SKILLKIT_TOKEN=$REGISTRY_TOKEN
-
-# 推送所有技能
-npm run push-skills -- --parallel=2
-
-# 验证
-echo "✓ All skills pushed successfully"
 ```
 
 ## 故障排除
 
-### 问题：显示 "No skills found to push"
+### 显示 "No skills found to push"
 
-**原因**：未发现任何技能目录。
+`skills/` 不存在，或所有目录都被跳过。先跑一次 dry-run 并查看黄色警告：
 
-**解决**：
-- 检查 `skills/` 目录是否存在
-- 检查子目录中是否有 `skill.json` 文件
-- 运行 `npm run push-skills:dry-run` 查看详细的跳过信息
-
-### 问题：推送失败，显示 "no token configured"
-
-**原因**：未配置 Registry token。
-
-**解决**：
 ```bash
-# 配置 token
-npm run config -- set-token <your-token>
+npm run push-skills:dry-run
+ls -la skills/<author>/<skill-name>/
+```
 
-# 或设置环境变量
+### 某个技能被意外跳过
+
+确认 `SKILL.md` 以 `---` 开头并以 `---` 结束 frontmatter，且声明了 `name`、`version`、
+`author`（嵌套或旧版扁平均可）。警告信息会列出缺失的字段。
+
+### 提示 "no token configured" 或发布鉴权失败
+
+```bash
+node cli/dist/index.js config set-token <your-token>
+# 或
 export SKILLKIT_TOKEN=<your-token>
-npm run push-skills
 ```
 
-### 问题：部分技能推送失败
+## 退出码
 
-**解决**：
-- 检查失败技能的 `skill.json` 格式
-- 确保技能名称符合 `author/name` 格式
-- 查看详细错误信息并检查 Registry 服务状态
-
-## 高级用法
-
-### 推送特定作者的技能
-
-虽然脚本自动发现所有技能，但可以编辑脚本的发现逻辑只推送特定作者：
-
-```bash
-# 临时方案：手动推送
-npm run config -- --filter=author/skill-name
-```
-
-### 自动化推送（使用 Git Hooks）
-
-```bash
-# .git/hooks/post-commit
-#!/bin/bash
-# 检查 skills/ 目录是否有变更
-if git diff-tree --no-commit-id --name-only -r HEAD | grep -q '^skills/'; then
-    npm run push-skills
-fi
-```
+- `0`：流程跑完（个别技能失败也会返回 `0`，失败项列在汇总里）。
+- `1`：致命错误，例如 CLI 构建失败。
 
 ## 相关命令
 
 ```bash
-# 单个技能发布
-npm run skillkit -- publish skills/author/skill-name
+# 发布单个技能
+node cli/dist/index.js publish skills/<author>/<skill-name>
 
 # 查看 Registry 中的技能
-npm run skillkit -- list
+node cli/dist/index.js list
 
-# 下载技能
-npm run skillkit -- download author/skill-name@version
-
-# 显示技能信息
-npm run skillkit -- show author/skill-name@version
+# 查看某个技能的版本与元数据
+node cli/dist/index.js show <author>/<skill-name>
 ```
 
-## 许可证
+## 另见
 
-与主项目相同
+- [docs/scripts/push-skills.md](../docs/scripts/push-skills.md)：完整英文参考（输出示例、工作流程、CI 集成、更多故障排除）
+- [scripts/push-skills.js](push-skills.js)：脚本源码
+- [AGENTS.md](../AGENTS.md)：SKILL.md frontmatter 约定

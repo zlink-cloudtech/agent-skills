@@ -5,13 +5,15 @@ import type { Command } from "commander";
 
 const SKILL_MD_TEMPLATE = `---
 name: "<skill-name>"
-organization: "<organization>"
-version: "0.1.0"
 description: "TODO: describe what this skill does"
-author: "<author>"
-tags: []
 license: "MIT"
-draft: true
+metadata:
+  organization: "<organization>"
+  author: "<author>"
+  version: "0.1.0"
+  homepage: "https://example.com"
+  tags: []
+  draft: true
 ---
 
 # Skill Name

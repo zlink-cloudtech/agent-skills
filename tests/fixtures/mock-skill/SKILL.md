@@ -1,11 +1,14 @@
 ---
 name: "mock-skill"
-organization: "anthropics"
-version: "0.1.0"
 description: "Mock skill for integration testing"
-author: "anthropics"
-tags: ["testing"]
 license: "MIT"
+metadata:
+  organization: "anthropics"
+  author: "anthropics"
+  version: "0.1.0"
+  homepage: "https://example.com/mock-skill"
+  tags:
+    - testing
 ---
 
 # Mock Skill

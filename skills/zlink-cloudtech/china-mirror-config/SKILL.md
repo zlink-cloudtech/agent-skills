@@ -1,19 +1,19 @@
 ---
 name: china-mirror-config
 description: Helps configure software mirrors in China network environments. Based on Tsinghua TUNA help pages, it guides navigation, decision-making, configuration preview, and execution for various software sources, package managers, or system mirrors.
-organization: zlink-cloudtech
-version: "0.3.0"
-author: zlink-cloudtech
 license: Complete terms in LICENSE.txt
-draft: false
 metadata:
-  hermes:
-    tags:
-      - mirror
-      - china
-      - network
-      - configuration
-      - tuna
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: "0.3.2"
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - mirror
+    - china
+    - network
+    - configuration
+    - tuna
+  draft: false
 ---
 
 # China Mirror Configuration

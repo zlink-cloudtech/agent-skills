@@ -44,6 +44,9 @@ export function registerShow(program: Command): void {
           if (localEntry.manifest.author) {
             console.log(`Author: ${localEntry.manifest.author}`);
           }
+          if (localEntry.manifest.homepage) {
+            console.log(`Homepage: ${localEntry.manifest.homepage}`);
+          }
           if (localEntry.manifest.tags?.length) {
             console.log(`Tags: ${localEntry.manifest.tags.join(", ")}`);
           }
@@ -69,6 +72,9 @@ export function registerShow(program: Command): void {
             }
             if (localEntry.manifest.author) {
               console.log(`Author: ${localEntry.manifest.author}`);
+            }
+            if (localEntry.manifest.homepage) {
+              console.log(`Homepage: ${localEntry.manifest.homepage}`);
             }
             if (localEntry.manifest.tags?.length) {
               console.log(`Tags: ${localEntry.manifest.tags.join(", ")}`);
@@ -109,6 +115,9 @@ export function registerShow(program: Command): void {
             }
             const latest = registryVersions[0];
             console.log(`Author: ${latest.author}`);
+            if (latest.homepage) {
+              console.log(`Homepage: ${latest.homepage}`);
+            }
             console.log(`Description: ${latest.description}`);
             console.log(`Tags: ${latest.tags.join(", ")}`);
             console.log("");
@@ -150,6 +159,9 @@ export function registerShow(program: Command): void {
           }
           const latest = versions[0];
           console.log(`Author: ${latest.author}`);
+          if (latest.homepage) {
+            console.log(`Homepage: ${latest.homepage}`);
+          }
           console.log(`Description: ${latest.description}`);
           console.log(`Tags: ${latest.tags.join(", ")}`);
           console.log("");
@@ -178,6 +190,9 @@ export function registerShow(program: Command): void {
           console.log(`Description: ${meta.description}`);
           console.log(`Tags: ${meta.tags.join(", ")}`);
           console.log(`License: ${meta.license}`);
+          if (meta.homepage) {
+            console.log(`Homepage: ${meta.homepage}`);
+          }
           console.log(`Published: ${meta.publishedAt}`);
           console.log(`Downloads: ${meta.downloads ?? "—"}`);
           // Download tarball and extract SKILL.md preview

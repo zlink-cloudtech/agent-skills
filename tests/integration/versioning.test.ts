@@ -76,7 +76,7 @@ function readPackageVersion(filePath: string): string {
 }
 
 function readSkillManifestVersion(filePath: string): string | undefined {
-  const match = fs.readFileSync(filePath, "utf8").match(/^version:\s*(.+)$/m);
+  const match = fs.readFileSync(filePath, "utf8").match(/^[ \t]*version:\s*(.+)$/m);
   return match?.[1]?.trim();
 }
 
@@ -140,7 +140,13 @@ function writeChartVersions(filePath: string, version: string): void {
 
 function writeSkillManifestVersion(filePath: string, version: string): void {
   const content = fs.readFileSync(filePath, "utf8");
-  fs.writeFileSync(filePath, content.replace(/^version:\s*.*$/m, `version: ${version}`));
+  fs.writeFileSync(
+    filePath,
+    content.replace(
+      /^([ \t]+)version:\s*.*$/m,
+      (_match, indent: string) => `${indent}version: ${version}`,
+    ),
+  );
 }
 
 function writeFixtureVersionState(fixtureRoot: string, version: string, buildNum = 1000): void {

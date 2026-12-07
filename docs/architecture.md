@@ -106,15 +106,25 @@ backend/storage/skills/
 ### Core Types
 
 ```
-SkillManifest (skill.json inside tarball)
-├── name:        string   "<skill-name>"          regex: ^[a-z0-9_-]+$
-├── organization?: string  optional owner/namespace for published refs
-├── version:     string   semver e.g. "1.0.0"
-├── description: string
-├── author:      string
-├── tags:        string[]
-├── license:     string
-└── files?:      string[] (optional explicit inclusion list for packaging)
+SKILL.md on disk (canonical nested layout)
+├── name:        string   top level, "<skill-name>", regex: ^[a-z0-9_-]+$
+├── description: string   top level
+├── license:     string   top level
+└── metadata:
+    ├── organization?: string  optional owner/namespace for published refs
+    ├── author:      string
+    ├── version:     string   semver e.g. "1.0.0"
+    ├── homepage:    string   absolute http(s) URL; required on publish
+    ├── tags:        string[]
+    ├── files?:      string[] (optional explicit inclusion list for packaging)
+    └── draft?:      boolean  CLI prompts before publishing
+
+SkillManifest (runtime normalized shape — API responses, CLI)
+├── name, description, license, organization, author, version, homepage, tags, files, draft
+
+Legacy flat manifests (metadata fields at the top level) remain readable; writers always emit
+the nested layout. Registry-managed `sha256`/`publishedAt` are written under `metadata` and read
+from either location.
 
 SkillVersion (GET /skills/:author/:name response items)
 ├── + publishedAt: string  ISO 8601 UTC
