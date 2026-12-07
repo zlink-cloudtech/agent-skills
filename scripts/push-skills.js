@@ -3,6 +3,10 @@
  * Auto-push script: Automatically discovers and pushes all skills from the skills/ directory
  * to the configured registry.
  *
+ * Skills are discovered from `skills/<author>/<name>/SKILL.md`; the metadata is read from the
+ * YAML frontmatter (canonical `metadata` block, with legacy flat fields still tolerated).
+ * Directories without a valid SKILL.md are skipped with a warning.
+ *
  * Usage:
  *   node scripts/push-skills.js [--dry-run] [--parallel N] [--registry URL] [--token TOKEN]
  *
@@ -16,10 +20,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync, spawn } from "node:child_process";
 import os from "node:os";
+import yaml from "js-yaml";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const skillsDir = path.resolve(rootDir, "skills");
+
+// Fields that live under `metadata` in the canonical SKILL.md frontmatter
+const METADATA_FIELDS = ["organization", "author", "version", "homepage", "tags", "files", "draft"];
+
+// Fields every discoverable skill must declare
+const REQUIRED_FIELDS = ["name", "version", "author"];
 
 // Parse command line arguments
 const args = process.argv.slice(2);
@@ -63,6 +74,67 @@ function log(message, color) {
   console.log(`${prefix}${message}${reset}`);
 }
 
+/**
+ * Parse the YAML frontmatter block of a SKILL.md file.
+ *
+ * @param {string} content Raw SKILL.md content
+ * @returns {Record<string, unknown> | null} Parsed frontmatter, or null when absent/invalid
+ */
+function parseFrontmatter(content) {
+  if (!content.startsWith("---")) {
+    return null;
+  }
+
+  const endMatch = content.slice(3).match(/\r?\n---(?:\s*\r?\n|$)/);
+  if (!endMatch) {
+    return null;
+  }
+
+  const yamlContent = content.slice(3, 3 + endMatch.index);
+
+  try {
+    const parsed = yaml.load(yamlContent, { schema: yaml.JSON_SCHEMA });
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+/**
+ * Normalize SKILL.md frontmatter into a flat manifest.
+ *
+ * Canonical layout keeps `name`, `description` and `license` at the top level and
+ * everything else under `metadata`. Legacy flat manifests are still accepted, with a
+ * nested value winning over the top-level one field by field.
+ *
+ * @param {Record<string, unknown>} frontmatter Parsed SKILL.md frontmatter
+ * @returns {Record<string, unknown>} Flat manifest
+ */
+function normalizeManifest(frontmatter) {
+  const metadata =
+    typeof frontmatter.metadata === "object" &&
+    frontmatter.metadata !== null &&
+    !Array.isArray(frontmatter.metadata)
+      ? frontmatter.metadata
+      : {};
+
+  const manifest = {
+    name: frontmatter.name,
+    description: frontmatter.description,
+    license: frontmatter.license,
+  };
+
+  for (const field of METADATA_FIELDS) {
+    manifest[field] = metadata[field] ?? frontmatter[field];
+  }
+
+  return manifest;
+}
+
 function findSkills() {
   const skills = [];
 
@@ -84,31 +156,51 @@ function findSkills() {
     const skillNames = fs.readdirSync(authorPath);
 
     for (const skillName of skillNames) {
+      if (skillName.startsWith(".")) continue;
+
       const skillPath = path.resolve(authorPath, skillName);
       const stat = fs.statSync(skillPath);
       if (!stat.isDirectory()) continue;
 
-      const manifestPath = path.resolve(skillPath, "skill.json");
+      const manifestPath = path.resolve(skillPath, "SKILL.md");
 
-      // Check if skill.json exists
+      // Check if SKILL.md exists
       if (!fs.existsSync(manifestPath)) {
-        log(`  ⚠ Skipping ${author}/${skillName} (no skill.json found)`, colors.yellow);
+        log(`  ⚠ Skipping ${author}/${skillName} (no SKILL.md found)`, colors.yellow);
         continue;
       }
 
-      // Read and parse manifest
+      // Read and parse the SKILL.md frontmatter
       let manifest;
       try {
         const content = fs.readFileSync(manifestPath, "utf-8");
-        manifest = JSON.parse(content);
-      } catch (err) {
-        log(`  ⚠ Skipping ${author}/${skillName} (invalid skill.json)`, colors.yellow);
+        const frontmatter = parseFrontmatter(content);
+        if (!frontmatter) {
+          log(`  ⚠ Skipping ${author}/${skillName} (invalid SKILL.md frontmatter)`, colors.yellow);
+          continue;
+        }
+        manifest = normalizeManifest(frontmatter);
+      } catch {
+        log(`  ⚠ Skipping ${author}/${skillName} (cannot read SKILL.md)`, colors.yellow);
+        continue;
+      }
+
+      // Skip vendor copies and other directories that are not real skills
+      const missing = REQUIRED_FIELDS.filter(
+        (field) => typeof manifest[field] !== "string" || manifest[field].trim() === "",
+      );
+      if (missing.length > 0) {
+        log(
+          `  ⚠ Skipping ${author}/${skillName} (SKILL.md missing required field: ${missing.join(", ")})`,
+          colors.yellow,
+        );
         continue;
       }
 
       skills.push({
         author,
-        name: skillName,
+        name: manifest.name,
+        ref: `${manifest.organization || author}/${manifest.name}`,
         path: skillPath,
         manifest,
       });
@@ -118,7 +210,7 @@ function findSkills() {
   return skills;
 }
 
-async function uploadSkill(skillPath) {
+async function publishSkill(skillPath) {
   return new Promise((resolve) => {
     const cliPath = path.resolve(rootDir, "cli/dist/index.js");
     const env = {
@@ -126,7 +218,7 @@ async function uploadSkill(skillPath) {
       SKILLKIT_REGISTRY: registry,
       SKILLKIT_TOKEN: token,
     };
-    const cli = spawn("node", [cliPath, "upload", skillPath], {
+    const cli = spawn("node", [cliPath, "publish", skillPath], {
       cwd: rootDir,
       stdio: "pipe",
       env,
@@ -163,7 +255,7 @@ async function pushSkillsSequential(skills) {
   const errors = [];
 
   for (const skill of skills) {
-    const skillRef = `${skill.author}/${skill.name}@${skill.manifest?.version || "?"}`;
+    const skillRef = `${skill.ref}@${skill.manifest.version}`;
     process.stdout.write(`→ Pushing ${skillRef}... `);
 
     if (isDryRun) {
@@ -173,7 +265,7 @@ async function pushSkillsSequential(skills) {
     }
 
     try {
-      const result = await uploadSkill(skill.path);
+      const result = await publishSkill(skill.path);
       if (result.success) {
         log(result.message, colors.green);
         successCount++;
@@ -212,12 +304,14 @@ async function pushSkillsParallel(skills, concurrency) {
   let failureCount = 0;
   const errors = [];
 
-  const results = await Promise.allSettled(skills.map((skill) => uploadSkill(skill.path)));
+  // Never contact the registry in dry-run mode
+  const results = isDryRun
+    ? []
+    : await Promise.allSettled(skills.map((skill) => publishSkill(skill.path)));
 
   for (let i = 0; i < skills.length; i++) {
     const skill = skills[i];
-    const skillRef = `${skill.author}/${skill.name}@${skill.manifest?.version || "?"}`;
-    const result = results[i];
+    const skillRef = `${skill.ref}@${skill.manifest.version}`;
 
     if (isDryRun) {
       log(`✓ ${skillRef} (dry-run)`, colors.dim);
@@ -225,15 +319,17 @@ async function pushSkillsParallel(skills, concurrency) {
       continue;
     }
 
+    const result = results[i];
+
     if (result.status === "fulfilled") {
-      const uploadResult = result.value;
-      if (uploadResult.success) {
+      const publishResult = result.value;
+      if (publishResult.success) {
         log(`✓ ${skillRef}`, colors.green);
         successCount++;
       } else {
         log(`✗ ${skillRef}`, colors.red);
         failureCount++;
-        errors.push({ skill: skillRef, error: uploadResult.message });
+        errors.push({ skill: skillRef, error: publishResult.message });
       }
     } else {
       log(`✗ ${skillRef}`, colors.red);
@@ -296,8 +392,7 @@ async function main() {
 
   log(`Found ${skills.length} skill(s):`, colors.green);
   for (const skill of skills) {
-    const version = skill.manifest?.version || "?";
-    log(`  - ${skill.author}/${skill.name}@${version}`);
+    log(`  - ${skill.ref}@${skill.manifest.version}`);
   }
   console.log("");
 

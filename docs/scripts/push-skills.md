@@ -1,417 +1,372 @@
 # Push Skills Tool
 
-Automated script for discovering and publishing all skills from the `skills/` directory to the configured registry.
+Automated script for discovering and publishing every skill under `skills/` to the configured registry.
 
 ## Overview
 
-The `push-skills` tool streamlines the workflow of publishing multiple skills to the Agent Skills Registry by:
+`scripts/push-skills.js`:
 
-1. **Auto-discovering** skills in the `skills/<author>/<skill-name>/` directory structure
-2. **Validating** skill manifest format (`skill.json`)
-3. **Building** the CLI if needed
-4. **Uploading** skills to the registry (sequentially or in parallel)
-5. **Reporting** detailed success/failure information
+1. **Auto-discovers** skills in `skills/<author>/<skill-name>/` by reading their `SKILL.md`
+2. **Parses** the YAML frontmatter (with `js-yaml`) and normalizes the manifest
+3. **Skips** directories without a usable manifest — invalid YAML or missing required fields — with a yellow warning instead of crashing
+4. **Builds** the CLI if `cli/dist/` is missing
+5. **Publishes** each skill with the `publish` subcommand (sequentially or in parallel)
+6. **Reports** per-skill results and a final summary
+
+`SKILL.md` is the single source of truth: there is no `skill.json` manifest.
 
 ## Quick Start
 
 ### Prerequisites
 
 - Node.js ≥20.0.0
-- pnpm ≥9.0.0
-- Registry token configured (see Configuration section)
+- pnpm ≥9.0.0 (run `pnpm install` once; the script imports the root `js-yaml` devDependency)
+- A registry token (see [Configuration](#configuration))
 
 ### Basic Usage
 
 ```bash
-# Preview what will be pushed (dry-run)
+# Preview what would be pushed
 npm run push-skills:dry-run
 
-# Push all discovered skills to registry
+# Publish all discovered skills
 npm run push-skills
 
-# Push with 4 parallel connections
+# Publish with 4 concurrent processes
 npm run push-skills -- --parallel=4
 
-# Using shell script directly
+# Shell wrapper (same arguments)
 ./scripts/push-skills.sh --dry-run
 ./scripts/push-skills.sh --parallel=4
 ```
+
+## Skill Manifest
+
+Each skill directory needs a `SKILL.md` whose frontmatter carries the manifest. The canonical
+(nested) layout keeps `name`, `description` and `license` at the top level and everything else
+under `metadata`:
+
+```yaml
+---
+name: readme-creator
+description: Create comprehensive, professional README.md files for software projects.
+license: MIT
+metadata:
+  organization: zlink-cloudtech
+  author: zlink-cloudtech
+  version: "1.1.2"
+  homepage: https://github.com/zlink-cloudtech/agent-skills
+  tags:
+    - readme
+    - documentation
+---
+```
+
+The script requires `name`, `version` and `author`. `organization` is optional and, when present,
+is used as the published namespace (`<organization>/<name>`); otherwise the `skills/<author>/`
+directory name is used.
+
+### Legacy flat manifests
+
+Older skills may still keep metadata fields at the top level. The script reads each field as
+`metadata.<field> ?? <field>`, so a nested value wins over the flat one:
+
+```yaml
+---
+name: legacy-skill
+description: A skill with a legacy flat manifest.
+license: MIT
+author: zlink-cloudtech      # legacy flat — still accepted
+version: "1.0.0"             # legacy flat — still accepted
+tags:
+  - legacy
+---
+```
+
+New and updated skills should use the nested form; `skillkit publish` prints a deprecation
+warning when it detects the flat layout.
 
 ## Commands
 
 ### `npm run push-skills`
 
-Pushes all discovered skills sequentially to the registry.
+Publishes all discovered skills sequentially.
 
 ```bash
 npm run push-skills
 ```
 
 **Output:**
-```
+
+```text
 🚀 Skill Registry Push Tool
 
+Configuration:
+  Registry: https://registry.skills.zlink.dev
+  Token: ghp***
+
 Discovering skills...
-Found 3 skill(s):
-  - anthropics/mcp-builder@1.0.0
-  - anthropics/skill-creator@1.0.0
-  - zlink-cloudtech/readme-creator@1.0.0
+Found 2 skill(s):
+  - anthropics/mcp-builder@1.1.2
+  - zlink-cloudtech/readme-creator@1.1.2
 
 Pushing with concurrency=1...
-→ Pushing anthropics/mcp-builder@1.0.0... ✓ Published anthropics/mcp-builder@1.0.0 (sha256: abc123...)
-→ Pushing anthropics/skill-creator@1.0.0... ✓ Published anthropics/skill-creator@1.0.0 (sha256: def456...)
-→ Pushing zlink-cloudtech/readme-creator@1.0.0... ✓ Published zlink-cloudtech/readme-creator@1.0.0 (sha256: ghi789...)
+→ Pushing anthropics/mcp-builder@1.1.2... ✓ Published anthropics/mcp-builder@1.1.2 (sha256: abc123...)
+→ Pushing zlink-cloudtech/readme-creator@1.1.2... ✓ Published zlink-cloudtech/readme-creator@1.1.2 (sha256: def456...)
 
-Summary: 3 pushed, 0 failed
+Summary: 2 pushed, 0 failed
 ```
 
 ### `npm run push-skills:dry-run`
 
-Preview mode - shows which skills will be pushed without actually publishing.
+Discovers skills and prints what would be published, without invoking the CLI.
 
 ```bash
 npm run push-skills:dry-run
 ```
 
-### Options
+**Output:**
 
-#### `--dry-run`
+```text
+🚀 Skill Registry Push Tool
 
-Preview mode. Discovers skills and shows what would be pushed, but doesn't execute publishes.
+Configuration:
+  Registry: https://registry.skills.zlink.dev
+  Token: (not set)
 
-```bash
-npm run push-skills -- --dry-run
-./scripts/push-skills.sh --dry-run
+Discovering skills...
+  ⚠ Skipping gitlab/gitlab-ci-skill (SKILL.md missing required field: version, author)
+Found 6 skill(s):
+  - anthropics/mcp-builder@1.1.2
+  - zlink-cloudtech/readme-creator@1.1.2
+  ...
+
+[DRY RUN MODE] Will not actually push any skills
+
+Pushing with concurrency=1...
+→ Pushing anthropics/mcp-builder@1.1.2... (dry-run, skipped)
+
+[DRY RUN] Would push 6 skill(s)
 ```
 
-#### `--parallel=N`
+## Options
 
-Parallel publish with `N` concurrent connections. Default is `1` (sequential).
+| Option | Description |
+|--------|-------------|
+| `--dry-run` | Discover and report only; no publish calls are made |
+| `--parallel=N` | Publish concurrently when `N > 1`; default `1` (sequential) |
+| `--registry=URL` | Override the registry URL |
+| `--token=TOKEN` | Override the registry token |
 
 ```bash
-# Push 4 skills simultaneously
-npm run push-skills -- --parallel=4
-
-# Combine with dry-run
 npm run push-skills -- --dry-run --parallel=2
+npm run push-skills -- --registry=https://your-registry.com --token=ghp_...
 ```
 
 ## Configuration
 
-### Priority Order
+Values are resolved in this order (first match wins):
 
-Configuration is resolved in this order (first match wins):
-
-1. **Environment Variables** (highest priority)
-   - `SKILLKIT_TOKEN` - Registry authentication token
-   - `SKILLKIT_REGISTRY` - Registry URL (defaults to `https://registry.skills.zlink.dev`)
-
-2. **Configuration File** - `~/.skillkitrc.json`
-   ```json
-   {
-     "token": "ghp_...",
-     "registry": "https://your-registry.com"
-   }
-   ```
-
-3. **Default Values** (lowest priority)
-   - Registry: `https://registry.skills.zlink.dev`
-   - Token: Required (script will error if missing)
-
-### Setting Up Token
-
-```bash
-# Option 1: Using CLI (interactive)
-npm run skillkit -- config set-token <your-token>
-
-# Option 2: Environment variable (session)
-export SKILLKIT_TOKEN=<your-token>
-npm run push-skills
-
-# Option 3: Edit ~/.skillkitrc.json directly (file is created with mode 600)
-{
-  "token": "your-token-here",
-  "registry": "https://registry.skills.zlink.dev"
-}
-```
-
-## Skill Directory Structure
-
-The tool expects the following structure:
-
-```
-skills/
-├── <author>/
-│   └── <skill-name>/
-│       ├── skill.json          # Required: skill manifest
-│       ├── SKILL.md            # Recommended: skill documentation
-│       ├── LICENSE.txt         # Recommended: license file
-│       └── ...                 # Other skill files
-└── ...
-```
-
-### `skill.json` Format
-
-Each skill must have a valid `skill.json` manifest in its root directory:
+1. **CLI flags** — `--registry=`, `--token=`
+2. **Environment variables** — `SKILLKIT_REGISTRY`, `SKILLKIT_TOKEN`
+3. **`~/.skillkitrc.json`**
 
 ```json
 {
-  "name": "author/skill-name",
-  "version": "1.0.0",
-  "description": "What this skill does",
-  "author": "author-name",
-  "tags": ["tag1", "tag2"],
-  "license": "MIT"
+  "token": "ghp_...",
+  "registry": "https://your-registry.com"
 }
 ```
 
-**Required fields:**
-- `name` - Format: `author/skill-name` (lowercase, alphanumeric, hyphens, underscores)
-- `version` - Semantic version (X.Y.Z)
-- `description` - Skill purpose/functionality
-- `author` - Author name
-- `license` - License identifier
+4. **Defaults** — registry `https://registry.skills.zlink.dev`, empty token
+
+### Setting Up a Token
+
+```bash
+# Option 1: CLI (writes ~/.skillkitrc.json, mode 600)
+node cli/dist/index.js config set-token <your-token>
+
+# Option 2: environment variable (current session)
+export SKILLKIT_TOKEN=<your-token>
+npm run push-skills
+
+# Option 3: edit the config file directly
+```
+
+## Skipped Directories
+
+A directory under `skills/` is skipped — with a yellow `⚠ Skipping <author>/<name> (...)` warning
+printed to stdout and without aborting the run — when:
+
+| Condition | Message |
+|-----------|---------|
+| No `SKILL.md` | `no SKILL.md found` |
+| Unparseable/absent frontmatter | `invalid SKILL.md frontmatter` |
+| File cannot be read | `cannot read SKILL.md` |
+| Missing required fields | `SKILL.md missing required field: version, author` |
+
+This is how untracked vendor copies such as `skills/gitlab/gitlab-ci-skill/` (frontmatter without
+`version`/`author`) are tolerated: they are reported and ignored, and the remaining skills are
+still published.
 
 ## How It Works
 
 ### Discovery Phase
 
-```
-Scan skills/ directory
+```text
+Scan skills/ (one level for authors, one level for skill names)
   ↓
-Find skill.json files in skills/<author>/<skill-name>/
+Read skills/<author>/<name>/SKILL.md
   ↓
-Parse and validate manifests
+Parse YAML frontmatter, normalize nested/legacy fields
+  ↓
+Validate name + version + author, warn and skip on failure
   ↓
 Report discovered skills
 ```
 
 ### Build Phase
 
-```
-Check if CLI is compiled (cli/dist/)
+```text
+Check for cli/dist/
   ↓
-If not found, auto-build with: pnpm --filter=@zlink-cloudtech/skillkit build
+If missing, run: pnpm --filter=@zlink-cloudtech/skillkit build
 ```
 
 ### Publish Phase
 
-```
+```text
 For each skill:
-  Execute: skillkit publish <skill-path>
-  Handle success/failure
-  Track statistics
+  Run: node cli/dist/index.js publish <skill-path>
+  with SKILLKIT_REGISTRY / SKILLKIT_TOKEN in the environment
+  Track success/failure
 ```
 
 ### Report Phase
 
+```text
+Summarize: pushed count, failed count, error details
 ```
-Summarize results:
-  - Total pushed
-  - Failed skills
-  - Error details (if any)
-```
+
+Both the sequential and `--parallel` paths print the same summary. The script exits `0` on a
+completed run (even with individual failures, which are listed in the summary) and `1` only for
+fatal errors such as a failed CLI build.
 
 ## Use Cases
 
-### Scenario 1: First-Time Push
+### First-Time Push
 
 ```bash
-# Step 1: Verify configuration
-npm run push-skills:dry-run
-
-# Step 2: Review discovered skills
-# Output should list all 3 skills
-
-# Step 3: Push to registry
-npm run push-skills
+npm run push-skills:dry-run   # review discovered skills and skips
+npm run push-skills           # publish
 ```
 
-### Scenario 2: Quick Multi-Skill Push
-
-For faster publishing with multiple skills:
+### Faster Multi-Skill Push
 
 ```bash
 npm run push-skills -- --parallel=4
 ```
 
-### Scenario 3: Adding a New Skill
+### Adding a New Skill
 
 ```bash
-# 1. Create skill directory
+# 1. Create the skill directory
 mkdir -p skills/my-org/my-skill
 
-# 2. Create skill.json
-cat > skills/my-org/my-skill/skill.json << 'EOF'
-{
-  "name": "my-org/my-skill",
-  "version": "1.0.0",
-  "description": "My new skill",
-  "author": "my-org",
-  "license": "MIT"
-}
+# 2. Add SKILL.md with canonical frontmatter
+cat > skills/my-org/my-skill/SKILL.md << 'EOF'
+---
+name: my-skill
+description: My new skill.
+license: MIT
+metadata:
+  organization: my-org
+  author: my-org
+  version: "1.0.0"
+  homepage: https://github.com/my-org/agent-skills
+---
 EOF
 
-# 3. Add skill files (SKILL.md, source code, etc.)
-
-# 4. Verify it's discoverable
+# 3. Add skill assets, then verify discovery
 npm run push-skills:dry-run
 
-# 5. Push when ready
+# 4. Publish
 npm run push-skills
 ```
 
-### Scenario 4: CI/CD Integration
+### CI/CD Integration
 
 ```bash
 #!/bin/bash
 set -e
 
-# Set token from environment
 export SKILLKIT_TOKEN=${{ secrets.REGISTRY_TOKEN }}
 export SKILLKIT_REGISTRY=${{ secrets.REGISTRY_URL }}
 
-# Push skills with 2 parallel connections
 npm run push-skills -- --parallel=2
-
-echo "✓ All skills published successfully"
 ```
 
 ## Troubleshooting
 
 ### "No skills found to push"
 
-**Possible causes:**
-- Missing `skill.json` in skill directories
-- Invalid `skill.json` format (not valid JSON)
-- Incorrect directory structure
+**Causes:** no `skills/<author>/<name>/` directories, or every directory was skipped.
 
-**Solution:**
+**Solution:** run the dry-run and read the warning lines:
+
 ```bash
-# Check directory structure
-ls -la skills/author/
-ls -la skills/author/skill-name/
-
-# Run dry-run to see warnings
 npm run push-skills:dry-run
+ls -la skills/my-org/my-skill/
 ```
 
-### "no token configured"
+### A skill is skipped unexpectedly
 
-**Cause:** Registry token not configured.
+Check that `SKILL.md` starts with `---`, closes the frontmatter with `---`, and declares `name`,
+`version` and `author` (`metadata.*`, or flat for legacy manifests). The warning names every
+missing field.
 
-**Solutions:**
+### "no token configured" / publish auth error
 
 ```bash
-# Option 1: Use CLI to configure
-npm run skillkit -- config set-token <your-token>
-
-# Option 2: Set environment variable
+node cli/dist/index.js config set-token <your-token>
+# or
 export SKILLKIT_TOKEN=<your-token>
-npm run push-skills
-
-# Option 3: Edit config file
-# ~/.skillkitrc.json (must have mode 600)
 ```
 
-### "Push failed with validation error"
+### Network / registry connection issues
 
-**Possible issues:**
-- `name` field doesn't match `author/name` format
-- `version` is not valid semantic version
-- Required fields missing
-
-**Solution:**
 ```bash
-# Validate skill.json format
-cat skills/author/skill-name/skill.json | jq .
-
-# Verify required fields are present
-jq '.name, .version, .description, .author, .license' \
-  skills/author/skill-name/skill.json
-```
-
-### Network/Registry Connection Issues
-
-**Possible causes:**
-- Registry URL is incorrect
-- Network connectivity problems
-- Registry service is down
-
-**Solutions:**
-```bash
-# Verify registry is accessible
 curl -v https://registry.skills.zlink.dev/skills
-
-# Check configuration
 cat ~/.skillkitrc.json
-
-# Test with verbose output (for debugging)
-npm run push-skills -- --dry-run
-```
-
-## Advanced Usage
-
-### Combining Options
-
-```bash
-# Dry-run with parallel settings visualization
-npm run push-skills -- --dry-run --parallel=4
-
-# Shell script with both options
-./scripts/push-skills.sh --dry-run --parallel=2
-```
-
-### Shell Script
-
-The shell wrapper (`scripts/push-skills.sh`) provides convenient access:
-
-```bash
-# Equivalent to npm run push-skills
-./scripts/push-skills.sh
-
-# With options
-./scripts/push-skills.sh --parallel=4
-./scripts/push-skills.sh --dry-run
-./scripts/push-skills.sh --dry-run --parallel=2
 ```
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `scripts/push-skills.js` | Main script (Node.js ESM) |
-| `scripts/push-skills.sh` | Shell wrapper for easy invocation |
+| `scripts/push-skills.js` | Main script (Node.js ESM, reads `SKILL.md` with `js-yaml`) |
+| `scripts/push-skills.sh` | Shell wrapper (`exec node scripts/push-skills.js "$@"`) |
 | `scripts/README.md` | Quick reference guide |
-| `scripts/PUSH_SKILLS.md` | Comprehensive documentation |
+| `scripts/PUSH_SKILLS.md` | Legacy long-form notes |
 
 ## Related Commands
 
 ```bash
-# Single skill publish
-npm run skillkit -- publish skills/author/skill-name
+# Publish a single skill
+node cli/dist/index.js publish skills/author/skill-name
 
 # List published skills
-npm run skillkit -- list
+node cli/dist/index.js list
 
-# Download a skill
-npm run skillkit -- download author/skill-name@version
-
-# Show skill details
-npm run skillkit -- show author/skill-name@version
+# Show skill versions and metadata
+node cli/dist/index.js show author/skill-name
 
 # Configure registry settings
-npm run skillkit -- config set-token <token>
+node cli/dist/index.js config set-token <token>
 ```
 
 ## See Also
 
-- [Push Skills Summary](../../PUSH_SKILLS_SUMMARY.md) — Quick reference
-- [Skillkit CLI Documentation](../../cli/) — CLI tool reference
-- [Registry Backend Documentation](../../backend/) — Server API reference
-
----
-
-**Version**: 1.0.0  
-**Last Updated**: 2026-03-22  
-**Created by**: GitHub Copilot CLI
+- [CLI source](../../cli/) — `skillkit publish` and the shared frontmatter parser
+- [Registry backend](../../backend/) — server API reference
+- [AGENTS.md](../../AGENTS.md) — SKILL.md frontmatter conventions
