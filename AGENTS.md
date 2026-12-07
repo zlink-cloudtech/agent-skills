@@ -124,7 +124,7 @@ CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parse
 | `claude` | `.claude/skills/<name>/` |
 | `roo` | `.roo/skills/<name>/` |
 | `costrict` | `.roo/skills/<name>/` _(alias for `roo`)_ |
-| `hermes` | `~/.hermes/skills/<name>/` |
+| `hermes` | `.hermes/skills/<author>/<name>/` (global: `~/.hermes/skills/<author>/<name>/`) |
 
 `--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveSkillsBase`).
 
