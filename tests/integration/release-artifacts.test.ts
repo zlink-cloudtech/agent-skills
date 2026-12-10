@@ -38,6 +38,17 @@ function isHelmAvailable(): boolean {
   }
 }
 
+describe("cli package publish config", () => {
+  const CLI_PACKAGE_JSON = path.join(REPO_ROOT, "cli", "package.json");
+
+  it("targets the public npm registry with public access", () => {
+    const pkg = JSON.parse(fs.readFileSync(CLI_PACKAGE_JSON, "utf8")) as Record<string, unknown>;
+    const publishConfig = (pkg.publishConfig ?? {}) as Record<string, string>;
+    expect(publishConfig.registry).toBe("https://registry.npmjs.org");
+    expect(publishConfig.access).toBe("public");
+  });
+});
+
 describe("workspace package manager", () => {
   it("pins a pnpm 9.x packageManager so Corepack stays compatible with Node 20 Docker builds", () => {
     const rootPackageJson = readRootPackageJson();

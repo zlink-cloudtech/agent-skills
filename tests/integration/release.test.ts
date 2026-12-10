@@ -250,9 +250,8 @@ describe("release.yml", () => {
       steps = stepsOf(jobOf(workflow, "npm"));
     });
 
-    it("has packages:write and contents:write permissions", () => {
+    it("has contents:write permission for the GitHub Release", () => {
       const perms = jobOf(workflow, "npm").permissions as Record<string, string>;
-      expect(perms.packages).toBe("write");
       expect(perms.contents).toBe("write");
     });
 
@@ -268,10 +267,20 @@ describe("release.yml", () => {
       expect(String(buildStep!.run ?? "")).toContain("build");
     });
 
-    it("publishes to GitHub Package Registry via npm publish", () => {
+    it("configures setup-node for the public npm registry", () => {
+      const setupStep = findStep(steps, /setup.*node/i);
+      expect(setupStep).toBeDefined();
+      const withParams = JSON.stringify(setupStep!.with ?? "");
+      expect(withParams).toContain("registry.npmjs.org");
+      expect(withParams).not.toContain("npm.pkg.github.com");
+    });
+
+    it("publishes to npmjs.com via npm publish with the NPM_TOKEN secret", () => {
       const publishStep = findStep(steps, /publish/i);
       expect(publishStep).toBeDefined();
       expect(String(publishStep!.run ?? "")).toContain("npm publish");
+      const env = (publishStep!.env ?? {}) as Record<string, string>;
+      expect(env.NODE_AUTH_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
     });
 
     it("creates a GitHub Release and tolerates a re-run", () => {

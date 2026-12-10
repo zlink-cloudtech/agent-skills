@@ -197,7 +197,7 @@ a developer tags deliberately and the `Release` workflow only publishes that tag
 | developer runs `git push --follow-tags` | local | publishes the release commit and its tag |
 | tag `v*.*.*` pushed | `release.yml` → **verify** | check out `refs/tags/<tag>`, run `version.sh verify-tag` (gates every publish job) |
 | after **verify** | `release.yml` → **docker** | build + push Docker image (parallel) |
-| after **verify** | `release.yml` → **npm** | build + publish `@zlink-cloudtech/skillkit` to NPM + create GitHub Release (parallel) |
+| after **verify** | `release.yml` → **npm** | build + publish `@zlink-cloudtech/skillkit` to npmjs (secret `NPM_TOKEN`) + create GitHub Release (parallel) |
 | after **verify** | `release.yml` → **helm** | lint + package + push Helm chart to OCI registry (parallel) |
 | manual `workflow_dispatch` with `version: v<x.y.z>` | `release.yml` | re-publish that **existing** tag; never creates one |
 
@@ -219,6 +219,11 @@ a developer tags deliberately and the `Release` workflow only publishes that tag
 **No `[skip ci]` in the release commit:** GitHub applies skip instructions to every `push`
 event, including the tag push that `Release` listens for. The release commit message is
 pinned in the root `.npmrc` (`message=chore: release v%s`) and must stay marker-free.
+
+**`secrets.NPM_TOKEN` required for npm publishing:** the **npm** job authenticates to npmjs.com with a
+granular npm access token stored as the repository secret `NPM_TOKEN`; it must be allowed to publish
+`@zlink-cloudtech/skillkit` (the `@zlink-cloudtech` scope must exist on npmjs.com). GitHub Packages
+credentials (`GITHUB_TOKEN` with `packages: write`) are no longer used for npm distribution.
 
 **Verification:** `version.sh check` ensures `VERSION` matches every synced surface;
 `version.sh verify-tag <tag>` additionally ensures the tag agrees with them.
@@ -314,7 +319,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | Artifact | Description |
 |----------|-------------|
 | `.github/workflows/ci.yml` | **validate** job: lint + test on every push to `main` and every PR targeting `main` |
-| `.github/workflows/release.yml` | The whole release pipeline, on semver tag push or a manual dispatch naming an existing tag. **verify** gates it (checks out `refs/tags/<tag>` and runs `version.sh verify-tag`), then three parallel jobs build from that verified ref — **docker** (build + push image to GHCR), **npm** (build + publish CLI + create GitHub Release), **helm** (lint + package + push chart to OCI). It never bumps a version, creates a tag, or pushes. |
+| `.github/workflows/release.yml` | The whole release pipeline, on semver tag push or a manual dispatch naming an existing tag. **verify** gates it (checks out `refs/tags/<tag>` and runs `version.sh verify-tag`), then three parallel jobs build from that verified ref — **docker** (build + push image to GHCR), **npm** (build + publish CLI to npmjs + create GitHub Release), **helm** (lint + package + push chart to OCI). It never bumps a version, creates a tag, or pushes. |
 | `.github/actions/setup-pnpm/action.yml` | Composite action: `setup-node` + `pnpm/action-setup` + `pnpm install --frozen-lockfile`; used by all workflow jobs that need workspace deps |
 | `charts/skills-registry/` | Helm chart for Kubernetes; install with `helm install <name> ./charts/skills-registry --set auth.token=<token>` |
 | `backend/Dockerfile` | Multi-stage build; production image runs as non-root (UID 1000) on port 3000 |

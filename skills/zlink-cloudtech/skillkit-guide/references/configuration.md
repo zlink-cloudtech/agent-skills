@@ -1,33 +1,9 @@
 # Skillkit Configuration Guide
 
-## Authentication for GitHub Package Registry
+## Installing the CLI
 
-The CLI is published to **GitHub Package Registry** under `@zlink-cloudtech`. You must authenticate to install it.
-
-### Step 1 — Generate a GitHub Token
-
-1. Go to [github.com/settings/tokens](https://github.com/settings/tokens) → **Generate new token (classic)**
-2. Enable the **`read:packages`** scope
-3. Copy the token (starts with `ghp_`)
-
-### Step 2 — Configure npm/pnpm
-
-```bash
-# Route @zlink-cloudtech packages through GitHub Package Registry
-npm config set @zlink-cloudtech:registry https://npm.pkg.github.com
-npm config set //npm.pkg.github.com/:_authToken <your-ghp-token>
-```
-
-For pnpm, add to `~/.npmrc`:
-```ini
-@zlink-cloudtech:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=<your-ghp-token>
-```
-
-> [!IMPORTANT]
-> Do **not** use `--registry=https://npm.pkg.github.com` on the install command — that routes all packages through GitHub's registry, causing 404 errors for public npm packages.
-
-### Step 3 — Install CLI
+The CLI is published to the public **npm registry** as `@zlink-cloudtech/skillkit`, so no registry
+token and no scoped `~/.npmrc` entry are needed — a plain global install works.
 
 ```bash
 npm install -g @zlink-cloudtech/skillkit@latest

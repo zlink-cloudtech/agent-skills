@@ -135,7 +135,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      packages: write
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v4
@@ -152,8 +151,7 @@ jobs:
         with:
           node-version: "20"
           cache: pnpm
-          registry-url: "https://npm.pkg.github.com"
-          scope: "@zlink-cloudtech"
+          registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -164,11 +162,11 @@ jobs:
       - name: Build CLI
         run: pnpm --filter=@zlink-cloudtech/skillkit build
 
-      - name: Publish to GitHub Package Registry
+      - name: Publish to npm Registry
         working-directory: cli
         run: npm publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Create GitHub Release
         env:
@@ -180,7 +178,7 @@ jobs:
           notes="$(cat <<EOF
           ## Installation
 
-          **NPM (GitHub Package Registry):**
+          **npm (npmjs.com):**
           \`\`\`bash
           npm install -g @zlink-cloudtech/skillkit@${RELEASE_VERSION}
           \`\`\`

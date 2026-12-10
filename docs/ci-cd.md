@@ -111,7 +111,7 @@ Jobs:
 
 - `verify`: resolve the release tag, check out `refs/tags/<tag>`, and run `scripts/version.sh verify-tag <tag>`. It publishes the resolved `tag` and `version` as job outputs.
 - `docker`: build and push `ghcr.io/zlink-cloudtech/skills-registry:<version>` and `:latest`
-- `npm`: build and publish `@zlink-cloudtech/skillkit` to GitHub Package Registry and create (or update) the GitHub Release
+- `npm`: build and publish `@zlink-cloudtech/skillkit` to npmjs.com and create (or update) the GitHub Release
 - `helm`: lint, package, and push the Helm chart to OCI
 
 The three publish jobs run in parallel, all gated on `verify`, and all build from the verified tag ref rather than from a branch.
@@ -122,6 +122,10 @@ Guarantees:
 - a tag whose tree declares a different version fails in `verify`, before anything is published
 - a manual dispatch naming a tag that does not exist fails at checkout
 - re-running a release updates the existing GitHub Release instead of failing
+
+Publishing to npmjs.com requires the repository secret `NPM_TOKEN` (an npm granular access token
+with publish rights for `@zlink-cloudtech/skillkit`). The job does not use GitHub Packages
+credentials, and the package is published with `access: public` via `cli/package.json#publishConfig`.
 
 ## Manual Release Paths
 
@@ -215,6 +219,7 @@ Check that the release commit message carries no `[skip ci]`, `[ci skip]`, `[no 
 ## Environment Notes
 
 - GitHub Actions uses `GITHUB_TOKEN`; the release flow needs no personal access token, because no workflow pushes commits or tags.
+- `secrets.NPM_TOKEN` is the one exception: the **npm** job needs it to publish to npmjs.com. Without it (or with an expired token) that step fails with `E401 Unauthorized`.
 - The repository scripts assume a Bash + GNU `sed` environment, which matches the current Linux CI baseline.
 
 ## See Also

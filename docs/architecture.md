@@ -48,7 +48,7 @@ The Agent Skills Platform is a pnpm monorepo with two independently publishable 
 |-------|------------|
 | Developer | Runs `skillkit download`, `list`, `show`, `sync` to install skills |
 | Skill Author | Runs `skillkit upload`, `init` to publish skills |
-| GitHub Packages | Source for global `npm install -g @zlink-cloudtech/skillkit` |
+| npm registry (npmjs.com) | Source for global `npm install -g @zlink-cloudtech/skillkit` |
 | Agent Config Directories | Destination for extracted skill files per agent type |
 
 ---
