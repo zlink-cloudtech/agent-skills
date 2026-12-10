@@ -283,9 +283,11 @@ Environment Variables > ~/.skillkitrc.json > Defaults
 
 ### Push Skills
 
-Automated discovery and publishing of skills to the registry.
+Automated discovery and publishing of skills to the registry. The skills themselves, and the
+publisher script, live in the separate **dev-skills** repository.
 
 ```bash
+# in a dev-skills checkout
 # Preview what will be pushed
 npm run push-skills:dry-run
 
@@ -296,7 +298,7 @@ npm run push-skills
 npm run push-skills -- --parallel=4
 ```
 
-> See [docs/scripts/push-skills.md](./docs/scripts/push-skills.md) for complete documentation.
+> See the `docs/push-skills.md` file in the dev-skills repository for complete documentation.
 
 ---
 
@@ -330,8 +332,6 @@ MIT License. See individual package directories for license details.
 - 🚀 **[CI/CD Workflows](./docs/ci-cd.md)** — GitHub Actions, automated testing, and npm publishing
 - 🏗️ **[Architecture](./docs/architecture.md)** — System design, C4 diagrams
 - 🎯 **[Technical Reference](./AGENTS.md)** — Conventions, skill manifest format, API details
-- 🛠️ **[Scripts Documentation](./docs/scripts/)** — Automation utilities
-  - [Push Skills](./docs/scripts/push-skills.md) — Auto-discover and publish skills
 
 ### Specifications
 - 📋 **[Feature Specs](./specs/001-skills-platform/spec.md)** — Feature requirements

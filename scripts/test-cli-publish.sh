@@ -280,12 +280,16 @@ run_sandbox_smoke() {
     "unsupported scheme" \
     bash "$REPO_ROOT/sandbox/sandbox.sh" --no-build --helm-url "ftp://bad.example.com/helm.tar.gz"
 
-  # ── US4: sandbox mounts both publishable and local skill directories ─────
-  info "US4: sandbox bind-mounts skills/ and skills.local/"
+  # ── US4: sandbox mounts the skills directory and skills.local/ ───────────
+  info "US4: sandbox bind-mounts the skills directory and skills.local/"
 
   sandbox_assert_pass \
-    "sandbox.sh declares a read-only skills/ mount" \
-    grep -qF 'DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills:/workspace/skills:ro")' "$REPO_ROOT/sandbox/sandbox.sh"
+    "sandbox.sh accepts a SKILLS_DIR override" \
+    grep -qF 'SKILLS_DIR="${SKILLS_DIR:-$REPO_ROOT/skills}"' "$REPO_ROOT/sandbox/sandbox.sh"
+
+  sandbox_assert_pass \
+    "sandbox.sh declares a read-only skills mount" \
+    grep -qF 'DOCKER_VOLS+=("--volume" "$SKILLS_DIR:/workspace/skills:ro")' "$REPO_ROOT/sandbox/sandbox.sh"
 
   sandbox_assert_pass \
     "sandbox.sh declares a read-only skills.local/ mount" \

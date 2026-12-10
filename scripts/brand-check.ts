@@ -109,9 +109,12 @@ if (process.argv[1] && process.argv[1].endsWith("brand-check.ts")) {
 
   // Files that are part of the brand tooling itself are excluded from the scan —
   // they legitimately reference brand values as config sources or in comments/examples.
+  // docs/brand-configuration.md is the reference documentation for those profiles and
+  // likewise quotes every profile value verbatim.
   const EXCLUDED_FROM_SCAN = new Set([
     "brand.config.yaml",
     "brand-inventory.yaml",
+    "docs/brand-configuration.md",
     "scripts/brand-check.ts",
     "scripts/brand-apply.ts",
     "scripts/brand-preview.ts",
@@ -123,6 +126,25 @@ if (process.argv[1] && process.argv[1].endsWith("brand-check.ts")) {
     "scripts/lib/brand-output.ts",
   ]);
 
+  // Profile-specific files declared as symlink targets (e.g. README.{profile}.md) are
+  // brand outputs: each one is expected to carry its own profile's values, so they are
+  // excluded from the change scan instead of being registered per inventory field.
+  const { loadInventory } = await import("./lib/brand-inventory.js");
+  const profileFilePatterns = ((await loadInventory(inventoryPath)).symlinks ?? []).map(
+    (entry) =>
+      new RegExp(
+        "^" +
+          entry.target
+            .split("{profile}")
+            .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+            .join("[^/]+") +
+          "$",
+      ),
+  );
+
+  const isExcluded = (file: string) =>
+    EXCLUDED_FROM_SCAN.has(file) || profileFilePatterns.some((re) => re.test(file));
+
   // Get changed files from git diff
   let filesToScan: string[] = [];
   try {
@@ -130,7 +152,7 @@ if (process.argv[1] && process.argv[1].endsWith("brand-check.ts")) {
     filesToScan = diffOutput
       .trim()
       .split("\n")
-      .filter((f) => f.trim() && !EXCLUDED_FROM_SCAN.has(f.trim()));
+      .filter((f) => f.trim() && !isExcluded(f.trim()));
   } catch {
     // Not a git repo or no diff; scan nothing
     process.stderr.write("Warning: could not get git diff; skipping file scan\n");

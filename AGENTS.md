@@ -61,9 +61,6 @@ agent-skills/
 │       ├── lib/               # Shared utilities (no Commander dependencies)
 │       └── types/
 │
-├── skills/                    # Skills for external publishing (published to registry)
-│   └── <author>/<name>/       # SKILL.md (with frontmatter) + assets
-│
 ├── skills.local/              # Project-internal skills (not published to the registry)
 │   └── <skill-name>/          # SKILL.md (with frontmatter) + assets; used by agents working on this repo
 │
@@ -76,6 +73,12 @@ agent-skills/
     ├── helpers/
     └── integration/
 ```
+
+> **Skill content lives in a separate repository.** Publishable skills (`skills/<organization>/<name>/`)
+> are authored, validated and published from the `dev-skills` repository, which owns the authoring
+> gates, the version-bump policy and the `push-skills` batch publisher. This repository keeps only
+> `skills.local/` — the skills used by agents working on this codebase — and the platform code that
+> downloads, packages and serves skill packages.
 
 ---
 
@@ -339,10 +342,11 @@ commit**. The three sources of truth are:
 Always add or update the corresponding test in `tests/integration/completion.test.ts`
 to assert the new flag/command is present in all affected shell scripts.
 
-**IMPORTANT — skillkit-guide skill sync rule:** `skills/zlink-cloudtech/skillkit-guide/`
-contains user-facing documentation for the CLI in skill form. Whenever a CLI command,
-subcommand option, config field, or environment variable is **added, removed, or renamed**,
-the following files in that skill **must be updated in the same commit**:
+**IMPORTANT — skillkit-guide skill sync rule:** the CLI guide skill lives in the separate
+`dev-skills` repository (`skills/zlink-cloudtech/skillkit-guide/`), because publishable skills are
+authored there. Whenever a CLI command, subcommand option, config field, or environment variable is
+**added, removed, or renamed** here, that skill must be updated in a companion `dev-skills` change —
+it can no longer ride in the same commit, so land both changes together:
 
 | Change | What to update in `skillkit-guide/` |
 |--------|-------------------------------------|
@@ -365,29 +369,14 @@ whenever the plugin API changes:
 | Built-in `github-release` protocol behaviour changed | Update `references/github-release.md` |
 | Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
 
-**IMPORTANT — skill-creator skill sync rule:** `skills/anthropics/skill-creator/`
-contains the reusable workflow and guardrails for creating and updating skills. Whenever
-this repository's skill conventions, required metadata, packaging rules, testing expectations,
-or bundled-resource guidance change, the following files in that skill **must be updated in the same commit**:
+**Skill authoring conventions:** the skill-creator workflow, the authoring/metadata gates, the
+`push-skills` batch publisher and the `skills/<organization>/<name>/` layout are maintained in the
+`dev-skills` repository. Change them there, not here — this repository only parses, packages and
+serves the resulting manifests.
 
-| Convention change | What to update in `skill-creator/` |
-|-------------------|------------------------------------|
-| Frontmatter or required metadata changed | Update the metadata guidance and examples in `SKILL.md`, `scripts/check_metadata.py` / `scripts/quick_validate.py` when the gate must enforce the rule, and the TypeScript mirror `tests/helpers/skill-gate.ts` |
-| Skill creation or update workflow changed | Update the creation/update process in `SKILL.md` |
-| Resource organization guidance changed (`scripts/`, `references/`, `assets/`) | Update the structure guidance in `SKILL.md` |
-| Testing or packaging expectations changed | Update the testing/packaging sections in `SKILL.md` and any affected helper scripts |
-| New validation rule added for skills | Update `SKILL.md`, add or adjust deterministic checks under `scripts/` when the rule can be enforced automatically, and mirror the rule in `tests/helpers/skill-gate.ts` |
-
-**Why the mirror exists:** `tests/helpers/skill-gate.ts` implements the same authoring and
-metadata gates in TypeScript (over `js-yaml`, the parser the CLI and registry use), so `pnpm test`
-never requires Python. The Python helpers under `scripts/` remain the copy that ships with the
-skill, and `tests/skills/skill-creator.test.ts` runs smoke plus parity checks against them
-whenever `python3` is available — which CI guarantees via `actions/setup-python`. Keep the two
-implementations in step; the parity test fails on any verdict mismatch.
-
-**IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
-modified, its `version` field in SKILL.md frontmatter **must be incremented in the same commit** according
-to the following policy:
+**IMPORTANT — Skill version bump rule:** Whenever
+`skills.local/skillkit-update-protocol-guide/SKILL.md` is modified, its `metadata.version` **must**
+be incremented in the same commit according to the following policy:
 
 | Change type | Version segment to bump |
 |-------------|------------------------|

@@ -165,9 +165,8 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 
 | Domain | Resource | Description |
 |--------|----------|-------------|
-| MCP Server Development | `skills/anthropics/mcp-builder/SKILL.md` | Best practices for building MCP servers (Python/Node) |
-| Skill Package Format | `skills/anthropics/skill-creator/SKILL.md` | Canonical skill manifest format and packaging rules |
-| README Authoring | `skills/zlink-cloudtech/readme-creator/SKILL.md` | Standards for writing project README files |
+| Skill Authoring | `dev-skills` repository (`AGENTS.md`) | Canonical skill manifest format, authoring gates, version-bump and publishing rules |
+| Published Skills | `dev-skills` repository (`skills/<organization>/<name>/`) | Skills published to the registry (moved out of this repository) |
 
 ---
 

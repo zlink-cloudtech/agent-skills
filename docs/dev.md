@@ -85,13 +85,15 @@ agent-skills/
 │   ├── helpers/               # Test utilities and mock server
 │   └── integration/           # Integration test suites
 │
-├── skills/                    # Skills for external publishing (uploaded to registry)
-│   └── <author>/<name>/       # skill.json + SKILL.md + assets
 ├── skills.local/              # Internal project skills (not published to registry)
 │   └── <author>/<name>/       # Local-only skill definitions
 ├── charts/skills-registry/    # Helm chart for Kubernetes deployment
 └── docs/                      # Project documentation
 ```
+
+Publishable skills are not stored in this repository: they are authored, validated and published
+from the separate `dev-skills` repository. Only `skills.local/` — the skills agents use while
+working on this codebase — lives here.
 
 ---
 
