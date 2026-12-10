@@ -11,7 +11,7 @@ import yaml from "js-yaml";
  *
  * Verifies the three parallel publish jobs triggered by a semver tag push:
  *   docker — build & push multi-platform image to ghcr.io
- *   npm    — build CLI, check version consistency, publish to GitHub Package Registry
+ *   npm    — build CLI, check version consistency, publish to npmjs.com
  *   helm   — lint, package, push chart to OCI registry (ghcr.io)
  *
  * Also validates Chart.yaml structure and local helm packaging,
@@ -159,9 +159,8 @@ describe("publish.yml", () => {
       steps = job.steps as Array<Record<string, unknown>>;
     });
 
-    it("has packages:write and contents:write permissions", () => {
+    it("has contents:write permission for the GitHub Release", () => {
       const perms = job.permissions as Record<string, string>;
-      expect(perms.packages).toBe("write");
       expect(perms.contents).toBe("write");
     });
 
@@ -179,10 +178,20 @@ describe("publish.yml", () => {
       expect(String(buildStep!.run ?? "")).toContain("build");
     });
 
-    it("publishes to GitHub Package Registry via npm publish", () => {
+    it("configures setup-node for the public npm registry", () => {
+      const setupStep = steps.find((s) => /setup.*node/i.test(String(s.name ?? "")));
+      expect(setupStep).toBeDefined();
+      const withParams = JSON.stringify(setupStep!.with ?? "");
+      expect(withParams).toContain("registry.npmjs.org");
+      expect(withParams).not.toContain("npm.pkg.github.com");
+    });
+
+    it("publishes to npmjs.com via npm publish with the NPM_TOKEN secret", () => {
       const publishStep = steps.find((s) => /publish/i.test(String(s.name ?? "")));
       expect(publishStep).toBeDefined();
       expect(String(publishStep!.run ?? "")).toContain("npm publish");
+      const env = (publishStep!.env ?? {}) as Record<string, string>;
+      expect(env.NODE_AUTH_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
     });
 
     it("creates a GitHub Release", () => {
@@ -238,6 +247,17 @@ describe("publish.yml", () => {
       const logoutStep = steps.find((s) => /log.?out/i.test(String(s.name ?? "")));
       expect(logoutStep).toBeDefined();
     });
+  });
+});
+
+describe("cli package publish config", () => {
+  const CLI_PACKAGE_JSON = path.join(REPO_ROOT, "cli", "package.json");
+
+  it("targets the public npm registry with public access", () => {
+    const pkg = JSON.parse(fs.readFileSync(CLI_PACKAGE_JSON, "utf8")) as Record<string, unknown>;
+    const publishConfig = (pkg.publishConfig ?? {}) as Record<string, string>;
+    expect(publishConfig.registry).toBe("https://registry.npmjs.org");
+    expect(publishConfig.access).toBe("public");
   });
 });
 

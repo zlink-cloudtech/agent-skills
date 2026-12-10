@@ -103,10 +103,14 @@ Trigger:
 Jobs:
 
 - `docker`: build and push `ghcr.io/zlink-cloudtech/skills-registry:<version>` and `:latest`
-- `npm`: build and publish `@zlink-cloudtech/skillkit` to GitHub Package Registry and create the GitHub Release
+- `npm`: build and publish `@zlink-cloudtech/skillkit` to npmjs.com and create the GitHub Release
 - `helm`: lint, package, and push the Helm chart to OCI
 
 The npm publish job validates version consistency with `bash scripts/version.sh check` before publishing.
+
+Publishing to npmjs.com requires the repository secret `NPM_TOKEN` (an npm granular access token
+with publish rights for `@zlink-cloudtech/skillkit`). The job no longer uses GitHub Packages
+credentials, and the package is published with `access: public` via `cli/package.json#publishConfig`.
 
 ## Manual Release Paths
 
@@ -202,6 +206,7 @@ Check these first:
 
 - GitHub Actions uses `GITHUB_TOKEN` by default.
 - `secrets.GH_PAT` is optional in `Release`; when present, it allows pushed tags to re-trigger downstream workflows more reliably.
+- `secrets.NPM_TOKEN` is required by the `npm` publish job. Without it (or with an expired token) the npmjs.com publish step fails with `E401 Unauthorized`.
 - The repository scripts assume a Bash + GNU `sed` environment, which matches the current Linux CI baseline.
 
 ## See Also

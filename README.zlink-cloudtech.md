@@ -18,7 +18,7 @@ The Agent Skills Platform enables seamless skill distribution and discovery thro
 - 🔐 **Secure Distribution** - Token-based authentication for publishing and optional public/private access
 - 🏗️ **TypeScript-First** - Fully typed monorepo with strict mode enabled
 - 🧪 **Integration Tests** - Comprehensive test coverage with Vitest
-- 🚀 **Ready to Publish** - GitHub Package Registry support for npm distribution
+- 🚀 **Ready to Publish** - Published to the public npm registry for one-command install
 - 🐳 **Docker & Kubernetes** - Multi-stage Dockerfile and Helm chart for production deployment
 
 ---
@@ -27,46 +27,18 @@ The Agent Skills Platform enables seamless skill distribution and discovery thro
 
 **Prerequisites:**
 - Node.js ≥20.0.0
-- npm or yarn
-- A GitHub Personal Access Token (classic) with `read:packages` scope
-
-### Configure GitHub Token
-
-The CLI is distributed via **GitHub Package Registry**, which requires authentication.
-
-1. Go to [github.com/settings/tokens](https://github.com/settings/tokens) → **Generate new token (classic)**
-2. Enable the **`read:packages`** scope (required to download packages)
-3. Copy the generated token (starts with `ghp_`)
-
-Then configure npm/pnpm to use it:
-
-```bash
-# Scope GitHub Package Registry to @zlink-cloudtech packages only
-npm config set @zlink-cloudtech:registry https://npm.pkg.github.com
-
-# Set your auth token for GitHub Package Registry
-npm config set //npm.pkg.github.com/:_authToken <your-ghp-token>
-```
-
-> [!IMPORTANT]
-> Do **not** use `--registry=https://npm.pkg.github.com` on the install command — that would route
-> all dependency requests (e.g. `commander`, `chalk`) through GitHub's registry, causing 404 errors.
-> The scoped config above ensures only `@zlink-cloudtech` packages use GitHub Package Registry.
+- npm, pnpm, or yarn
 
 ### Installation
+
+The CLI is published to the public **npm registry** as `@zlink-cloudtech/skillkit`, so a plain
+global install works — no registry token, scoped `.npmrc`, or GitHub authentication is required.
 
 ```bash
 npm install -g @zlink-cloudtech/skillkit@latest
 ```
 
-With **pnpm**, the equivalent `~/.npmrc` entries are:
-
-```ini
-@zlink-cloudtech:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=<your-ghp-token>
-```
-
-Then install:
+With **pnpm**:
 
 ```bash
 pnpm install -g @zlink-cloudtech/skillkit@latest

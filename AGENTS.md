@@ -191,7 +191,7 @@ VERSION                        ← source of truth file
 | push to `main` (`backend/**`, `cli/**`, `charts/**`) | `ci.yml` | lint + test |
 | `ci.yml` passes on `main` push | `release.yml` | `version.sh bump patch` → commit `[skip ci]` + tag `v<ver>` → push |
 | tag `v*.*.*` pushed | `publish.yml` | build + push Docker image (parallel) |
-| tag `v*.*.*` pushed | `publish.yml` | build + publish `@zlink-cloudtech/skillkit` to NPM + create GitHub Release (parallel) |
+| tag `v*.*.*` pushed | `publish.yml` | build + publish `@zlink-cloudtech/skillkit` to npmjs (secret `NPM_TOKEN`) + create GitHub Release (parallel) |
 | tag `v*.*.*` pushed | `publish.yml` | lint + package + push Helm chart to OCI registry (parallel) |
 
 **Scripts:**
@@ -203,6 +203,11 @@ VERSION                        ← source of truth file
 | `scripts/version.sh check` | Verify all manifests match `VERSION` |
 
 **`secrets.GH_PAT` required for full automation:** Tag pushes from `GITHUB_TOKEN` do not re-trigger other workflows. Configure `GH_PAT` (a PAT with `repo` scope) so the bot-pushed tag automatically triggers Docker/NPM/Helm publish. Without it, publish can be triggered by manually re-pushing the tag.
+
+**`secrets.NPM_TOKEN` required for npm publishing:** The npm publish job authenticates to npmjs.com with
+a granular npm access token stored as the repository secret `NPM_TOKEN`; it must be allowed to publish
+`@zlink-cloudtech/skillkit` (the `@zlink-cloudtech` scope must exist on npmjs.com). GitHub Packages
+credentials (`GH_PAT`, `GITHUB_TOKEN` with `packages: write`) are no longer used for npm distribution.
 
 **Verification:** `version.sh check` ensures `VERSION` matches all four fields.
 
@@ -298,7 +303,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 |----------|-------------|
 | `.github/workflows/ci.yml` | **validate** job: lint + test on every push to `main` and every PR targeting `main` |
 | `.github/workflows/release.yml` | **release** job: triggers via `workflow_run` when `CI` passes on a `main` push; runs `version.sh bump patch`, commits `[skip ci]`, pushes semver tag |
-| `.github/workflows/publish.yml` | Three parallel jobs on semver tag push — **docker** (build + push image to GHCR), **npm** (build + publish CLI + create GitHub Release), **helm** (lint + package + push chart to OCI) |
+| `.github/workflows/publish.yml` | Three parallel jobs on semver tag push — **docker** (build + push image to GHCR), **npm** (build + publish CLI to npmjs + create GitHub Release), **helm** (lint + package + push chart to OCI) |
 | `.github/actions/setup-pnpm/action.yml` | Composite action: `setup-node` + `pnpm/action-setup` + `pnpm install --frozen-lockfile`; used by all workflow jobs that need workspace deps |
 | `charts/skills-registry/` | Helm chart for Kubernetes; install with `helm install <name> ./charts/skills-registry --set auth.token=<token>` |
 | `backend/Dockerfile` | Multi-stage build; production image runs as non-root (UID 1000) on port 3000 |
