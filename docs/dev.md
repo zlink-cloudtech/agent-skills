@@ -141,7 +141,9 @@ CI (GitHub Actions) always enforces the full suite regardless of local hooks.
 - `VERSION` is the repository source of truth file and contains both `VERSION=<version>` and `BUILD_NUM=<n>`.
 - Local working tree runtime versions may be either `x.y.z` or `x.y.z-dev.<build-num>-<hash8>`.
 - `pnpm version:dev` generates the dev form from the current `HEAD` commit while preserving the current `BUILD_NUM`.
-- `pnpm version:bump` is backed by the unified `scripts/version.sh` workflow.
+- `pnpm version <major|minor|patch>` is the release entry point: it requires a clean worktree, bumps every version surface through the `version` lifecycle hook (`scripts/version.sh adopt`), commits `chore: release v<ver>`, and creates the `v<ver>` tag. Publish it with `git push --follow-tags`.
+- `scripts/version.sh` itself never commits, tags, or pushes; tagging is always a human action.
+- `pnpm version:verify-tag v<x.y.z>` checks a release tag against `VERSION` and every manifest. The `Release` workflow runs the same check before publishing anything.
 - `pnpm docker:dev` first normalizes to the current dev version when needed, then builds the backend image locally as `skills-registry:x.y.z-dev.<build-num>-<hash8>`.
 - `pnpm docker:dev -- <docker-registry>` first normalizes to the current dev version when needed, then builds the backend image as `<docker-registry>:x.y.z-dev.<build-num>-<hash8>` without pushing.
 - `pnpm docker:dev -- <docker-registry> --push` performs the same build and then pushes that exact image tag.

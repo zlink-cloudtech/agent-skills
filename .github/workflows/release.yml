@@ -1,69 +1,246 @@
 name: Release
 
-# Triggered automatically after CI passes on a push to main.
-# Bumps the VERSION file, syncs all manifests, commits [skip ci], creates
-# and pushes a semver tag — which in turn triggers the Publish workflow.
+# Human-driven releases. Tags are never created by CI.
 #
-# secrets.GH_PAT (PAT with `repo` scope) is required for the pushed tag to
-# automatically re-trigger other workflows. Without it, GITHUB_TOKEN is used
-# and the tag is created but Publish must be triggered manually.
+# Story 1 — tag push:
+#   1. pnpm version <major|minor|patch>   (bumps VERSION + manifests, commits, tags vX.Y.Z)
+#   2. git push --follow-tags
+#   3. this workflow verifies the tag against VERSION, then builds and publishes
+#
+# Story 2 — manual dispatch:
+#   Run this workflow from the Actions tab with version = vX.Y.Z. The tag must
+#   already exist; this workflow never creates one. Use it to re-publish or to
+#   finish a release whose first run failed.
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+  push:
+    tags:
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       version:
-        description: "Explicit version to release (e.g. 1.0.0 or v1.0.0). Overrides bump_type."
-        required: false
+        description: "Existing release tag to publish (vX.Y.Z). Create it with `pnpm version` + `git push --follow-tags`."
+        required: true
         type: string
-      bump_type:
-        description: "Version bump type (used only when version is not set)"
-        required: false
-        default: "patch"
-        type: choice
-        options: [patch, minor, major]
+
+env:
+  DOCKER_IMAGE: ghcr.io/zlink-cloudtech/skills-registry
 
 concurrency:
-  group: release
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Bump VERSION & Create Release Tag
+  # Resolve the release tag, prove it exists, and prove the tagged tree declares
+  # exactly that version. Every publish job builds from this verified ref.
+  verify:
+    name: Verify Tag & Version
     runs-on: ubuntu-latest
-    # Only release when CI passed on a real push (not a PR or bot commit),
-    # or when triggered manually via workflow_dispatch.
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Resolve release tag
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            tag="$INPUT_VERSION"
+          else
+            tag="$REF_NAME"
+          fi
+
+          # Accept X.Y.Z as a convenience and normalise it to the vX.Y.Z tag name.
+          if [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag="v$tag"
+          fi
+
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: '$tag' is not a release tag; expected vX.Y.Z" >&2
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          # Fail loudly when a manual dispatch names a tag that was never pushed,
+          # instead of silently publishing some other commit.
+          ref: refs/tags/${{ steps.resolve.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify tag matches VERSION and all manifests
+        run: bash scripts/version.sh verify-tag "${{ steps.resolve.outputs.tag }}"
+
+      - name: Release summary
+        run: |
+          {
+            echo "### Release ${{ steps.resolve.outputs.tag }}"
+            echo ""
+            echo "- version: \`${{ steps.resolve.outputs.version }}\`"
+            echo "- commit: \`$(git rev-parse HEAD)\`"
+            echo "- trigger: \`${{ github.event_name }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    name: Build & Push Docker Image
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.verify.outputs.tag }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Derive Docker registry
+        run: echo "DOCKER_REGISTRY=$(echo "$DOCKER_IMAGE" | cut -d'/' -f1)" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.DOCKER_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.DOCKER_IMAGE }}:${{ needs.verify.outputs.version }}
+            ${{ env.DOCKER_IMAGE }}:latest
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  npm:
+    name: Build & Publish NPM Package
+    needs: verify
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout
+      - name: Checkout release tag
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
-          fetch-depth: 0
+          ref: refs/tags/${{ needs.verify.outputs.tag }}
 
-      - name: Rebase on latest main
-        run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git rebase origin/main
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: "9"
 
-      - name: Bump patch version and push tag
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check version consistency
+        run: bash scripts/version.sh check
+
+      - name: Build CLI
+        run: pnpm --filter=@zlink-cloudtech/skillkit build
+
+      - name: Publish to npm Registry
+        working-directory: cli
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          if [[ -n "${{ inputs.version }}" ]]; then
-            bash scripts/version.sh bump "${{ inputs.version }}" --push-ref main
+          set -euo pipefail
+          notes="$(cat <<EOF
+          ## Installation
+
+          **npm (npmjs.com):**
+          \`\`\`bash
+          npm install -g @zlink-cloudtech/skillkit@${RELEASE_VERSION}
+          \`\`\`
+
+          **Docker:**
+          \`\`\`bash
+          docker pull ghcr.io/zlink-cloudtech/skills-registry:${RELEASE_VERSION}
+          \`\`\`
+
+          **Helm:**
+          \`\`\`bash
+          helm install skills-registry oci://ghcr.io/zlink-cloudtech/charts/skills-registry --version ${RELEASE_VERSION}
+          \`\`\`
+          EOF
+          )"
+
+          # Re-running a release must not fail on an already published release.
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "v${RELEASE_VERSION}" --notes "$notes"
           else
-            bash scripts/version.sh bump ${{ inputs.bump_type || 'patch' }} --push-ref main
+            gh release create "$RELEASE_TAG" --title "v${RELEASE_VERSION}" --notes "$notes"
           fi
 
-      - name: Release summary
-        run: echo "Released $(sed -n 's/^VERSION=//p' VERSION | head -n1)"
+  helm:
+    name: Lint & Publish Helm Chart
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      HELM_OCI_REGISTRY: oci://ghcr.io/zlink-cloudtech/charts
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.verify.outputs.tag }}
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint Helm chart
+        run: helm lint charts/skills-registry
+
+      - name: Package Helm chart
+        run: helm package charts/skills-registry --destination /tmp/chart-output
+
+      - name: Derive Helm registry
+        run: echo "HELM_REGISTRY=$(echo "$HELM_OCI_REGISTRY" | sed 's|oci://||' | cut -d'/' -f1)" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HELM_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Helm chart to OCI registry
+        run: |
+          helm push "/tmp/chart-output/skills-registry-${{ needs.verify.outputs.version }}.tgz" \
+            "${{ env.HELM_OCI_REGISTRY }}"
+
+      - name: Log out of registry
+        if: always()
+        run: docker logout ${{ env.HELM_REGISTRY }}
