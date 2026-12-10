@@ -22,7 +22,7 @@ fields:
       - "scripts/push-skills.js"
       - "scripts/test-cli-publish.sh"
       - ".github/workflows/ci.yml"
-      - ".github/workflows/publish.yml"
+      - ".github/workflows/release.yml"
       - "charts/skills-registry/Chart.yaml"
       - "charts/skills-registry/values.yaml"
       - ".specify/memory/system-map.md"
@@ -49,7 +49,7 @@ fields:
       - "cli/package.json"
       - "backend/package.json"
       - "tests/package.json"
-      - ".github/workflows/publish.yml"
+      - ".github/workflows/release.yml"
       - "docs/ci-cd.md"
       - "docs/scripts/push-skills.md"
       - ".specify/memory/constitution.md"
@@ -68,7 +68,7 @@ fields:
       - "docs/ci-cd.md"
       - "docs/scripts/push-skills.md"
       - "scripts/push-skills.js"
-      - ".github/workflows/publish.yml"
+      - ".github/workflows/release.yml"
       - ".specify/memory/constitution.md"
       - "cli/src/lib/update-checker-npm-registry.ts"
       - "cli/src/lib/update-notifier.ts"
@@ -80,7 +80,7 @@ fields:
       - "backend/package.json"
       - "backend/Dockerfile"
       - ".github/workflows/ci.yml"
-      - ".github/workflows/publish.yml"
+      - ".github/workflows/release.yml"
       - "docs/ci-cd.md"
       - ".specify/memory/system-map.md"
 
@@ -103,12 +103,12 @@ fields:
     files:
       - "docs/ci-cd.md"
       - "charts/skills-registry/values.yaml"
-      - ".github/workflows/publish.yml"
+      - ".github/workflows/release.yml"
 
   - field: helm_oci_registry
     files:
       - "docs/ci-cd.md"
-      - ".github/workflows/publish.yml"
+      - ".github/workflows/release.yml"
 
   - field: maintainer_name
     files:

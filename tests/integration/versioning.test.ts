@@ -101,6 +101,7 @@ function writeVersionFile(filePath: string, version: string, buildNum: number): 
 
 function expectVersionState(fixtureRoot: string, version: string, buildNum: number): void {
   expect(readVersionFile(path.join(fixtureRoot, "VERSION"))).toEqual({ version, buildNum });
+  expect(readPackageVersion(path.join(fixtureRoot, "package.json"))).toBe(version);
   expect(readPackageVersion(path.join(fixtureRoot, "backend", "package.json"))).toBe(version);
   expect(readPackageVersion(path.join(fixtureRoot, "cli", "package.json"))).toBe(version);
   expect(readProgramVersion(path.join(fixtureRoot, "cli", "src", "index.ts"))).toBe(version);
@@ -151,6 +152,7 @@ function writeSkillManifestVersion(filePath: string, version: string): void {
 
 function writeFixtureVersionState(fixtureRoot: string, version: string, buildNum = 1000): void {
   writeVersionFile(path.join(fixtureRoot, "VERSION"), version, buildNum);
+  writePackageVersion(path.join(fixtureRoot, "package.json"), version);
   writePackageVersion(path.join(fixtureRoot, "backend", "package.json"), version);
   writePackageVersion(path.join(fixtureRoot, "cli", "package.json"), version);
   writeProgramVersion(path.join(fixtureRoot, "cli", "src", "index.ts"), version);
@@ -237,6 +239,16 @@ function fixtureEnv(fixtureRoot: string): NodeJS.ProcessEnv {
   };
 }
 
+function fixtureGitEnv(fixtureRoot: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_CONFIG_NOSYSTEM: "1",
+    HOME: fixtureRoot,
+    HUSKY: "0",
+    XDG_CONFIG_HOME: fixtureRoot,
+  };
+}
+
 function runFixtureGit(fixtureRoot: string, args: string[]): void {
   execFileSync("git", ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], {
     cwd: fixtureRoot,
@@ -290,6 +302,7 @@ function makeVersionSyncFixture(): string {
 
   const filesToCopy = [
     "VERSION",
+    "package.json",
     path.join("scripts", "version.sh"),
     path.join("backend", "package.json"),
     path.join("cli", "package.json"),
@@ -320,8 +333,14 @@ describe("VERSION file", () => {
 });
 
 describe("root version commands", () => {
-  it("exposes pnpm version:bump as a local auto-commit workflow", () => {
-    expect(readRootScript("version:bump")).toBe("bash scripts/version.sh bump --local-commit");
+  // Tagging is human-driven: `pnpm version <bump>` owns the commit and the tag,
+  // and the `version` lifecycle hook propagates the number into every manifest.
+  it("wires the pnpm version lifecycle hook to the adopt workflow", () => {
+    expect(readRootScript("version")).toBe("bash scripts/version.sh adopt");
+  });
+
+  it("no longer exposes a git-mutating version:bump script", () => {
+    expect(readRootScript("version:bump")).toBeUndefined();
   });
 
   it("exposes pnpm version:dry-run as a dry-run workflow", () => {
@@ -334,6 +353,10 @@ describe("root version commands", () => {
 
   it("exposes pnpm version:check via the unified workflow", () => {
     expect(readRootScript("version:check")).toBe("bash scripts/version.sh check");
+  });
+
+  it("exposes pnpm version:verify-tag for release verification", () => {
+    expect(readRootScript("version:verify-tag")).toBe("bash scripts/version.sh verify-tag");
   });
 });
 
@@ -398,70 +421,93 @@ describe("version consistency across manifests", () => {
   });
 });
 
-// ── Patch bump arithmetic (mirrors version.sh logic) ─────────────────────────
+// ── `pnpm version` adopt hook ────────────────────────────────────────────────
 
-describe("patch version bump", () => {
-  it("creates a [skip ci] release-style commit for local version bumps", () => {
+describe("version.sh adopt", () => {
+  // `pnpm version <bump>` writes the new number into the root package.json and
+  // then runs this hook, which must propagate it everywhere and stage the result
+  // so pnpm captures it all in the single release commit it is about to create.
+  it("adopts the root package.json version into VERSION and every manifest", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const expectedVersion = bumpPatch(readVersionFile(path.join(fixtureRoot, "VERSION")).version);
     const expectedBuildNum = readBuildNum(path.join(fixtureRoot, "VERSION")) + 1;
 
     initializeFixtureGitRepo(fixtureRoot);
+    writePackageVersion(path.join(fixtureRoot, "package.json"), "4.5.6");
 
-    const output = execFileSync(
-      "bash",
-      [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--local-commit"],
-      {
-        cwd: fixtureRoot,
-        env: {
-          ...process.env,
-          GIT_CONFIG_NOSYSTEM: "1",
-          HOME: fixtureRoot,
-          HUSKY: "0",
-          XDG_CONFIG_HOME: fixtureRoot,
-        },
-        stdio: "pipe",
-      },
-    )
-      .toString()
-      .trim();
+    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "adopt"], {
+      cwd: fixtureRoot,
+      env: fixtureGitEnv(fixtureRoot),
+      stdio: "pipe",
+    });
 
-    expect(output).toContain("Committed:");
-    expectVersionState(fixtureRoot, expectedVersion, expectedBuildNum);
-    expect(readFixtureGitStdout(fixtureRoot, ["log", "-1", "--pretty=%s"])).toBe(
-      `chore: release ${expectedVersion} [skip ci]`,
-    );
-    expect(readFixtureGitStdout(fixtureRoot, ["status", "--short"])).toBe("");
+    expectVersionState(fixtureRoot, "4.5.6", expectedBuildNum);
   });
 
-  it("refuses local commit bumps when the worktree is dirty", () => {
+  it("stages the synced files so they land in the release commit", () => {
     const fixtureRoot = makeVersionSyncFixture();
-    const currentVersionState = readVersionFile(path.join(fixtureRoot, "VERSION"));
 
     initializeFixtureGitRepo(fixtureRoot);
-    fs.writeFileSync(path.join(fixtureRoot, "README.tmp"), "dirty\n");
+    writePackageVersion(path.join(fixtureRoot, "package.json"), "4.5.6");
 
-    expect(() =>
-      execFileSync(
-        "bash",
-        [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--local-commit"],
-        {
-          cwd: fixtureRoot,
-          env: {
-            ...process.env,
-            GIT_CONFIG_NOSYSTEM: "1",
-            HOME: fixtureRoot,
-            HUSKY: "0",
-            XDG_CONFIG_HOME: fixtureRoot,
-          },
-          stdio: "pipe",
-        },
-      ),
-    ).toThrow(/worktree|dirty|clean/i);
+    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "adopt"], {
+      cwd: fixtureRoot,
+      env: fixtureGitEnv(fixtureRoot),
+      stdio: "pipe",
+    });
 
-    expect(readVersionFile(path.join(fixtureRoot, "VERSION"))).toEqual(currentVersionState);
+    const staged = readFixtureGitStdout(fixtureRoot, ["diff", "--cached", "--name-only"])
+      .split("\n")
+      .filter(Boolean);
+
+    expect(staged).toEqual(
+      expect.arrayContaining([
+        "VERSION",
+        "package.json",
+        "backend/package.json",
+        "cli/package.json",
+        "cli/src/index.ts",
+        "charts/skills-registry/Chart.yaml",
+        "skills.local/skillkit-update-protocol-guide/SKILL.md",
+      ]),
+    );
   });
 
+  it("creates no commit and no tag of its own", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    initializeFixtureGitRepo(fixtureRoot);
+    const headBefore = readFixtureGitStdout(fixtureRoot, ["rev-parse", "HEAD"]);
+    writePackageVersion(path.join(fixtureRoot, "package.json"), "4.5.6");
+
+    execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "adopt"], {
+      cwd: fixtureRoot,
+      env: fixtureGitEnv(fixtureRoot),
+      stdio: "pipe",
+    });
+
+    expect(readFixtureGitStdout(fixtureRoot, ["rev-parse", "HEAD"])).toBe(headBefore);
+    expect(readFixtureGitStdout(fixtureRoot, ["tag", "-l"])).toBe("");
+  });
+
+  it("rejects a prerelease version in the root package.json", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+
+    initializeFixtureGitRepo(fixtureRoot);
+    writePackageVersion(path.join(fixtureRoot, "package.json"), "4.5.6-rc.1");
+
+    expect(() =>
+      execFileSync("bash", [path.join(fixtureRoot, "scripts", "version.sh"), "adopt"], {
+        cwd: fixtureRoot,
+        env: fixtureGitEnv(fixtureRoot),
+        stdio: "pipe",
+      }),
+    ).toThrow();
+  });
+});
+
+// ── Patch bump arithmetic (mirrors version.sh logic) ─────────────────────────
+
+describe("patch version bump", () => {
   it("supports flag-style minor bumps without git operations when --no-commit is set", () => {
     const fixtureRoot = makeVersionSyncFixture();
 

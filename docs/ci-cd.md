@@ -1,6 +1,8 @@
 # CI/CD Workflows
 
-This document describes the current CI, release, and publish flow for `agent-skills`, including the local dev-version workflow.
+This document describes the current CI and release flow for `agent-skills`, including the local dev-version workflow.
+
+Releases are human-driven. No commit ever bumps a version or creates a tag on its own: a developer decides when to release, and the `Release` workflow only builds and publishes what that tag points at.
 
 ## Version Model
 
@@ -23,38 +25,65 @@ VERSION                                  <- source of truth file
   ├── VERSION=<release-or-dev-version>
   └── BUILD_NUM=<global-dev-build-counter>
   ↓ (scripts/version.sh sync)
+├── package.json                         <- version (what `pnpm version` bumps)
 ├── backend/package.json                 <- version
 ├── cli/package.json                     <- version
 ├── cli/src/index.ts                     <- .version("...")
+├── skills.local/skillkit-update-protocol-guide/SKILL.md
+│   └── metadata.version
 └── charts/skills-registry/Chart.yaml
     ├── version
     └── appVersion
 ```
 
+## Releasing
+
+Tagging is a deliberate human action, performed from a clean worktree on the development machine.
+
+```bash
+pnpm version patch          # or minor / major
+git push --follow-tags
+```
+
+`pnpm version <major|minor|patch>` does the following:
+
+1. refuses to run when the worktree is dirty
+2. bumps `version` in the root `package.json`
+3. runs the `version` lifecycle hook (`scripts/version.sh adopt`), which writes the new number into `VERSION`, increments `BUILD_NUM`, syncs every manifest above, and stages the result
+4. creates one commit, `chore: release vX.Y.Z`, containing all of it
+5. creates the annotated tag `vX.Y.Z`
+
+The tag and the commit are local until you push. `git push --follow-tags` publishes both and triggers `Release`.
+
+To release an explicit version, pass it instead of a bump type: `pnpm version 2.0.0`.
+
+> The release commit message deliberately carries no `[skip ci]` marker. GitHub applies skip instructions to every `push` event, including the tag push that `Release` listens for, so a skipped release commit would publish nothing.
+
 ## Local Version Commands
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm version:bump` | Require a clean worktree, normalize the current version into the next patch release, and create a local `chore: release <version> [skip ci]` commit. |
-| `pnpm version:bump -- --minor` | Require a clean worktree, normalize the current version into the next minor release, and create a local `chore: release <version> [skip ci]` commit. |
-| `pnpm version:bump -- --major` | Require a clean worktree, normalize the current version into the next major release, and create a local `chore: release <version> [skip ci]` commit. |
-| `pnpm version:dry-run` | Print the next normalized patch release version without mutating `VERSION` or manifests. |
+| `pnpm version <major\|minor\|patch>` | The release entry point: bump, sync, commit and tag in one human-driven step. Requires a clean worktree. |
+| `pnpm version <x.y.z>` | Same, targeting an explicit release version. |
+| `pnpm version:dry-run` | Print the next patch release version without mutating `VERSION` or manifests. |
 | `pnpm version:check` | Verify all synced version surfaces match `VERSION`. |
+| `pnpm version:verify-tag v<x.y.z>` | Verify a release tag matches `VERSION` and every manifest. This is what `Release` runs. |
 | `pnpm version:dev` | Rewrite `VERSION` as `x.y.z-dev.<build-num>-<hash8>` from the current `HEAD` hash and sync all manifests. |
 | `pnpm docker:dev` | Normalize to the current dev version if needed, then build `backend/Dockerfile` locally as `skills-registry:x.y.z-dev.<build-num>-<hash8>`. |
 | `pnpm docker:dev -- <docker-registry>` | Normalize to the current dev version if needed, then build `backend/Dockerfile` as `<docker-registry>:x.y.z-dev.<build-num>-<hash8>` without pushing. |
 | `pnpm docker:dev -- <docker-registry> --push` | Normalize to the current dev version if needed, then build and push `backend/Dockerfile` as `<docker-registry>:x.y.z-dev.<build-num>-<hash8>`. |
-| `bash scripts/version.sh bump patch --no-commit` | Normalize the current version into the next release version without creating a commit or tag. |
+| `bash scripts/version.sh bump patch` | Compute and write the next release version into `VERSION` and all manifests, without touching git. |
 | `bash scripts/version.sh sync` | Re-sync package, CLI, local skill, and chart version fields from the `VERSION` entry. |
 | `bash scripts/version.sh check` | Verify the repo version surfaces match the `VERSION` entry and that `BUILD_NUM` is valid. |
 
+`scripts/version.sh` never commits, tags, or pushes. Those steps belong to `pnpm version` and to you.
+
 ## Workflow Chain
 
-The repository uses a three-step flow:
+CI and release are independent; neither triggers the other.
 
-1. `CI` validates normal pushes and pull requests.
-2. `Release` runs after successful CI on `main`, bumps the release version, increments `BUILD_NUM`, syncs manifests, commits, and creates a `vX.Y.Z` tag.
-3. `Publish` runs after `Release` succeeds, or from a manual `vX.Y.Z` tag push, and publishes Docker, npm, and Helm artifacts.
+1. `CI` validates pushes to `main` and pull requests.
+2. `Release` runs on a `vX.Y.Z` tag push (or a manual dispatch naming an existing tag), verifies the tag against the tagged tree, then publishes Docker, npm, and Helm in parallel.
 
 ## GitHub Actions
 
@@ -65,8 +94,9 @@ Source: `.github/workflows/ci.yml`
 Purpose:
 
 - install dependencies
-- run lint and tests
-- act as the gate for automated release on `main`
+- run lint and tests on pushes to `main` and on pull requests
+
+CI does not release. A green CI run has no side effects on versions or tags.
 
 ### Release
 
@@ -74,39 +104,24 @@ Source: `.github/workflows/release.yml`
 
 Trigger:
 
-- `workflow_run` after `CI` succeeds on `main`
-- manual `workflow_dispatch`
-
-Behavior:
-
-- checks out `main`
-- rebases onto the latest `origin/main`
-- runs `scripts/version.sh bump`
-- creates a release commit with `[skip ci]`
-- creates and pushes tag `vX.Y.Z`
-
-Notes:
-
-- manual dispatch can supply either an explicit release version or a bump type
-- release automation never publishes `-dev.<build-num>-<hash8>` versions
-
-### Publish
-
-Source: `.github/workflows/publish.yml`
-
-Trigger:
-
-- `workflow_run` after `Release` succeeds on `main`
-- `push` of tags matching `v*.*.*`
-- manual `workflow_dispatch`
+- `push` of a tag matching `v*.*.*`
+- manual `workflow_dispatch` with `version` set to an existing `vX.Y.Z` tag
 
 Jobs:
 
+- `verify`: resolve the release tag, check out `refs/tags/<tag>`, and run `scripts/version.sh verify-tag <tag>`. It publishes the resolved `tag` and `version` as job outputs.
 - `docker`: build and push `ghcr.io/zlink-cloudtech/skills-registry:<version>` and `:latest`
-- `npm`: build and publish `@zlink-cloudtech/skillkit` to GitHub Package Registry and create the GitHub Release
+- `npm`: build and publish `@zlink-cloudtech/skillkit` to GitHub Package Registry and create (or update) the GitHub Release
 - `helm`: lint, package, and push the Helm chart to OCI
 
-The npm publish job validates version consistency with `bash scripts/version.sh check` before publishing.
+The three publish jobs run in parallel, all gated on `verify`, and all build from the verified tag ref rather than from a branch.
+
+Guarantees:
+
+- the workflow never creates a tag, never bumps a version, and never pushes to the repository
+- a tag whose tree declares a different version fails in `verify`, before anything is published
+- a manual dispatch naming a tag that does not exist fails at checkout
+- re-running a release updates the existing GitHub Release instead of failing
 
 ## Manual Release Paths
 
@@ -116,12 +131,14 @@ The npm publish job validates version consistency with `bash scripts/version.sh 
 pnpm test
 pnpm version:check
 pnpm version:dry-run
-git status --short   # must be empty before pnpm version:bump
-pnpm version:bump
-pnpm version:bump -- --minor
-bash scripts/version.sh bump patch --no-commit
-pnpm version:check
+git status --short   # must be empty before pnpm version
 ```
+
+### Re-publishing an existing tag
+
+Run the `Release` workflow from the Actions tab and set `version` to the existing tag, for example `v1.2.3`. Use this to retry a release whose publish step failed.
+
+The tag must already exist. This input selects what to publish; it never creates a tag. To release a new version, go through `pnpm version` and `git push --follow-tags`.
 
 ### Manual dev Docker publish
 
@@ -149,18 +166,11 @@ pnpm docker:dev -- repo.zlinkcloudtech.com/library/skills-registry --push
 
 With `--push`, the helper requires a Docker registry or repository target and publishes exactly one image tag: `<docker-registry>:<VERSION>`.
 
-### Manual GitHub release dispatch
-
-Use the `Release` workflow's `workflow_dispatch` input when you need:
-
-- an explicit release version such as `1.2.3`
-- a non-patch bump such as `minor` or `major`
-
-### Manual publish dispatch
-
-Use the `Publish` workflow's `workflow_dispatch` input with a tag like `v1.2.3` when you need to republish an existing release tag.
-
 ## Troubleshooting
+
+### `pnpm version` refuses to run
+
+The worktree must be clean. Commit or stash your changes first, then re-run.
 
 ### `version:check` fails locally
 
@@ -170,7 +180,7 @@ Run:
 pnpm version:check
 ```
 
-Then inspect the `VERSION` and `BUILD_NUM` entries, package manifests, `cli/src/index.ts`, `skills.local/skillkit-update-protocol-guide/SKILL.md`, and `charts/skills-registry/Chart.yaml` for drift.
+Then inspect the `VERSION` and `BUILD_NUM` entries, `package.json`, the package manifests, `cli/src/index.ts`, `skills.local/skillkit-update-protocol-guide/SKILL.md`, and `charts/skills-registry/Chart.yaml` for drift. `bash scripts/version.sh sync` rewrites every surface from `VERSION`.
 
 ### `version:dev` fails
 
@@ -190,18 +200,21 @@ Check these first:
 - if you passed `--push`, you are authenticated to the target registry
 - `pnpm version:dev` succeeds in the current working tree
 
-### Publish workflow fails after tag creation
+### Release fails in `verify`
 
-Check these first:
+The tag disagrees with the tree it points at, or the tag does not exist.
 
-- `Release` completed successfully on `main`
-- the tag is plain release semver (`vX.Y.Z`)
-- `bash scripts/version.sh check` passes on the tagged tree
+- `tag/version mismatch`: the tagged commit declares a different `VERSION`. Delete the bad tag and re-tag through `pnpm version`.
+- a failing checkout step: the tag was never pushed. Run `git push --follow-tags`.
+- a manifest listed as `✗`: that commit was tagged with drifted manifests. Fix with `bash scripts/version.sh sync`, then release again.
+
+### A tag was pushed but nothing published
+
+Check that the release commit message carries no `[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, or `[actions skip]` marker. GitHub applies those to the tag push as well, which suppresses `Release` entirely. The repo `.npmrc` pins the message format that avoids this.
 
 ## Environment Notes
 
-- GitHub Actions uses `GITHUB_TOKEN` by default.
-- `secrets.GH_PAT` is optional in `Release`; when present, it allows pushed tags to re-trigger downstream workflows more reliably.
+- GitHub Actions uses `GITHUB_TOKEN`; the release flow needs no personal access token, because no workflow pushes commits or tags.
 - The repository scripts assume a Bash + GNU `sed` environment, which matches the current Linux CI baseline.
 
 ## See Also

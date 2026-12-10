@@ -4,6 +4,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION_FILE="$REPO_ROOT/VERSION"
+ROOT_PKG="$REPO_ROOT/package.json"
 BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
 CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
@@ -16,9 +17,16 @@ usage() {
   cat <<'EOF' >&2
 Usage:
   scripts/version.sh dev
-  scripts/version.sh bump [patch|minor|major|<version>] [--patch|--minor|--major] [--dry-run] [--local-commit] [--push-ref <branch>] [--no-commit]
+  scripts/version.sh adopt
+  scripts/version.sh bump [patch|minor|major|<version>] [--patch|--minor|--major] [--dry-run] [--no-commit]
   scripts/version.sh sync
   scripts/version.sh check
+  scripts/version.sh verify-tag <tag>
+
+Tagging a release is a human action. Run `pnpm version <major|minor|patch>`
+on a clean worktree: pnpm bumps package.json, the `version` lifecycle hook
+runs `scripts/version.sh adopt` to propagate the number, and pnpm creates the
+release commit and the `vX.Y.Z` tag. Publish it with `git push --follow-tags`.
 EOF
 }
 
@@ -64,7 +72,7 @@ read_state() {
     BASE_VERSION="${CURRENT_VERSION%%-dev.*}"
     CURRENT_KIND="dev"
   else
-    echo "ERROR: VERSION '$CURRENT_VERSION' is not valid version (expected x.y.z or x.y.z-dev.<build>-<hash8>)" >&2
+    echo "ERROR: VERSION '$CURRENT_VERSION' is not valid version (expected x.y.z or x.y.z-dev.<build>-hash8)" >&2
     exit 1
   fi
 }
@@ -75,18 +83,25 @@ write_state() {
   printf 'VERSION=%s\nBUILD_NUM=%s\n' "$version" "$build_num" > "$VERSION_FILE"
 }
 
+read_root_pkg_version() {
+  node -p "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).version" "$ROOT_PKG"
+}
+
 sync_manifests() {
   read_state
   local version="$CURRENT_VERSION"
 
-  node -e "
-    const fs = require('fs');
-    for (const f of ['$BACKEND_PKG', '$CLI_PKG']) {
-      const pkg = JSON.parse(fs.readFileSync(f, 'utf8'));
-      pkg.version = '$version';
-      fs.writeFileSync(f, JSON.stringify(pkg, null, 2) + '\n');
+  SYNC_VERSION="$version" \
+  SYNC_PKGS="$ROOT_PKG:$BACKEND_PKG:$CLI_PKG" \
+  node -e '
+    const fs = require("fs");
+    const version = process.env.SYNC_VERSION;
+    for (const f of process.env.SYNC_PKGS.split(":")) {
+      const pkg = JSON.parse(fs.readFileSync(f, "utf8"));
+      pkg.version = version;
+      fs.writeFileSync(f, JSON.stringify(pkg, null, 2) + "\n");
     }
-  "
+  '
 
   SYNC_VERSION="$version" \
   SYNC_CHART="$CHART_YAML" \
@@ -112,7 +127,7 @@ sync_manifests() {
       (_match, indent) => `${indent}version: ${version}`,
       "skills.local metadata.version",
     );
-  ' 
+  '
 
   echo "Synced all manifests → $version" >&2
 }
@@ -132,7 +147,7 @@ check_manifests() {
     fi
   }
 
-  read_json_version() { node -p "JSON.parse(require('fs').readFileSync('$1','utf8')).version"; }
+  read_json_version() { node -p "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).version" "$1"; }
   read_yaml_field() {
     grep -E "^[[:space:]]*${2}:" "$1" | head -n 1 | awk '{print $2}' | tr -d '"'
   }
@@ -143,6 +158,7 @@ check_manifests() {
   echo "✓ BUILD_NUM: $BUILD_NUM"
   echo ""
   echo "── Consistency checks ────────────────────────────"
+  check "package.json" "$(read_json_version "$ROOT_PKG")"
   check "backend/package.json" "$(read_json_version "$BACKEND_PKG")"
   check "cli/package.json" "$(read_json_version "$CLI_PKG")"
   check "cli/src/index.ts version" "$(read_cli_src_version "$CLI_INDEX")"
@@ -158,6 +174,68 @@ check_manifests() {
 
   echo "$errors version check(s) failed." >&2
   exit 1
+}
+
+# Verify that a release tag matches the version recorded in the checked-out tree.
+# Publishing must never infer a version: the tag and the tree have to agree.
+cmd_verify_tag() {
+  local raw_tag="${1:-}"
+  [[ -n "$raw_tag" ]] || {
+    echo "ERROR: verify-tag requires a tag argument (e.g. v1.2.3)" >&2
+    exit 1
+  }
+
+  local tag_version="${raw_tag#v}"
+  if [[ ! "$tag_version" =~ $RELEASE_RE ]]; then
+    echo "ERROR: tag '$raw_tag' is not a release tag; expected vX.Y.Z" >&2
+    exit 1
+  fi
+
+  read_state
+
+  if [[ "$CURRENT_KIND" != "release" ]]; then
+    echo "ERROR: VERSION '$CURRENT_VERSION' is a dev version; only release versions are publishable" >&2
+    exit 1
+  fi
+
+  if [[ "$CURRENT_VERSION" != "$tag_version" ]]; then
+    echo "ERROR: tag/version mismatch: tag '$raw_tag' expects VERSION=$tag_version but the tree has VERSION=$CURRENT_VERSION" >&2
+    echo "       Re-tag the commit whose VERSION matches, or bump with 'pnpm version <major|minor|patch>'." >&2
+    exit 1
+  fi
+
+  echo "✓ tag $raw_tag matches VERSION $CURRENT_VERSION"
+  echo ""
+  check_manifests
+}
+
+# Called by the root `version` lifecycle hook during `pnpm version <bump>`.
+# pnpm has already written the new number into the root package.json, so this
+# adopts it as the source of truth, syncs every manifest and stages the result
+# so pnpm includes it in the release commit it is about to create.
+cmd_adopt() {
+  local new_version
+  new_version="$(read_root_pkg_version)"
+
+  if [[ ! "$new_version" =~ $RELEASE_RE ]]; then
+    echo "ERROR: package.json version '$new_version' is not a release version (expected x.y.z)" >&2
+    exit 1
+  fi
+
+  read_state
+  write_state "$new_version" "$((BUILD_NUM + 1))"
+  sync_manifests
+
+  git -C "$REPO_ROOT" add \
+    "$VERSION_FILE" \
+    "$ROOT_PKG" \
+    "$BACKEND_PKG" \
+    "$CLI_PKG" \
+    "$CLI_INDEX" \
+    "$LOCAL_SKILL_MANIFEST" \
+    "$CHART_YAML"
+
+  echo "Adopted version $new_version into VERSION and all manifests" >&2
 }
 
 compute_bump_version() {
@@ -191,13 +269,12 @@ cmd_dev() {
   echo "$dev_version"
 }
 
+# Compute and write a version without touching git. Creating the release
+# commit and tag is reserved for `pnpm version`, which a human runs.
 cmd_bump() {
   local bump_type="patch"
   local explicit_version=""
-  local push_ref="main"
-  local no_commit=false
   local dry_run=false
-  local local_commit=false
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -206,9 +283,7 @@ cmd_bump() {
       --minor) bump_type="minor"; shift ;;
       --major) bump_type="major"; shift ;;
       --dry-run) dry_run=true; shift ;;
-      --local-commit) local_commit=true; shift ;;
-      --push-ref) push_ref="${2:?--push-ref requires a value}"; shift 2 ;;
-      --no-commit) no_commit=true; shift ;;
+      --no-commit) shift ;;
       *)
         if [[ "$1" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
           explicit_version="${BASH_REMATCH[1]}"
@@ -220,11 +295,6 @@ cmd_bump() {
         ;;
     esac
   done
-
-  if [[ "$local_commit" == "true" && "$no_commit" == "true" ]]; then
-    echo "ERROR: --local-commit and --no-commit cannot be used together" >&2
-    exit 1
-  fi
 
   read_state
 
@@ -240,58 +310,9 @@ cmd_bump() {
     exit 0
   fi
 
-  if [[ "$local_commit" == "true" ]]; then
-    if [[ -n "$(git -C "$REPO_ROOT" status --short)" ]]; then
-      echo "ERROR: version bump requires a clean worktree before running --local-commit" >&2
-      exit 1
-    fi
-  fi
-
-  local next_build_num="$BUILD_NUM"
-  if [[ "$local_commit" == "true" || "$no_commit" != "true" ]]; then
-    next_build_num="$((BUILD_NUM + 1))"
-  fi
-
-  write_state "$new_version" "$next_build_num"
+  write_state "$new_version" "$BUILD_NUM"
   sync_manifests
-
-  if [[ "$no_commit" == "true" ]]; then
-    echo "$new_version"
-    exit 0
-  fi
-
-  if [[ "$local_commit" == "true" ]]; then
-    git -C "$REPO_ROOT" add \
-      "$VERSION_FILE" \
-      "$BACKEND_PKG" \
-      "$CLI_PKG" \
-      "$CLI_INDEX" \
-      "$LOCAL_SKILL_MANIFEST" \
-      "$CHART_YAML"
-
-    git -C "$REPO_ROOT" commit -m "chore: release $new_version [skip ci]"
-    echo "Committed: $CURRENT_VERSION → $new_version"
-    exit 0
-  fi
-
-  git -C "$REPO_ROOT" config user.name "github-actions[bot]"
-  git -C "$REPO_ROOT" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git -C "$REPO_ROOT" add \
-    "$VERSION_FILE" \
-    "$BACKEND_PKG" \
-    "$CLI_PKG" \
-    "$CLI_INDEX" \
-    "$LOCAL_SKILL_MANIFEST" \
-    "$CHART_YAML"
-  git -C "$REPO_ROOT" commit -m "chore: release $new_version [skip ci]"
-  git -C "$REPO_ROOT" tag -a "v${new_version}" -m "Release v${new_version}"
-  git -C "$REPO_ROOT" push origin "HEAD:${push_ref}" --follow-tags
-
-  echo "Released: $CURRENT_VERSION → $new_version"
-
-  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    echo "version=$new_version" >> "$GITHUB_OUTPUT"
-  fi
+  echo "$new_version"
 }
 
 main() {
@@ -304,9 +325,11 @@ main() {
 
   case "$subcommand" in
     dev) cmd_dev "$@" ;;
+    adopt) cmd_adopt "$@" ;;
     bump) cmd_bump "$@" ;;
     sync) sync_manifests ;;
     check) check_manifests ;;
+    verify-tag) cmd_verify_tag "$@" ;;
     *)
       usage
       exit 1
