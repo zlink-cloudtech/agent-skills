@@ -158,7 +158,9 @@ metadata:                        # every other field lives here
 ### Install paths
 
 Defined in `cli/src/lib/agent-paths.ts`. `--output` always overrides `--agent`; `--global` uses the
-home-directory variant. `hermes` is namespaced (`<base>/<author>/<name>/`). Add agent aliases
+home-directory variant. `hermes` is namespaced (`<base>/<author>/<name>/`). `dsh` installs to
+`.agents/skills` locally and to `$DSH_HOME/skills` (default `~/.dsh/skills`) globally; global
+paths are resolved per call so `DSH_HOME` is honoured. Add agent aliases
 (for example `costrict` → `roo`) to `AGENT_ALIASES` instead of duplicating path entries.
 Each skills base directory holds a `.skillkit-meta.json` index (`cli/src/lib/meta-store.ts`);
 locally installed skills carry `source: "local"` and `localPath`.

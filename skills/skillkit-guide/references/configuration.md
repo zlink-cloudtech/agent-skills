@@ -47,6 +47,7 @@ skillkit config show
 | `SKILLKIT_TOKEN` | Auth token | `~/.skillkitrc.json` token |
 | `SKILLKIT_RELEASE_TOKEN` | GitHub Releases API bearer token | `~/.skillkitrc.json` releaseToken |
 | `SKILLKIT_NPM_REGISTRY` | Base URL for `npm-registry` update-checker protocol | Plugin default (`https://registry.npmjs.org`) |
+| `DSH_HOME` | DSH configuration root for `--agent dsh` global installs (`$DSH_HOME/skills`) | `~/.dsh` |
 
 **Priority order:** env vars > `~/.skillkitrc.json` > built-in defaults
 

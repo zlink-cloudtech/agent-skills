@@ -11,17 +11,29 @@ const CANONICAL_AGENT_PATHS: Record<string, string> = {
   claude: ".claude/skills",
   roo: ".roo/skills",
   hermes: ".hermes/skills",
+  dsh: ".agents/skills",
 };
 
 /**
- * Canonical agent identifier → global (home-directory) install path prefix.
- * Only canonical agents are listed here; aliases resolve to their canonical paths.
+ * DSH configuration root: `$DSH_HOME` when set, otherwise `~/.dsh` (the same default DSH uses).
+ * Resolved on every call because it is runtime configuration, not a fixed path.
  */
-const CANONICAL_AGENT_GLOBAL_PATHS: Record<string, string> = {
-  copilot: path.join(os.homedir(), ".copilot", "skills"),
-  claude: path.join(os.homedir(), ".claude", "skills"),
-  roo: path.join(os.homedir(), ".roo", "skills"),
-  hermes: path.join(os.homedir(), ".hermes", "skills"),
+export function resolveDshHome(): string {
+  const fromEnv = process.env.DSH_HOME?.trim();
+  return fromEnv ? path.resolve(fromEnv) : path.join(os.homedir(), ".dsh");
+}
+
+/**
+ * Canonical agent identifier → global (home-directory) skills base resolver.
+ * Only canonical agents are listed here; aliases resolve to their canonical paths.
+ * Values are functions because some roots depend on runtime configuration (DSH_HOME).
+ */
+const CANONICAL_AGENT_GLOBAL_PATHS: Record<string, () => string> = {
+  copilot: () => path.join(os.homedir(), ".copilot", "skills"),
+  claude: () => path.join(os.homedir(), ".claude", "skills"),
+  roo: () => path.join(os.homedir(), ".roo", "skills"),
+  hermes: () => path.join(os.homedir(), ".hermes", "skills"),
+  dsh: () => path.join(resolveDshHome(), "skills"),
 };
 
 /**
@@ -55,16 +67,23 @@ export const AGENT_PATHS: Record<string, string> = {
   ),
 };
 
-/** All valid agent identifiers → global install path (canonical + aliases) */
-export const AGENT_GLOBAL_PATHS: Record<string, string> = {
-  ...CANONICAL_AGENT_GLOBAL_PATHS,
-  ...Object.fromEntries(
-    Object.entries(AGENT_ALIASES).map(([alias, canonical]) => [
-      alias,
-      CANONICAL_AGENT_GLOBAL_PATHS[canonical],
-    ]),
-  ),
-};
+/**
+ * All valid agent identifiers → global install path (canonical + aliases).
+ * Properties are getters so runtime roots (DSH_HOME) stay current between lookups.
+ */
+export const AGENT_GLOBAL_PATHS: Record<string, string> = (() => {
+  const paths: Record<string, string> = {};
+  const define = (agent: string, resolveBase: () => string): void => {
+    Object.defineProperty(paths, agent, { enumerable: true, get: resolveBase });
+  };
+  for (const [agent, resolveBase] of Object.entries(CANONICAL_AGENT_GLOBAL_PATHS)) {
+    define(agent, resolveBase);
+  }
+  for (const [alias, canonical] of Object.entries(AGENT_ALIASES)) {
+    define(alias, CANONICAL_AGENT_GLOBAL_PATHS[canonical]);
+  }
+  return paths;
+})();
 
 export type AgentName = keyof typeof AGENT_PATHS;
 
@@ -134,8 +153,8 @@ export function inferInstallArgs(skillsBase: string): string {
   const normalised = path.resolve(skillsBase);
 
   // Check global paths (canonical agents only — aliases share the same physical path)
-  for (const [agent, globalPath] of Object.entries(CANONICAL_AGENT_GLOBAL_PATHS)) {
-    if (normalised === path.resolve(globalPath)) {
+  for (const [agent, resolveGlobalPath] of Object.entries(CANONICAL_AGENT_GLOBAL_PATHS)) {
+    if (normalised === path.resolve(resolveGlobalPath())) {
       return `--global --agent ${agent}`;
     }
   }

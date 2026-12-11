@@ -98,6 +98,14 @@ skillkit download anthropics/mcp-builder --agent roo
 # → .hermes/skills/anthropics/mcp-builder/
 skillkit download anthropics/mcp-builder --agent hermes
 
+# Install for DSH (DeepSeek Harness)
+# → .agents/skills/mcp-builder/
+skillkit download anthropics/mcp-builder --agent dsh
+
+# ...globally for DSH (defaults to ~/.dsh/skills/ when DSH_HOME is unset)
+# → $DSH_HOME/skills/mcp-builder/
+skillkit download anthropics/mcp-builder --agent dsh --global
+
 # Install a specific version
 skillkit download anthropics/mcp-builder@1.2.0
 

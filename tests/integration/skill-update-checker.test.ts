@@ -52,6 +52,34 @@ describe("inferInstallArgs", () => {
     const skillsBase = path.join(os.homedir(), ".copilot", "skills") + "/";
     expect(inferInstallArgs(skillsBase)).toBe("--global --agent copilot");
   });
+
+  it("project-local DSH path → --agent dsh", () => {
+    const skillsBase = path.join(process.cwd(), ".agents", "skills");
+    expect(inferInstallArgs(skillsBase)).toBe("--agent dsh");
+  });
+
+  it("global DSH path defaults to ~/.dsh/skills → --global --agent dsh", () => {
+    const previous = process.env.DSH_HOME;
+    delete process.env.DSH_HOME;
+    try {
+      const skillsBase = path.join(os.homedir(), ".dsh", "skills");
+      expect(inferInstallArgs(skillsBase)).toBe("--global --agent dsh");
+    } finally {
+      if (previous !== undefined) process.env.DSH_HOME = previous;
+    }
+  });
+
+  it("global DSH path honours DSH_HOME → --global --agent dsh", () => {
+    const previous = process.env.DSH_HOME;
+    process.env.DSH_HOME = "/tmp/custom-dsh-home";
+    try {
+      const skillsBase = path.join("/tmp/custom-dsh-home", "skills");
+      expect(inferInstallArgs(skillsBase)).toBe("--global --agent dsh");
+    } finally {
+      if (previous === undefined) delete process.env.DSH_HOME;
+      else process.env.DSH_HOME = previous;
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -137,6 +165,42 @@ describe("checkForSkillUpdates", () => {
     expect(output).toContain("1.0.0");
     expect(output).toContain("1.2.0");
     expect(output).toContain("--agent copilot");
+  });
+
+  it("AC-dsh: scans the DSH project-local skills path and emits --agent dsh", async () => {
+    const tmpDir = getPath();
+    const skillsBase = path.join(tmpDir, ".agents", "skills");
+    await writeMeta(skillsBase, {
+      version: 1,
+      skills: {
+        bar: { ref: "foo/bar", version: "1.0.0", installedAt: "2026-01-01T00:00:00Z" },
+      },
+    });
+
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+
+    mockConfig("http://localhost:19999");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => Promise.resolve(makeVersionsResponse(["2.0.0", "1.0.0"]))),
+    );
+
+    const stderrChunks: string[] = [];
+    vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderrChunks.push(String(chunk));
+      return true;
+    });
+
+    try {
+      await checkForSkillUpdates();
+    } finally {
+      process.chdir(originalCwd);
+    }
+
+    const output = stderrChunks.join("");
+    expect(output).toContain("--agent dsh");
+    expect(output).not.toContain("--agent copilot");
   });
 
   it("AC2: global install path shows --global --agent in update command", () => {

@@ -74,7 +74,7 @@ async function downloadSkill(
   return version;
 }
 
-const SYNC_INIT_TEMPLATE = `# Agent to install skills for. Options: copilot, claude, roo
+const SYNC_INIT_TEMPLATE = `# Agent to install skills for. Options: copilot, claude, roo, hermes, dsh
 agent: copilot
 
 skills:

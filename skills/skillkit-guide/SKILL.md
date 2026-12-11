@@ -43,6 +43,7 @@ Config is stored at `~/.skillkitrc.json` (mode 600). Use `skillkit config show` 
 - `SKILLKIT_REGISTRY` — registry URL
 - `SKILLKIT_TOKEN` — upload auth token
 - `SKILLKIT_RELEASE_TOKEN` — GitHub Releases API bearer token (for private repos)
+- `DSH_HOME` — DSH configuration root; `--agent dsh --global` installs to `$DSH_HOME/skills` (default `~/.dsh/skills`)
 
 ## Core Workflows
 
@@ -70,6 +71,11 @@ skillkit download anthropics/mcp-builder --output ./my-skills/
 | `copilot` (default) | `.github/skills/<author>/<name>/` |
 | `claude` | `.claude/skills/<author>/<name>/` |
 | `roo` | `.roo/skills/<author>/<name>/` |
+| `dsh` | `.agents/skills/<name>/` |
+
+Add `--global` to install under the home directory instead (`~/.copilot/skills`,
+`~/.claude/skills`, `~/.roo/skills`, `$DSH_HOME/skills`), for example
+`skillkit download anthropics/mcp-builder --agent dsh --global`.
 
 > [!NOTE]
 > Use `--force` to overwrite an already-installed skill.

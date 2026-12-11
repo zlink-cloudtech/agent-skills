@@ -179,6 +179,34 @@ describe("skillkit installed", () => {
     expect(output).toMatch(/1\.0\.0/);
     expect(output).toMatch(/org\/costrict-skill/);
   });
+
+  it("AC7: --agent dsh reads from .agents/skills/.skillkit-meta.json", async () => {
+    const tmpDir = getPath();
+    const skillsBase = path.join(tmpDir, ".agents", "skills");
+    await writeMeta(skillsBase, {
+      version: 1,
+      skills: {
+        "dsh-skill": {
+          ref: "org/dsh-skill",
+          version: "1.1.0",
+          installedAt: "2026-03-29T08:00:00.000Z",
+        },
+      },
+    });
+
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+    let output: string;
+    try {
+      output = await runInstalled(["installed", "--agent", "dsh"]);
+    } finally {
+      process.chdir(originalCwd);
+    }
+
+    expect(output).toMatch(/dsh-skill/);
+    expect(output).toMatch(/1\.1\.0/);
+    expect(output).toMatch(/org\/dsh-skill/);
+  });
 });
 
 describe("skillkit installed — local source support (T031)", () => {

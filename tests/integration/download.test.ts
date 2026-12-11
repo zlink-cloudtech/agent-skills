@@ -179,6 +179,25 @@ describe("skillkit download", () => {
     await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
   });
 
+  it("AC-dsh1: installs to .agents/skills/<name>/ for --agent dsh", async () => {
+    const tmpDir = getPath();
+    const originalCwd = process.cwd();
+    process.chdir(tmpDir);
+    try {
+      await runDownload(["download", "anthropics/mock-skill", "--agent", "dsh"]);
+    } finally {
+      process.chdir(originalCwd);
+    }
+    const skillsBase = path.join(tmpDir, ".agents", "skills");
+    const installPath = path.join(skillsBase, "mock-skill");
+    await expect(fs.promises.access(installPath)).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(installPath, "SKILL.md"))).resolves.toBeUndefined();
+    // meta store must be written at the DSH skills base
+    await expect(
+      fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
+    ).resolves.toBeUndefined();
+  });
+
   it("AC4: installs to custom path when --output is specified", async () => {
     const tmpDir = getPath();
     const outputPath = path.join(tmpDir, "custom-skills");
@@ -264,6 +283,22 @@ describe("skillkit download", () => {
     } finally {
       await cleanupGlobalInstall("roo", "mock-skill");
     }
+  });
+
+  it("AC-global-dsh: --global installs to $DSH_HOME/skills/<name>/ for --agent dsh", async () => {
+    // Keep the test hermetic: point DSH_HOME at a temp directory instead of the real DSH home.
+    const dshHome = path.join(getPath(), "dsh-home");
+    process.env.DSH_HOME = dshHome;
+    const skillsBase = path.join(dshHome, "skills");
+    const installDir = path.join(skillsBase, "mock-skill");
+
+    await runDownload(["download", "anthropics/mock-skill", "--agent", "dsh", "--global"]);
+
+    await expect(fs.promises.access(installDir)).resolves.toBeUndefined();
+    await expect(fs.promises.access(path.join(installDir, "SKILL.md"))).resolves.toBeUndefined();
+    await expect(
+      fs.promises.access(path.join(skillsBase, ".skillkit-meta.json")),
+    ).resolves.toBeUndefined();
   });
 
   it("AC-global4: --global uses the agent returned by interactive select when --agent is omitted", async () => {

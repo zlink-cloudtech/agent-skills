@@ -11,7 +11,7 @@ Download and install a skill from the registry or from `skills.local/`.
 
 | Flag | Description |
 |------|-------------|
-| `--agent <name>` | Target agent: `copilot` (default), `claude`, `roo` |
+| `--agent <name>` | Target agent: `copilot` (default), `claude`, `roo`, `hermes`, `dsh` |
 | `--output <path>` | Custom install directory (overrides `--agent`) |
 | `--force` | Overwrite existing installation |
 | `--registry <url>` | Override registry URL for this command |
@@ -221,7 +221,7 @@ Add or update a skill dependency in `.skillkit.yaml`. If the skill already exist
 
 | Flag | Description |
 |------|-------------|
-| `--agent <name>` | Per-skill agent override (`copilot`, `claude`, `roo`) |
+| `--agent <name>` | Per-skill agent override (`copilot`, `claude`, `roo`, `hermes`, `dsh`) |
 | `--config <path>` | Path to `.skillkit.yaml` (default: current dir) |
 
 **Examples:**
@@ -293,7 +293,7 @@ List skills installed locally (reads `.skillkit-meta.json`). Shows a `[local]` b
 
 | Flag | Description |
 |------|-------------|
-| `--agent <name>` | Target agent: `copilot` (default), `claude`, `roo` |
+| `--agent <name>` | Target agent: `copilot` (default), `claude`, `roo`, `hermes`, `dsh` |
 | `--output <path>` | Custom install directory |
 
 **Example:**
