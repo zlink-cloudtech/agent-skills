@@ -1,48 +1,65 @@
 name: Release
 
-# Triggered automatically after CI passes on a push to main.
-# Bumps the VERSION file, syncs all manifests, commits [skip ci], creates
-# and pushes a semver tag — which in turn triggers the Publish workflow.
+# The single release pipeline. A semver tag is the entry point for publishing:
 #
-# secrets.GH_PAT (PAT with `repo` scope) is required for the pushed tag to
-# automatically re-trigger other workflows. Without it, GITHUB_TOKEN is used
-# and the tag is created but Publish must be triggered manually.
+#   push tag v*.*.*  --  docker / npm / helm / skills   (this workflow)
+#
+# Cutting a release from main (CI passed on a push, or a manual dispatch without a
+# tag) runs the `bump` job first: it bumps VERSION, commits [skip ci] and creates
+# the tag, then the publish jobs below run in the same workflow run.
+#
+# The tag is pushed with GITHUB_TOKEN on purpose: GitHub never lets such a push
+# trigger workflows, so a release can never publish twice. A tag pushed by a human
+# (git push --tags) still triggers the publish jobs directly.
 
 on:
+  push:
+    tags:
+      - "v*.*.*"
   workflow_run:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
+      tag:
+        description: "Existing tag to publish (e.g. v1.2.3). Leave empty to cut a new release."
+        required: false
+        type: string
       version:
-        description: "Explicit version to release (e.g. 1.0.0 or v1.0.0). Overrides bump_type."
+        description: "Explicit version for a new release (e.g. 1.0.0). Overrides bump_type."
         required: false
         type: string
       bump_type:
-        description: "Version bump type (used only when version is not set)"
+        description: "Version bump type (used only when version is empty)"
         required: false
         default: "patch"
         type: choice
         options: [patch, minor, major]
+
+env:
+  DOCKER_IMAGE: ghcr.io/zlink-cloudtech/skills-registry
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Bump VERSION & Create Release Tag
+  bump:
+    name: Bump VERSION & Push Tag
     runs-on: ubuntu-latest
-    # Only release when CI passed on a real push (not a PR or bot commit),
-    # or when triggered manually via workflow_dispatch.
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+    # Only when a release is cut here: CI passed on a real main push (not a PR or
+    # bot commit), or a manual dispatch that does not point at an existing tag.
+    if: |
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.triggering_actor.login != 'github-actions[bot]') ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag == '')
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,13 +74,258 @@ jobs:
           git fetch origin main
           git rebase origin/main
 
-      - name: Bump patch version and push tag
+      - name: Bump version and create tag
+        id: release
         run: |
           if [[ -n "${{ inputs.version }}" ]]; then
-            bash scripts/version.sh bump "${{ inputs.version }}" --push-ref main
+            bash scripts/version.sh bump "${{ inputs.version }}" --local-commit
           else
-            bash scripts/version.sh bump ${{ inputs.bump_type || 'patch' }} --push-ref main
+            bash scripts/version.sh bump ${{ inputs.bump_type || 'patch' }} --local-commit
           fi
+          version="$(sed -n 's/^VERSION=//p' VERSION | head -n1)"
+          git tag -a "v${version}" -m "Release v${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Push release commit and tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.release.outputs.version }}"
+          git push origin "HEAD:main"
+          # GITHUB_TOKEN pushes do not trigger workflows: the tag cannot re-run this
+          # pipeline, so the publish jobs below cover it exactly once.
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "refs/tags/v${version}"
 
       - name: Release summary
-        run: echo "Released $(sed -n 's/^VERSION=//p' VERSION | head -n1)"
+        run: echo "Released v${{ steps.release.outputs.version }}"
+
+  # -- Publish jobs: run for a tag push, for a manually named tag, or right after
+  # the release cut above. -----------------------------------------------------
+  docker:
+    name: Build & Push Docker Image
+    needs: [bump]
+    runs-on: ubuntu-latest
+    if: |
+      always() &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.tag != '') ||
+       needs.bump.result == 'success')
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ (github.event_name == 'push' && github.ref) || (inputs.tag != '' && inputs.tag) || 'main' }}
+
+      - name: Extract version from tag
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            PUBLISH_TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            PUBLISH_TAG="${{ inputs.tag }}"
+          else
+            PUBLISH_TAG="v${{ needs.bump.outputs.version }}"
+          fi
+          echo "PUBLISH_TAG=${PUBLISH_TAG}" >> "$GITHUB_ENV"
+          echo "PUBLISH_VERSION=${PUBLISH_TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Derive Docker registry
+        run: echo "DOCKER_REGISTRY=$(echo "$DOCKER_IMAGE" | cut -d'/' -f1)" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.DOCKER_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.DOCKER_IMAGE }}:${{ env.PUBLISH_VERSION }}
+            ${{ env.DOCKER_IMAGE }}:latest
+          platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  npm:
+    name: Build & Publish NPM Package
+    needs: [bump]
+    runs-on: ubuntu-latest
+    if: |
+      always() &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.tag != '') ||
+       needs.bump.result == 'success')
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ (github.event_name == 'push' && github.ref) || (inputs.tag != '' && inputs.tag) || 'main' }}
+
+      - name: Extract version from tag
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            PUBLISH_TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            PUBLISH_TAG="${{ inputs.tag }}"
+          else
+            PUBLISH_TAG="v${{ needs.bump.outputs.version }}"
+          fi
+          echo "PUBLISH_TAG=${PUBLISH_TAG}" >> "$GITHUB_ENV"
+          echo "PUBLISH_VERSION=${PUBLISH_TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@zlink-cloudtech"
+
+      - name: Check version consistency
+        run: bash scripts/version.sh check
+
+      - name: Build CLI
+        run: pnpm --filter=@zlink-cloudtech/skillkit build
+
+      - name: Publish to GitHub Package Registry
+        working-directory: cli
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > /tmp/release-notes.md <<'NOTES'
+          ## Installation
+
+          **NPM (GitHub Package Registry):**
+          ```bash
+          npm install -g @zlink-cloudtech/skillkit@'"$PUBLISH_VERSION"'
+          ```
+
+          **Docker:**
+          ```bash
+          docker pull ghcr.io/zlink-cloudtech/skills-registry:'"$PUBLISH_VERSION"'
+          ```
+
+          **Helm:**
+          ```bash
+          helm install skills-registry oci://ghcr.io/zlink-cloudtech/charts/skills-registry --version '"$PUBLISH_VERSION"'
+          ```
+
+          **Skills:** every skill under `skills/` is published to https://skills.ai.zlinkcloudtech.com
+          NOTES
+          gh release create "${PUBLISH_TAG}" --title "v${PUBLISH_VERSION}" --notes-file /tmp/release-notes.md
+
+  helm:
+    name: Lint & Publish Helm Chart
+    needs: [bump]
+    runs-on: ubuntu-latest
+    if: |
+      always() &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.tag != '') ||
+       needs.bump.result == 'success')
+    env:
+      HELM_OCI_REGISTRY: oci://ghcr.io/zlink-cloudtech/charts
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ (github.event_name == 'push' && github.ref) || (inputs.tag != '' && inputs.tag) || 'main' }}
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Lint Helm chart
+        run: helm lint charts/skills-registry
+
+      - name: Extract version from Chart.yaml
+        id: chart
+        run: |
+          version=$(grep "^version:" charts/skills-registry/Chart.yaml | awk '{print $2}')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Package Helm chart
+        run: helm package charts/skills-registry --destination /tmp/chart-output
+
+      - name: Derive Helm registry
+        run: echo "HELM_REGISTRY=$(echo "$HELM_OCI_REGISTRY" | sed 's|oci://||' | cut -d'/' -f1)" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HELM_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Helm chart to OCI registry
+        run: |
+          helm push /tmp/chart-output/skills-registry-${{ steps.chart.outputs.version }}.tgz \
+            ${{ env.HELM_OCI_REGISTRY }}
+
+      - name: Log out of registry
+        if: always()
+        run: docker logout ${{ env.HELM_REGISTRY }}
+
+  # -- Publishable skills (skills/<name>/SKILL.md) ------------------------------
+  skills:
+    name: Publish Skills
+    needs: [bump]
+    runs-on: ubuntu-latest
+    if: |
+      always() &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.tag != '') ||
+       needs.bump.result == 'success')
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ (github.event_name == 'push' && github.ref) || (inputs.tag != '' && inputs.tag) || 'main' }}
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+
+      - name: Check version consistency
+        run: bash scripts/version.sh check
+
+      - name: Build CLI
+        run: pnpm --filter=@zlink-cloudtech/skillkit build
+
+      - name: Publish every skill under skills/
+        env:
+          SKILLKIT_REGISTRY: ${{ secrets.SKILLKIT_REGISTRY }}
+          SKILLKIT_TOKEN: ${{ secrets.SKILLKIT_TOKEN }}
+        run: bash scripts/publish-skills.sh

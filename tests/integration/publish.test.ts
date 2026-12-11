@@ -7,23 +7,23 @@ import { describe, it, expect, beforeAll } from "vitest";
 import yaml from "js-yaml";
 
 /**
- * Tests for .github/workflows/publish.yml
+ * Tests for the publish jobs in .github/workflows/release.yml
  *
- * Verifies the three parallel publish jobs triggered by a semver tag push:
+ * Verifies the publish jobs triggered by a semver tag push:
  *   docker — build & push multi-platform image to ghcr.io
  *   npm    — build CLI, check version consistency, publish to GitHub Package Registry
  *   helm   — lint, package, push chart to OCI registry (ghcr.io)
+ *   skills — build CLI, publish every skill under skills/ to the skillkit registry
  *
  * Also validates Chart.yaml structure and local helm packaging,
  * since these are direct inputs to the helm job.
  */
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const ROOT_PACKAGE_JSON = path.join(REPO_ROOT, "package.json");
 const CHART_DIR = path.join(REPO_ROOT, "charts", "skills-registry");
 const CHART_YAML = path.join(CHART_DIR, "Chart.yaml");
-const PUBLISH_WORKFLOW = path.join(REPO_ROOT, ".github", "workflows", "publish.yml");
+const PUBLISH_WORKFLOW = path.join(REPO_ROOT, ".github", "workflows", "release.yml");
 
 function readYaml(filePath: string): Record<string, unknown> {
   return yaml.load(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
@@ -44,7 +44,7 @@ function isHelmAvailable(): boolean {
 
 // ── publish.yml structure ──────────────────────────────────────────────────────
 
-describe("publish.yml", () => {
+describe("release.yml publish jobs", () => {
   let workflow: Record<string, unknown>;
 
   beforeAll(() => {
@@ -84,18 +84,19 @@ describe("publish.yml", () => {
   });
 
   describe("parallel jobs", () => {
-    it("has docker, npm, and helm jobs", () => {
+    it("has docker, npm, helm and skills jobs", () => {
       const jobs = workflow.jobs as Record<string, unknown>;
       expect(jobs["docker"]).toBeDefined();
       expect(jobs["npm"]).toBeDefined();
       expect(jobs["helm"]).toBeDefined();
+      expect(jobs["skills"]).toBeDefined();
     });
 
-    it("all three jobs run in parallel (no needs dependency)", () => {
+    it("all publish jobs run in parallel after the bump job", () => {
       const jobs = workflow.jobs as Record<string, unknown>;
-      for (const jobName of ["docker", "npm", "helm"]) {
+      for (const jobName of ["docker", "npm", "helm", "skills"]) {
         const job = jobs[jobName] as Record<string, unknown>;
-        expect(job.needs).toBeUndefined();
+        expect(job.needs).toEqual(["bump"]);
       }
     });
   });
@@ -237,6 +238,41 @@ describe("publish.yml", () => {
     it("logs out of the registry after push", () => {
       const logoutStep = steps.find((s) => /log.?out/i.test(String(s.name ?? "")));
       expect(logoutStep).toBeDefined();
+    });
+  });
+
+  describe("skills job", () => {
+    let job: Record<string, unknown>;
+    let steps: Array<Record<string, unknown>>;
+
+    beforeAll(() => {
+      job = (workflow.jobs as Record<string, unknown>)["skills"] as Record<string, unknown>;
+      steps = job.steps as Array<Record<string, unknown>>;
+    });
+
+    it("checks version consistency before publishing", () => {
+      const checkStep = steps.find((s) => /version/i.test(String(s.name ?? "")));
+      expect(checkStep).toBeDefined();
+      expect(String(checkStep!.run ?? "")).toContain("version.sh check");
+    });
+
+    it("builds the CLI before publishing skills", () => {
+      const buildStep = steps.find((s) => /build.*cli|cli.*build/i.test(String(s.name ?? "")));
+      expect(buildStep).toBeDefined();
+      expect(String(buildStep!.run ?? "")).toContain("build");
+    });
+
+    it("publishes every skill via scripts/publish-skills.sh", () => {
+      const publishStep = steps.find((s) => /publish/i.test(String(s.name ?? "")));
+      expect(publishStep).toBeDefined();
+      expect(String(publishStep!.run ?? "")).toContain("scripts/publish-skills.sh");
+    });
+
+    it("passes registry credentials from secrets", () => {
+      const publishStep = steps.find((s) => /publish/i.test(String(s.name ?? "")));
+      const env = JSON.stringify(publishStep!.env ?? {});
+      expect(env).toContain("SKILLKIT_REGISTRY");
+      expect(env).toContain("SKILLKIT_TOKEN");
     });
   });
 });

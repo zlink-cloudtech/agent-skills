@@ -186,6 +186,9 @@ VERSION                        ← source of truth file
   ↓ (sync via version.sh sync)
 ├── backend/package.json       ← "version": "0.1.1"
 ├── cli/package.json           ← "version": "0.1.1"
+├── cli/src/index.ts           ← .version("0.1.1")
+├── skills/skillkit-guide/SKILL.md      ← metadata.version (follows VERSION, never bumped by hand)
+├── skills.local/.../SKILL.md           ← metadata.version (same policy)
 └── charts/skills-registry/Chart.yaml
     ├── version: 0.1.1         ← chart packaging version (same as VERSION)
     └── appVersion: "0.1.1"    ← app version (same as VERSION)
@@ -193,13 +196,17 @@ VERSION                        ← source of truth file
 
 **Release Flow:**
 
+There is a single release pipeline: `.github/workflows/release.yml`. A semver tag is the entry
+point; cutting a release from `main` additionally runs the `bump` job first.
+
 | Event | Trigger | Action |
 |-------|---------|--------|
 | push to `main` (`backend/**`, `cli/**`, `charts/**`) | `ci.yml` | lint + test |
-| `ci.yml` passes on `main` push | `release.yml` | `version.sh bump patch` → commit `[skip ci]` + tag `v<ver>` → push |
-| tag `v*.*.*` pushed | `publish.yml` | build + push Docker image (parallel) |
-| tag `v*.*.*` pushed | `publish.yml` | build + publish `@zlink-cloudtech/skillkit` to NPM + create GitHub Release (parallel) |
-| tag `v*.*.*` pushed | `publish.yml` | lint + package + push Helm chart to OCI registry (parallel) |
+| `ci.yml` passes on `main` push, or manual dispatch without a tag | `release.yml` → `bump` | `version.sh bump` → commit `[skip ci]` + tag `v<ver>` → push |
+| tag `v*.*.*` pushed (human, or right after `bump` in the same run) | `release.yml` → `docker` | build + push Docker image |
+| same | `release.yml` → `npm` | build + publish `@zlink-cloudtech/skillkit` + create GitHub Release |
+| same | `release.yml` → `helm` | lint + package + push Helm chart to OCI registry |
+| same | `release.yml` → `skills` | `scripts/publish-skills.sh` publishes every `skills/<name>/` to the registry |
 
 **Scripts:**
 
@@ -208,10 +215,15 @@ VERSION                        ← source of truth file
 | `scripts/version.sh bump [patch\|minor\|major]` | Bump `VERSION`, sync manifests, commit + tag + push |
 | `scripts/version.sh sync` | Read `VERSION`, write to all manifest files (no commit) |
 | `scripts/version.sh check` | Verify all manifests match `VERSION` |
+| `scripts/publish-skills.sh` | Publish every `skills/<name>/` to the registry (used by the release `skills` job) |
 
-**`secrets.GH_PAT` required for full automation:** Tag pushes from `GITHUB_TOKEN` do not re-trigger other workflows. Configure `GH_PAT` (a PAT with `repo` scope) so the bot-pushed tag automatically triggers Docker/NPM/Helm publish. Without it, publish can be triggered by manually re-pushing the tag.
+**Why one workflow:** the `bump` job pushes the tag with `GITHUB_TOKEN`, which never triggers
+workflows, so the publish jobs run exactly once from the same run (`needs: bump`). A tag pushed
+by a human still triggers the publish jobs directly. `GH_PAT` is optional and only used for the
+release commit push when branch protection requires it.
 
-**Verification:** `version.sh check` ensures `VERSION` matches all four fields.
+**Verification:** `version.sh check` ensures `VERSION` matches every synced surface, including the
+`skills/skillkit-guide/SKILL.md` manifest — the guide follows `VERSION` and is never bumped on its own.
 
 ### Backend Storage Layout
 
@@ -304,8 +316,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | Artifact | Description |
 |----------|-------------|
 | `.github/workflows/ci.yml` | **validate** job: lint + test on every push to `main` and every PR targeting `main` |
-| `.github/workflows/release.yml` | **release** job: triggers via `workflow_run` when `CI` passes on a `main` push; runs `version.sh bump patch`, commits `[skip ci]`, pushes semver tag |
-| `.github/workflows/publish.yml` | Three parallel jobs on semver tag push — **docker** (build + push image to GHCR), **npm** (build + publish CLI + create GitHub Release), **helm** (lint + package + push chart to OCI) |
+| `.github/workflows/release.yml` | The only release pipeline. `push: tags v*.*.*` publishes; `workflow_run` on a successful `CI` (or a tagless dispatch) first runs the `bump` job, then the publish jobs: **docker** (image to GHCR), **npm** (CLI + GitHub Release), **helm** (chart to OCI), **skills** (`scripts/publish-skills.sh` publishes every skill under `skills/`) |
 | `.github/actions/setup-pnpm/action.yml` | Composite action: `setup-node` + `pnpm/action-setup` + `pnpm install --frozen-lockfile`; used by all workflow jobs that need workspace deps |
 | `charts/skills-registry/` | Helm chart for Kubernetes; install with `helm install <name> ./charts/skills-registry --set auth.token=<token>` |
 | `backend/Dockerfile` | Multi-stage build; production image runs as non-root (UID 1000) on port 3000 |
@@ -360,6 +371,9 @@ commit**:
 | New environment variable | Add to the env vars table in `references/configuration.md` and the list in `SKILL.md` |
 | Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
 | New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
+
+Its `metadata.version` is **not** bumped by hand: it follows the repository `VERSION` and is kept in
+step by `scripts/version.sh sync` (and verified by `scripts/version.sh check`).
 
 **IMPORTANT — skillkit-update-protocol-guide skill sync rule:** `skills.local/skillkit-update-protocol-guide/`
 contains developer-facing guidance for building custom update-checker protocol plugins. Update this skill

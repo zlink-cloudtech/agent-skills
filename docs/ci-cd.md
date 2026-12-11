@@ -70,43 +70,38 @@ Purpose:
 
 ### Release
 
-Source: `.github/workflows/release.yml`
+Source: `.github/workflows/release.yml` — the only release pipeline. It both cuts a release and
+publishes every artifact.
 
 Trigger:
 
-- `workflow_run` after `CI` succeeds on `main`
-- manual `workflow_dispatch`
+- `push` of tags matching `v*.*.*` — this is the entry point for publishing
+- `workflow_run` after `CI` succeeds on `main` — cuts a release (bump job), then publishes in the same run
+- manual `workflow_dispatch` — with an existing `tag`, or with a `version` / `bump_type` to cut a new one
 
-Behavior:
+Jobs:
 
-- checks out `main`
-- rebases onto the latest `origin/main`
-- runs `scripts/version.sh bump`
-- creates a release commit with `[skip ci]`
-- creates and pushes tag `vX.Y.Z`
+| Job | Runs when | Does |
+| --- | --- | --- |
+| `bump` | `workflow_run` on a successful `CI`, or a dispatch without `tag` | rebase onto `origin/main`, `scripts/version.sh bump --local-commit`, create tag `vX.Y.Z`, push commit + tag |
+| `docker` | tag push, dispatch with `tag`, or after `bump` | build and push `ghcr.io/zlink-cloudtech/skills-registry:<version>` and `:latest` |
+| `npm` | same | build and publish `@zlink-cloudtech/skillkit` to GitHub Package Registry and create the GitHub Release |
+| `helm` | same | lint, package, and push the Helm chart to OCI |
+| `skills` | same | `scripts/publish-skills.sh` publishes every `skills/<name>/SKILL.md` to the skillkit registry |
+
+The `npm` and `skills` jobs validate version consistency with `bash scripts/version.sh check`
+before publishing; the `skills` job needs `secrets.SKILLKIT_REGISTRY` and `secrets.SKILLKIT_TOKEN`
+and skips publishing when the token is empty.
 
 Notes:
 
 - manual dispatch can supply either an explicit release version or a bump type
 - release automation never publishes `-dev.<build-num>-<hash8>` versions
-
-### Publish
-
-Source: `.github/workflows/publish.yml`
-
-Trigger:
-
-- `workflow_run` after `Release` succeeds on `main`
-- `push` of tags matching `v*.*.*`
-- manual `workflow_dispatch`
-
-Jobs:
-
-- `docker`: build and push `ghcr.io/zlink-cloudtech/skills-registry:<version>` and `:latest`
-- `npm`: build and publish `@zlink-cloudtech/skillkit` to GitHub Package Registry and create the GitHub Release
-- `helm`: lint, package, and push the Helm chart to OCI
-
-The npm publish job validates version consistency with `bash scripts/version.sh check` before publishing.
+- the `bump` job pushes the tag with `GITHUB_TOKEN`, which GitHub does not use to trigger
+  workflows, so the publish jobs (which depend on `bump`) run exactly once in that run; a tag
+  pushed by a human still triggers the publish jobs directly
+- `skills/skillkit-guide/SKILL.md` carries the same version as `VERSION` (it is synced by
+  `scripts/version.sh sync`), so the published skill version always matches the release
 
 ## Manual Release Paths
 

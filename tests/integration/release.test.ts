@@ -5,16 +5,18 @@ import { describe, it, expect, beforeAll } from "vitest";
 import yaml from "js-yaml";
 
 /**
- * Tests for .github/workflows/release.yml
+ * Tests for .github/workflows/release.yml — the single release pipeline.
  *
- * Verifies the automated version bump and tag creation workflow:
- * triggered by CI success on main, bumps VERSION patch, commits [skip ci],
- * creates and pushes a semver tag to trigger Publish.
+ * A semver tag is the entry point: `push: tags v*.*.*` runs the publish jobs
+ * (docker, npm, helm, skills). Cutting a release from main instead runs the
+ * `bump` job first, which bumps VERSION, commits [skip ci], creates the tag and
+ * pushes it so the publish jobs below run in the same workflow run.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const RELEASE_WORKFLOW = path.join(REPO_ROOT, ".github", "workflows", "release.yml");
+const PUBLISH_WORKFLOW = path.join(REPO_ROOT, ".github", "workflows", "publish.yml");
 
 function readYaml(filePath: string): Record<string, unknown> {
   return yaml.load(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
@@ -54,9 +56,16 @@ describe("release.yml", () => {
       expect(wr.branches as string[]).toContain("main");
     });
 
-    it("does NOT trigger directly on push (only via workflow_run)", () => {
+    it("fires on a semver tag push", () => {
       const on = workflow.on as Record<string, unknown>;
-      expect(on.push).toBeUndefined();
+      const push = on.push as Record<string, unknown>;
+      expect(push).toBeDefined();
+      expect((push.tags as string[]).some((t) => t.includes("v*.*.*"))).toBe(true);
+      expect(push.branches).toBeUndefined();
+    });
+
+    it("is the only release pipeline (publish.yml was merged in)", () => {
+      expect(fs.existsSync(PUBLISH_WORKFLOW)).toBe(false);
     });
   });
 
@@ -74,13 +83,13 @@ describe("release.yml", () => {
 
     beforeAll(() => {
       const jobs = workflow.jobs as Record<string, unknown>;
-      job = jobs["release"] as Record<string, unknown>;
+      job = jobs["bump"] as Record<string, unknown>;
       steps = job.steps as Array<Record<string, unknown>>;
     });
 
     it("exists", () => {
       const jobs = workflow.jobs as Record<string, unknown>;
-      expect(jobs["release"]).toBeDefined();
+      expect(jobs["bump"]).toBeDefined();
     });
 
     it("runs on ubuntu-latest", () => {
@@ -117,6 +126,15 @@ describe("release.yml", () => {
     it("uses patch bump type", () => {
       const bumpStep = steps.find((s) => /bump|version/i.test(String(s.name ?? "")));
       expect(String(bumpStep!.run ?? "")).toContain("patch");
+    });
+
+    it("publishes skills/ in the same pipeline", () => {
+      const jobs = workflow.jobs as Record<string, unknown>;
+      const skillsJob = jobs["skills"] as Record<string, unknown>;
+      expect(skillsJob).toBeDefined();
+      const skillsSteps = skillsJob.steps as Array<Record<string, unknown>>;
+      const publishStep = skillsSteps.find((s) => /publish/i.test(String(s.name ?? "")));
+      expect(String(publishStep!.run ?? "")).toContain("scripts/publish-skills.sh");
     });
   });
 });

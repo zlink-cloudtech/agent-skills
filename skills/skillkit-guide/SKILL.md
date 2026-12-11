@@ -5,7 +5,7 @@ license: Complete terms in LICENSE.txt
 metadata:
   organization: zlink-cloudtech
   author: zlink-cloudtech
-  version: "1.8.0"
+  version: 1.2.1
   homepage: https://github.com/zlink-cloudtech/agent-skills
   tags:
     - skillkit
