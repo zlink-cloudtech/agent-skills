@@ -2,6 +2,7 @@
   "name": "@zlink-cloudtech/skillkit",
   "version": "1.9.3",
   "description": "CLI tool for managing agent skills",
+  "license": "MIT",
   "bin": {
     "skillkit": "./bin/skillkit.js"
   },
@@ -19,8 +20,8 @@
     "lint": "tsc --noEmit",
     "clean": "rm -rf dist",
     "postinstall": "node scripts/postinstall.js",
-    "prepublishOnly": "cp -L ../README.md ./README.md && pnpm build",
-    "postpublish": "rm -f ./README.md"
+    "prepublishOnly": "cp -L ../README.md ./README.md && cp -L ../LICENSE ./LICENSE && pnpm build",
+    "postpublish": "rm -f ./README.md ./LICENSE"
   },
   "dependencies": {
     "@inquirer/prompts": "^7.5.0",

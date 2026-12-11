@@ -2,6 +2,7 @@
   "name": "agent-skills",
   "private": true,
   "version": "1.9.3",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {

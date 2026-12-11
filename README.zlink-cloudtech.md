@@ -289,7 +289,9 @@ We welcome contributions! For development setup, test commands, project structur
 
 ## License
 
-MIT License. See individual package directories for license details.
+Released under the [MIT License](./LICENSE).
+
+Copyright (c) 2026 zlink-cloudtech
 
 ---
 
