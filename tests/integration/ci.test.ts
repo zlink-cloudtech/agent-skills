@@ -46,13 +46,14 @@ describe("ci.yml", () => {
       expect(push.branches as string[]).toContain("main");
     });
 
-    it("push is scoped to backend/**, cli/**, charts/**", () => {
+    it("push is scoped to backend/**, cli/**, charts/**, tests/**", () => {
       const on = workflow.on as Record<string, unknown>;
       const push = on.push as Record<string, unknown>;
       const paths = push.paths as string[];
       expect(paths.some((p) => p.startsWith("backend/"))).toBe(true);
       expect(paths.some((p) => p.startsWith("cli/"))).toBe(true);
       expect(paths.some((p) => p.startsWith("charts/"))).toBe(true);
+      expect(paths).toContain("tests/**");
     });
 
     it("fires on pull_request to main", () => {
@@ -62,13 +63,14 @@ describe("ci.yml", () => {
       expect(pr.branches as string[]).toContain("main");
     });
 
-    it("pull_request has same path filters as push", () => {
+    it("pull_request has the same path filters as push, including tests/**", () => {
       const on = workflow.on as Record<string, unknown>;
       const pr = on.pull_request as Record<string, unknown>;
       const paths = pr.paths as string[];
       expect(paths.some((p) => p.startsWith("backend/"))).toBe(true);
       expect(paths.some((p) => p.startsWith("cli/"))).toBe(true);
       expect(paths.some((p) => p.startsWith("charts/"))).toBe(true);
+      expect(paths).toContain("tests/**");
     });
   });
 
