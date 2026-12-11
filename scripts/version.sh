@@ -242,6 +242,7 @@ cmd_adopt() {
     "$CLI_PKG" \
     "$CLI_INDEX" \
     "$LOCAL_SKILL_MANIFEST" \
+    "$GUIDE_SKILL_MANIFEST" \
     "$CHART_YAML"
 
   echo "Adopted version $new_version into VERSION and all manifests" >&2
