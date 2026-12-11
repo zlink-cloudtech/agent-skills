@@ -94,7 +94,7 @@ _skillkit_completion() {
     download)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes dsh" -- "\${cur}"))
           return 0
           ;;
         --output)
@@ -187,7 +187,7 @@ _skillkit_completion() {
     add)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes dsh" -- "\${cur}"))
           return 0
           ;;
         --config)
@@ -227,7 +227,7 @@ _skillkit_completion() {
     installed)
       case "\${prev}" in
         --agent)
-          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes" -- "\${cur}"))
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes dsh" -- "\${cur}"))
           return 0
           ;;
         --output)

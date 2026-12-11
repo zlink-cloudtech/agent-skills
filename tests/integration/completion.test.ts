@@ -69,6 +69,7 @@ describe("skillkit completion", () => {
     expect(stdout).toContain("claude");
     expect(stdout).toContain("roo");
     expect(stdout).toContain("costrict");
+    expect(stdout).toContain("dsh");
   });
 
   it("AC4: `completion` with no argument defaults to bash", async () => {

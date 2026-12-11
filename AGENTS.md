@@ -132,6 +132,7 @@ CLI accepts `<author>/<name>[@version]`. Parsed by `cli/src/types/index.ts#parse
 | `roo` | `.roo/skills/<name>/` |
 | `costrict` | `.roo/skills/<name>/` _(alias for `roo`)_ |
 | `hermes` | `.hermes/skills/<author>/<name>/` (global: `~/.hermes/skills/<author>/<name>/`) |
+| `dsh` | `.agents/skills/<name>/` (global: `$DSH_HOME/skills/<name>/`, default `~/.dsh/skills/<name>/`) |
 
 `--output <path>` always overrides `--agent` (resolved in `agent-paths.ts#resolveSkillsBase`).
 
@@ -454,6 +455,7 @@ cd cli && npx tsx src/index.ts <command>
 | `SKILLKIT_REGISTRY` | cli | — | Overrides `~/.skillkitrc.json` registry URL |
 | `SKILLKIT_RELEASE_TOKEN` | cli | — | GitHub Releases API bearer token; overrides `~/.skillkitrc.json` releaseToken (for private repos) |
 | `SKILLKIT_NPM_REGISTRY` | cli | `https://registry.npmjs.org` | Base URL for the `npm-registry` update-checker protocol (supports Verdaccio and other npm-compatible registries) |
+| `DSH_HOME` | cli | `~/.dsh` | DSH configuration root; `--agent dsh --global` installs to `$DSH_HOME/skills` |
 
 ---
 

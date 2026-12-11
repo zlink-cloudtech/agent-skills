@@ -1,10 +1,9 @@
-import os from "node:os";
 import path from "node:path";
 import chalk from "chalk";
 import { readMeta } from "./meta-store.js";
 import { readConfig } from "./config-file.js";
 import { isNewerVersion } from "./update-notifier.js";
-import { inferInstallArgs } from "./agent-paths.js";
+import { AGENT_GLOBAL_PATHS, AGENT_PATHS, inferInstallArgs } from "./agent-paths.js";
 import type { SkillVersion } from "./registry-client.js";
 
 const SKILL_CHECK_TIMEOUT_MS = 3000;
@@ -22,17 +21,18 @@ interface SkillUpdate extends CheckableSkill {
   latestVersion: string;
 }
 
-/** All base directories that may contain installed skills. */
+/**
+ * All base directories that may contain installed skills, derived from the agent
+ * path tables so a newly supported agent is scanned without editing this file.
+ */
 function getAllInstallLocations(): string[] {
   const cwd = process.cwd();
-  return [
-    path.join(os.homedir(), ".copilot", "skills"),
-    path.join(os.homedir(), ".claude", "skills"),
-    path.join(os.homedir(), ".roo", "skills"),
-    path.join(cwd, ".github", "skills"),
-    path.join(cwd, ".claude", "skills"),
-    path.join(cwd, ".roo", "skills"),
+  const locations = [
+    ...Object.values(AGENT_GLOBAL_PATHS),
+    ...Object.values(AGENT_PATHS).map((relativePath) => path.join(cwd, relativePath)),
   ];
+  // Aliases share a physical path; deduplicate so a shared meta store is read once.
+  return [...new Set(locations.map((location) => path.resolve(location)))];
 }
 
 /** Read a meta store and return all registry-sourced skills eligible for update checks. */

@@ -130,7 +130,7 @@ skillkit completion [bash|zsh|fish]        # Output shell completion script
 Run `skillkit download` (no arguments) to launch the interactive skill browser:
 
 1. Catalog fetched from registry → ASCII header rendered with logo, name, and version
-2. Choose your target agent type (Copilot, Claude, Roo, or Hermes)
+2. Choose your target agent type (Copilot, Claude, Roo, Hermes, or DSH)
 3. Browse a scrollable, multi-select skill list — `Space` to toggle, `Enter` to confirm
 4. Review step shows the description for each selected skill
 5. Final confirmation prompt — confirm to install, `n` or `Ctrl+C` to cancel cleanly
@@ -145,6 +145,7 @@ Skills already installed are marked with an `[installed]` badge. Use `--agent <t
 | Roo | `.roo/skills/<name>/` |
 | Costrict _(alias for Roo)_ | `.roo/skills/<name>/` |
 | Hermes | `.hermes/skills/<author>/<name>/` |
+| DSH (DeepSeek Harness) | `.agents/skills/<name>/` |
 | Custom | Use `--output <path>` to override |
 
 Hermes differs from the other agents in two ways: it installs skills under a namespaced

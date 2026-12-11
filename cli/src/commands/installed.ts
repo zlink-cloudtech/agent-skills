@@ -6,14 +6,14 @@ import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
 import { readMeta } from "../lib/meta-store.js";
 
-/** skillkit installed [--agent copilot|claude|roo|costrict|hermes] [--output <path>] [--global] */
+/** skillkit installed [--agent copilot|claude|roo|costrict|hermes|dsh] [--output <path>] [--global] */
 export function registerInstalled(program: Command): void {
   program
     .command("installed")
     .description("List locally installed skills")
     .option(
       "--agent <name>",
-      "target agent (copilot | claude | roo | costrict | hermes)",
+      "target agent (copilot | claude | roo | costrict | hermes | dsh)",
       "copilot",
     )
     .option("--output <path>", "custom skills path (overrides --agent)")

@@ -92,6 +92,7 @@ SKILLKIT_RELEASE_TOKEN  env var  >  ~/.skillkitrc.json  releaseToken  >  "" (una
 | `SKILLKIT_TOKEN` | `token` in config file | Upload token; env var wins |
 | `SKILLKIT_REGISTRY` | `registry` in config file | Registry base URL; env var wins |
 | `SKILLKIT_RELEASE_TOKEN` | `releaseToken` in config file | GitHub Releases API bearer token; env var wins |
+| `DSH_HOME` | — (path resolution only) | DSH configuration root; `dsh` global installs go to `$DSH_HOME/skills`. Defaults to `~/.dsh` |
 
 If no token is configured when `skillkit upload` is run, the CLI exits with a descriptive error and a hint to run `skillkit config set-token`.
 
@@ -339,8 +340,13 @@ The `--agent` flag (for `download`) and the top-level `agent` field (for `sync`)
 | `claude` | `.claude/skills/<author>/<name>/` | `.claude/skills/anthropics/mcp-builder/` |
 | `roo` | `.roo/skills/<author>/<name>/` | `.roo/skills/anthropics/mcp-builder/` |
 | `costrict` | `.roo/skills/<author>/<name>/` | `.roo/skills/anthropics/mcp-builder/` |
+| `dsh` | `.agents/skills/<name>/` | `.agents/skills/mcp-builder/` |
 
 `--output <path>` always overrides the agent-derived path for the `download` command. Resolved in `cli/src/lib/agent-paths.ts#resolveInstallPath`.
+
+`--global` installs under the home directory instead of the current project:
+`~/.copilot/skills`, `~/.claude/skills`, `~/.roo/skills`, `~/.hermes/skills`, and
+`$DSH_HOME/skills` for `dsh` (default `~/.dsh/skills`).
 
 > **Agent Aliases:** `costrict` is an alias for `roo` — it shares the same install paths and
 > all underlying behavior. Aliases are declared in `AGENT_ALIASES` in
@@ -351,7 +357,7 @@ The `--agent` flag (for `download`) and the top-level `agent` field (for `sync`)
 
 When `skillkit download` is invoked with no positional skill reference, the CLI enters **interactive mode**:
 
-- If `--agent <type>` is **not** passed, the interactive flow prompts the user to choose an agent type (Copilot, Claude, or Roo) before displaying the skill list.
+- If `--agent <type>` is **not** passed, the interactive flow prompts the user to choose an agent type (Copilot, Claude, Roo, Hermes, or DSH) before displaying the skill list.
 - If `--agent <type>` **is** passed, the agent type is pre-selected and the agent-selection step is skipped; the flow proceeds directly to the install-scope prompt.
 - If `--global` is **not** passed (and `--output` is not set), the interactive flow prompts the user to choose **Project-local** or **Global** install scope after the agent selection step.
 - If `--global` **is** passed, the install scope is pre-resolved and the scope-selection step is skipped.
