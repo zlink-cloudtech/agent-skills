@@ -11,6 +11,7 @@
     "lint": "pnpm -r lint",
     "clean": "pnpm -r clean",
     "docker:dev": "bash scripts/build-dev-image.sh",
+    "release": "bash scripts/release.sh",
     "version": "bash scripts/version.sh adopt",
     "version:dry-run": "bash scripts/version.sh bump --dry-run",
     "version:dev": "bash scripts/version.sh dev",

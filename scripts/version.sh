@@ -24,10 +24,11 @@ Usage:
   scripts/version.sh check
   scripts/version.sh verify-tag <tag>
 
-Tagging a release is a human action. Run `pnpm version <major|minor|patch>`
-on a clean worktree: pnpm bumps package.json, the `version` lifecycle hook
-runs `scripts/version.sh adopt` to propagate the number, and pnpm creates the
-release commit and the `vX.Y.Z` tag. Publish it with `git push --follow-tags`.
+Tagging a release is a human action. Run `pnpm release <major|minor|patch>`
+on a clean worktree: it bumps package.json, the `version` lifecycle hook runs
+`scripts/version.sh adopt` to propagate the number, updates CHANGELOG.md, then
+commits and tags `vX.Y.Z` (pass `--push` to publish, or `--dry-run` to preview).
+`pnpm version <major|minor|patch>` remains the raw pnpm-only bump.
 EOF
 }
 
