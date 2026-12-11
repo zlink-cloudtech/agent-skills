@@ -168,6 +168,29 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      # A publish can report success yet leave the version unreadable on the
+      # registry (staged publishing, a token scoped to staging, a rejected
+      # upload). Verify the version is actually resolvable before advertising it
+      # in the GitHub Release, so a release can never look green while the
+      # package is not installable.
+      - name: Verify the published version is resolvable
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+          PACKAGE_NAME: "@zlink-cloudtech/skillkit"
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if npm view "${PACKAGE_NAME}@${RELEASE_VERSION}" version > /dev/null 2>&1; then
+              echo "✓ ${PACKAGE_NAME}@${RELEASE_VERSION} is resolvable on the registry"
+              exit 0
+            fi
+            echo "waiting for ${PACKAGE_NAME}@${RELEASE_VERSION} (attempt ${attempt}/12)..."
+            sleep 10
+          done
+          echo "::error::${PACKAGE_NAME}@${RELEASE_VERSION} is not resolvable on the registry (staged, rejected, or published by a token without public access)"
+          exit 1
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

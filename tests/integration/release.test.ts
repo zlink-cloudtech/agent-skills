@@ -300,6 +300,19 @@ describe("release.yml", () => {
       expect(env.NODE_AUTH_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
     });
 
+    it("verifies the published version is resolvable before advertising it", () => {
+      const index = steps.findIndex((s) => /publish/i.test(String(s.name ?? "")));
+      const verifyStep = findStep(steps, /resolvable/i);
+      expect(verifyStep).toBeDefined();
+      expect(String(verifyStep!.run ?? "")).toContain("npm view");
+      // The check has to run after the publish and before the GitHub Release.
+      expect(steps.indexOf(verifyStep!)).toBeGreaterThan(index);
+      const releaseIndex = steps.findIndex((s) =>
+        /create github release/i.test(String(s.name ?? "")),
+      );
+      expect(steps.indexOf(verifyStep!)).toBeLessThan(releaseIndex);
+    });
+
     it("creates a GitHub Release and tolerates a re-run", () => {
       const releaseStep = findStep(steps, /github release/i);
       expect(releaseStep).toBeDefined();
