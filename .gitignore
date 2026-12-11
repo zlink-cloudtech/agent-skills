@@ -1,8 +1,4 @@
-# AI & Spec-Kit
-/.specify/**
-!/.specify/memory/
-!/.specify/memory/**
-/specs
+# AI agent local artefacts
 /.github/agents/**
 /.github/prompts/**
 /.github/skills/**
