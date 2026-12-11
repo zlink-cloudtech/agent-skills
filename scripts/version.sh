@@ -18,6 +18,10 @@ usage() {
 Usage:
   scripts/version.sh dev
   scripts/version.sh bump [patch|minor|major|<version>] [--patch|--minor|--major] [--dry-run] [--local-commit] [--push-ref <branch>] [--no-commit]
+
+--local-commit writes the release commit and creates the annotated tag v<version>,
+but never pushes. Push it with `git push --follow-tags` to trigger the release
+pipeline.
   scripts/version.sh sync
   scripts/version.sh check
 EOF
@@ -256,6 +260,15 @@ cmd_bump() {
     fi
   fi
 
+  # Both the local and the CI path create the tag; refuse to start when it exists so
+  # a failed run never leaves the worktree half-updated.
+  if [[ "$no_commit" != "true" ]]; then
+    if git -C "$REPO_ROOT" rev-parse -q --verify "refs/tags/v${new_version}" > /dev/null 2>&1; then
+      echo "ERROR: tag v${new_version} already exists" >&2
+      exit 1
+    fi
+  fi
+
   local next_build_num="$BUILD_NUM"
   if [[ "$local_commit" == "true" || "$no_commit" != "true" ]]; then
     next_build_num="$((BUILD_NUM + 1))"
@@ -280,7 +293,8 @@ cmd_bump() {
       "$CHART_YAML"
 
     git -C "$REPO_ROOT" commit -m "chore: release $new_version [skip ci]"
-    echo "Committed: $CURRENT_VERSION → $new_version"
+    git -C "$REPO_ROOT" tag -a "v${new_version}" -m "Release v${new_version}"
+    echo "Committed: $CURRENT_VERSION → $new_version (tag v${new_version})"
     exit 0
   fi
 

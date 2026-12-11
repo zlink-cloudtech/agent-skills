@@ -82,8 +82,8 @@ jobs:
           else
             bash scripts/version.sh bump ${{ inputs.bump_type || 'patch' }} --local-commit
           fi
+          # version.sh writes the release commit and creates the annotated tag.
           version="$(sed -n 's/^VERSION=//p' VERSION | head -n1)"
-          git tag -a "v${version}" -m "Release v${version}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Push release commit and tag

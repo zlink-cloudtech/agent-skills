@@ -121,6 +121,9 @@ describe("release.yml", () => {
       const bumpStep = steps.find((s) => /bump|version/i.test(String(s.name ?? "")));
       expect(bumpStep).toBeDefined();
       expect(String(bumpStep!.run ?? "")).toContain("version.sh bump");
+      // version.sh creates the annotated tag itself; the workflow must not tag twice.
+      expect(String(bumpStep!.run ?? "")).toContain("--local-commit");
+      expect(String(bumpStep!.run ?? "")).not.toContain("git tag");
     });
 
     it("uses patch bump type", () => {

@@ -446,7 +446,44 @@ describe("patch version bump", () => {
     expect(readFixtureGitStdout(fixtureRoot, ["log", "-1", "--pretty=%s"])).toBe(
       `chore: release ${expectedVersion} [skip ci]`,
     );
+    // The tag is created locally so `git push --follow-tags` can trigger the release.
+    expect(output).toContain(`v${expectedVersion}`);
+    expect(readFixtureGitStdout(fixtureRoot, ["tag", "--list", `v${expectedVersion}`])).toBe(
+      `v${expectedVersion}`,
+    );
+    expect(readFixtureGitStdout(fixtureRoot, ["cat-file", "-t", `v${expectedVersion}`])).toBe(
+      "tag",
+    );
     expect(readFixtureGitStdout(fixtureRoot, ["status", "--short"])).toBe("");
+  });
+
+  it("refuses local commit bumps when the release tag already exists", () => {
+    const fixtureRoot = makeVersionSyncFixture();
+    const currentVersionState = readVersionFile(path.join(fixtureRoot, "VERSION"));
+    const nextVersion = bumpPatch(currentVersionState.version);
+
+    initializeFixtureGitRepo(fixtureRoot);
+    runFixtureGit(fixtureRoot, ["tag", "-a", `v${nextVersion}`, "-m", "existing tag"]);
+
+    expect(() =>
+      execFileSync(
+        "bash",
+        [path.join(fixtureRoot, "scripts", "version.sh"), "bump", "--local-commit"],
+        {
+          cwd: fixtureRoot,
+          env: {
+            ...process.env,
+            GIT_CONFIG_NOSYSTEM: "1",
+            HOME: fixtureRoot,
+            HUSKY: "0",
+            XDG_CONFIG_HOME: fixtureRoot,
+          },
+          stdio: "pipe",
+        },
+      ),
+    ).toThrow(/already exists/i);
+
+    expect(readVersionFile(path.join(fixtureRoot, "VERSION"))).toEqual(currentVersionState);
   });
 
   it("refuses local commit bumps when the worktree is dirty", () => {

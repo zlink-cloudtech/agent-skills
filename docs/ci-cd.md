@@ -35,9 +35,9 @@ VERSION                                  <- source of truth file
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm version:bump` | Require a clean worktree, normalize the current version into the next patch release, and create a local `chore: release <version> [skip ci]` commit. |
-| `pnpm version:bump -- --minor` | Require a clean worktree, normalize the current version into the next minor release, and create a local `chore: release <version> [skip ci]` commit. |
-| `pnpm version:bump -- --major` | Require a clean worktree, normalize the current version into the next major release, and create a local `chore: release <version> [skip ci]` commit. |
+| `pnpm version:bump` | Require a clean worktree, normalize the current version into the next patch release, create the local `chore: release <version> [skip ci]` commit **and the annotated tag `v<version>`** (nothing is pushed). |
+| `pnpm version:bump -- --minor` | Same as above for the next minor release. |
+| `pnpm version:bump -- --major` | Same as above for the next major release. |
 | `pnpm version:dry-run` | Print the next normalized patch release version without mutating `VERSION` or manifests. |
 | `pnpm version:check` | Verify all synced version surfaces match `VERSION`. |
 | `pnpm version:dev` | Rewrite `VERSION` as `x.y.z-dev.<build-num>-<hash8>` from the current `HEAD` hash and sync all manifests. |
@@ -45,7 +45,7 @@ VERSION                                  <- source of truth file
 | `pnpm docker:dev -- <docker-registry>` | Normalize to the current dev version if needed, then build `backend/Dockerfile` as `<docker-registry>:x.y.z-dev.<build-num>-<hash8>` without pushing. |
 | `pnpm docker:dev -- <docker-registry> --push` | Normalize to the current dev version if needed, then build and push `backend/Dockerfile` as `<docker-registry>:x.y.z-dev.<build-num>-<hash8>`. |
 | `bash scripts/version.sh bump patch --no-commit` | Normalize the current version into the next release version without creating a commit or tag. |
-| `bash scripts/version.sh sync` | Re-sync package, CLI, local skill, and chart version fields from the `VERSION` entry. |
+| `bash scripts/version.sh sync` | Re-sync package, CLI, local skill, guide skill, and chart version fields from the `VERSION` entry. |
 | `bash scripts/version.sh check` | Verify the repo version surfaces match the `VERSION` entry and that `BUILD_NUM` is valid. |
 
 ## Workflow Chain
@@ -112,7 +112,8 @@ pnpm test
 pnpm version:check
 pnpm version:dry-run
 git status --short   # must be empty before pnpm version:bump
-pnpm version:bump
+pnpm version:bump    # commits "chore: release X [skip ci]" and tags vX locally
+git push --follow-tags   # pushes the commit and the tag → triggers the release pipeline
 pnpm version:bump -- --minor
 bash scripts/version.sh bump patch --no-commit
 pnpm version:check

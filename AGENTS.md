@@ -212,7 +212,7 @@ point; cutting a release from `main` additionally runs the `bump` job first.
 
 | Script | Purpose |
 |--------|---------|
-| `scripts/version.sh bump [patch\|minor\|major]` | Bump `VERSION`, sync manifests, commit + tag + push |
+| `scripts/version.sh bump [patch\|minor\|major]` | Bump `VERSION`, sync manifests; `--local-commit` writes the release commit **and the annotated tag** (no push), the default path also pushes |
 | `scripts/version.sh sync` | Read `VERSION`, write to all manifest files (no commit) |
 | `scripts/version.sh check` | Verify all manifests match `VERSION` |
 | `scripts/publish-skills.sh` | Publish every `skills/<name>/` to the registry (used by the release `skills` job) |
