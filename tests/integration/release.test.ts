@@ -10,8 +10,9 @@ import yaml from "js-yaml";
  * Tests for .github/workflows/release.yml — the single human-driven release pipeline.
  *
  * Releases are never versioned or tagged by CI. A developer runs
- * `pnpm version <major|minor|patch>` (which bumps VERSION and every manifest,
- * commits and tags) and pushes with `git push --follow-tags`. This workflow then
+ * `pnpm release <major|minor|patch>` (scripts/release.sh: it bumps VERSION and
+ * every manifest through `pnpm version`, updates CHANGELOG.md, commits and tags)
+ * and pushes with `git push --follow-tags`. This workflow then
  * verifies the tag against the tagged tree and publishes Docker, npm and Helm.
  *
  * A manual `workflow_dispatch` with an existing `vX.Y.Z` tag re-runs the publish;

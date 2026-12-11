@@ -39,31 +39,51 @@ VERSION                                  <- source of truth file
 ## Releasing
 
 Tagging is a deliberate human action, performed from a clean worktree on the development machine.
+One command performs the whole local release:
 
 ```bash
-pnpm version patch          # or minor / major
-git push --follow-tags
+pnpm release patch          # or minor / major / an explicit x.y.z
 ```
 
-`pnpm version <major|minor|patch>` does the following:
+`pnpm release` prints the plan and asks for confirmation before writing anything; `--dry-run`
+prints the plan only. It then:
 
-1. refuses to run when the worktree is dirty
-2. bumps `version` in the root `package.json`
-3. runs the `version` lifecycle hook (`scripts/version.sh adopt`), which writes the new number into `VERSION`, increments `BUILD_NUM`, syncs every manifest above, and stages the result
-4. creates one commit, `chore: release vX.Y.Z`, containing all of it
-5. creates the annotated tag `vX.Y.Z`
+1. refuses to run when the worktree is dirty, `HEAD` is detached, or `v<next>` already exists
+   locally or on `origin`
+2. computes the next version with `scripts/version.sh bump <type> --dry-run`
+3. runs `pnpm version <next> --no-git-tag-version`, so the `version` lifecycle hook
+   (`scripts/version.sh adopt`) writes the number into `VERSION`, increments `BUILD_NUM`, syncs
+   every manifest above, and stages the result
+4. regenerates the release section of `CHANGELOG.md` from the conventional commits since the
+   previous `v*.*.*` tag (`scripts/changelog.mjs`)
+5. creates one commit, `chore: release vX.Y.Z`, containing all of it
+6. creates the annotated tag `vX.Y.Z`
 
-The tag and the commit are local until you push. `git push --follow-tags` publishes both and triggers `Release`.
+The tag and the commit are local. Publish them with the explicit flag:
 
-To release an explicit version, pass it instead of a bump type: `pnpm version 2.0.0`.
+```bash
+pnpm release patch --push   # adds git push --follow-tags after the commit and tag
+```
 
-> The release commit message deliberately carries no `[skip ci]` marker. GitHub applies skip instructions to every `push` event, including the tag push that `Release` listens for, so a skipped release commit would publish nothing.
+or push later with `git push --follow-tags`. Nothing is pushed unless `--push` is given.
+
+Flags: `--dry-run` (plan only), `--yes` (skip the prompt; required without a TTY), `--push`,
+`--no-changelog`, `--no-verify` (skip local git hooks for the release commit).
+
+To release an explicit version, pass it instead of a bump type: `pnpm release 2.0.0`.
+
+> The release commit message comes from `message=` in `.npmrc`. It deliberately carries no
+> `[skip ci]` marker. GitHub applies skip instructions to every `push` event, including the tag
+> push that `Release` listens for, so a skipped release commit would publish nothing.
 
 ## Local Version Commands
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm version <major\|minor\|patch>` | The release entry point: bump, sync, commit and tag in one human-driven step. Requires a clean worktree. |
+| `pnpm release <major\|minor\|patch>` | The release entry point: bump, CHANGELOG, commit and tag in one human-driven step. Prints the plan and asks first. |
+| `pnpm release <x.y.z>` | Same, targeting an explicit release version. |
+| `pnpm release <bump> --push` | Same, then `git push --follow-tags`. |
+| `pnpm version <major\|minor\|patch>` | The underlying pnpm-only step: bump, sync, commit and tag. It ignores `.npmrc`'s `message`. |
 | `pnpm version <x.y.z>` | Same, targeting an explicit release version. |
 | `pnpm version:dry-run` | Print the next patch release version without mutating `VERSION` or manifests. |
 | `pnpm version:check` | Verify all synced version surfaces match `VERSION`. |
@@ -76,7 +96,7 @@ To release an explicit version, pass it instead of a bump type: `pnpm version 2.
 | `bash scripts/version.sh sync` | Re-sync package, CLI, local skill, and chart version fields from the `VERSION` entry. |
 | `bash scripts/version.sh check` | Verify the repo version surfaces match the `VERSION` entry and that `BUILD_NUM` is valid. |
 
-`scripts/version.sh` never commits, tags, or pushes. Those steps belong to `pnpm version` and to you.
+`scripts/version.sh` never commits, tags, or pushes. Those steps belong to `scripts/release.sh` (through `pnpm version`) and to you.
 
 ## Workflow Chain
 
@@ -135,15 +155,15 @@ credentials, and the package is published with `access: public` via `cli/package
 ```bash
 pnpm test
 pnpm version:check
-pnpm version:dry-run
-git status --short   # must be empty before pnpm version
+pnpm release patch --dry-run
+git status --short   # must be empty before pnpm release
 ```
 
 ### Re-publishing an existing tag
 
 Run the `Release` workflow from the Actions tab and set `version` to the existing tag, for example `v1.2.3`. Use this to retry a release whose publish step failed.
 
-The tag must already exist. This input selects what to publish; it never creates a tag. To release a new version, go through `pnpm version` and `git push --follow-tags`.
+The tag must already exist. This input selects what to publish; it never creates a tag. To release a new version, go through `pnpm release` (add `--push` to publish).
 
 ### Manual dev Docker publish
 
@@ -173,9 +193,17 @@ With `--push`, the helper requires a Docker registry or repository target and pu
 
 ## Troubleshooting
 
-### `pnpm version` refuses to run
+### `pnpm release` refuses to run
 
-The worktree must be clean. Commit or stash your changes first, then re-run.
+The release stops before writing anything when:
+
+- the worktree is dirty: commit or stash your changes first
+- `HEAD` is detached: check out the branch you want to tag
+- `v<next>` already exists locally or on `origin`: delete the stale tag or release a different version
+- there is no TTY and `--yes` was not passed: add `--yes` for non-interactive use
+
+`pnpm release <bump> --dry-run` performs the same checks and prints the plan without mutating
+`VERSION`, `CHANGELOG.md`, the commit or the tag.
 
 ### `version:check` fails locally
 
@@ -209,7 +237,7 @@ Check these first:
 
 The tag disagrees with the tree it points at, or the tag does not exist.
 
-- `tag/version mismatch`: the tagged commit declares a different `VERSION`. Delete the bad tag and re-tag through `pnpm version`.
+- `tag/version mismatch`: the tagged commit declares a different `VERSION`. Delete the bad tag and re-tag through `pnpm release`.
 - a failing checkout step: the tag was never pushed. Run `git push --follow-tags`.
 - a manifest listed as `✗`: that commit was tagged with drifted manifests. Fix with `bash scripts/version.sh sync`, then release again.
 
