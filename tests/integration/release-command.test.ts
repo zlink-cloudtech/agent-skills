@@ -31,12 +31,26 @@ const COPIED_FILES = [
   path.join("skills", "skillkit-guide", "SKILL.md"),
 ];
 
+// pnpm keeps its cache under $HOME; point HOME outside the fixture repository
+// so `git status` stays clean during a release.
+const fixtureHomes = new Map<string, string>();
+
+function fixtureHome(root: string): string {
+  const existing = fixtureHomes.get(root);
+  if (existing) return existing;
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "release-home-"));
+  fixtureHomes.set(root, home);
+  return home;
+}
+
 function fixtureEnv(root: string): NodeJS.ProcessEnv {
+  const home = fixtureHome(root);
   return {
     ...process.env,
     GIT_CONFIG_NOSYSTEM: "1",
-    HOME: root,
-    XDG_CONFIG_HOME: root,
+    HOME: home,
+    XDG_CONFIG_HOME: home,
     HUSKY: "0",
     GIT_TERMINAL_PROMPT: "0",
   };
