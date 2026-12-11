@@ -61,8 +61,8 @@ agent-skills/
 │       ├── lib/               # Shared utilities (no Commander dependencies)
 │       └── types/
 │
-├── skills/                    # Skills for external publishing (published to registry)
-│   └── <author>/<name>/       # SKILL.md (with frontmatter) + assets
+├── skills/skillkit-guide/     # CLI user guide, published as zlink-cloudtech/skillkit-guide
+│   └── references/            # cli-commands.md, configuration.md, sync-yaml.md
 │
 ├── skills.local/              # Project-internal skills (not published to the registry)
 │   └── <skill-name>/          # SKILL.md (with frontmatter) + assets; used by agents working on this repo
@@ -76,6 +76,13 @@ agent-skills/
     ├── helpers/
     └── integration/
 ```
+
+> **Skill content mostly lives in a separate repository.** Publishable skills are authored,
+> validated and published from the `dev-skills` repository, which owns the authoring gates, the
+> version-bump policy and the `push-skills` batch publisher. Two skills stay here because they
+> document this codebase: `skills/skillkit-guide/` (the CLI guide, must change with the CLI in the
+> same commit, and follows `VERSION`) and `skills.local/skillkit-update-protocol-guide/` (the
+> plugin authoring guide used by agents working in this repository).
 
 ---
 
@@ -181,6 +188,7 @@ VERSION                        ← source of truth file
 ├── backend/package.json       ← "version": "0.1.1"
 ├── cli/package.json           ← "version": "0.1.1"
 ├── cli/src/index.ts           ← .version("0.1.1")
+├── skills/skillkit-guide/SKILL.md  ← metadata.version (follows VERSION, never bumped by hand)
 ├── skills.local/skillkit-update-protocol-guide/SKILL.md ← metadata.version
 └── charts/skills-registry/Chart.yaml
     ├── version: 0.1.1         ← chart packaging version (same as VERSION)
@@ -199,6 +207,7 @@ a developer tags deliberately and the `Release` workflow only publishes that tag
 | after **verify** | `release.yml` → **docker** | build + push Docker image (parallel) |
 | after **verify** | `release.yml` → **npm** | build + publish `@zlink-cloudtech/skillkit` to npmjs (secret `NPM_TOKEN`) + create GitHub Release (parallel) |
 | after **verify** | `release.yml` → **helm** | lint + package + push Helm chart to OCI registry (parallel) |
+| after **verify** | `release.yml` → **skills** | `scripts/publish-skills.sh` publishes every `skills/<name>/` to the skillkit registry (secrets `SKILLKIT_REGISTRY`, `SKILLKIT_TOKEN`) |
 | manual `workflow_dispatch` with `version: v<x.y.z>` | `release.yml` | re-publish that **existing** tag; never creates one |
 
 **Scripts:**
@@ -210,6 +219,7 @@ a developer tags deliberately and the `Release` workflow only publishes that tag
 | `scripts/version.sh verify-tag <tag>` | Fail unless the tag matches `VERSION` and every manifest (run by `release.yml`) |
 | `scripts/version.sh sync` | Read `VERSION`, write to all manifest files (no commit) |
 | `scripts/version.sh check` | Verify all manifests match `VERSION` |
+| `scripts/publish-skills.sh` | Publish every `skills/<name>/` to the registry (used by the release `skills` job) |
 
 `scripts/version.sh` never commits, tags, or pushes: `pnpm version` owns the commit and the tag.
 
@@ -319,7 +329,7 @@ Subsequent `skillkit config` commands merge into this file as usual.
 | Artifact | Description |
 |----------|-------------|
 | `.github/workflows/ci.yml` | **validate** job: lint + test on every push to `main` and every PR targeting `main` |
-| `.github/workflows/release.yml` | The whole release pipeline, on semver tag push or a manual dispatch naming an existing tag. **verify** gates it (checks out `refs/tags/<tag>` and runs `version.sh verify-tag`), then three parallel jobs build from that verified ref — **docker** (build + push image to GHCR), **npm** (build + publish CLI to npmjs + create GitHub Release), **helm** (lint + package + push chart to OCI). It never bumps a version, creates a tag, or pushes. |
+| `.github/workflows/release.yml` | The whole release pipeline, on semver tag push or a manual dispatch naming an existing tag. **verify** gates it (checks out `refs/tags/<tag>` and runs `version.sh verify-tag`), then four parallel jobs build from that verified ref — **docker** (build + push image to GHCR), **npm** (build + publish CLI to npmjs + create GitHub Release), **helm** (lint + package + push chart to OCI), **skills** (`scripts/publish-skills.sh` publishes every skill under `skills/`). It never bumps a version, creates a tag, or pushes. |
 | `.github/actions/setup-pnpm/action.yml` | Composite action: `setup-node` + `pnpm/action-setup` + `pnpm install --frozen-lockfile`; used by all workflow jobs that need workspace deps |
 | `charts/skills-registry/` | Helm chart for Kubernetes; install with `helm install <name> ./charts/skills-registry --set auth.token=<token>` |
 | `backend/Dockerfile` | Multi-stage build; production image runs as non-root (UID 1000) on port 3000 |
@@ -360,7 +370,7 @@ commit**. The three sources of truth are:
 Always add or update the corresponding test in `tests/integration/completion.test.ts`
 to assert the new flag/command is present in all affected shell scripts.
 
-**IMPORTANT — skillkit-guide skill sync rule:** `skills/zlink-cloudtech/skillkit-guide/`
+**IMPORTANT — skillkit-guide skill sync rule:** `skills/skillkit-guide/`
 contains user-facing documentation for the CLI in skill form. Whenever a CLI command,
 subcommand option, config field, or environment variable is **added, removed, or renamed**,
 the following files in that skill **must be updated in the same commit**:
@@ -374,6 +384,9 @@ the following files in that skill **must be updated in the same commit**:
 | Command/option removed or renamed | Remove/update in `SKILL.md`, `references/cli-commands.md`, and `references/configuration.md` |
 | New behavioral feature (e.g. plugin framework) | Add a prose section in `references/configuration.md` explaining usage |
 
+Its `metadata.version` is **not** bumped by hand: it follows the repository `VERSION` and is kept in
+step by `scripts/version.sh sync` (and verified by `scripts/version.sh check`).
+
 **IMPORTANT — skillkit-update-protocol-guide skill sync rule:** `skills.local/skillkit-update-protocol-guide/`
 contains developer-facing guidance for building custom update-checker protocol plugins. Update this skill
 whenever the plugin API changes:
@@ -386,25 +399,10 @@ whenever the plugin API changes:
 | Built-in `github-release` protocol behaviour changed | Update `references/github-release.md` |
 | Plugin key lookup rules changed (e.g. case sensitivity) | Update the Key Design Rules list in `SKILL.md` |
 
-**IMPORTANT — skill-creator skill sync rule:** `skills/anthropics/skill-creator/`
-contains the reusable workflow and guardrails for creating and updating skills. Whenever
-this repository's skill conventions, required metadata, packaging rules, testing expectations,
-or bundled-resource guidance change, the following files in that skill **must be updated in the same commit**:
-
-| Convention change | What to update in `skill-creator/` |
-|-------------------|------------------------------------|
-| Frontmatter or required metadata changed | Update the metadata guidance and examples in `SKILL.md`, `scripts/check_metadata.py` / `scripts/quick_validate.py` when the gate must enforce the rule, and the TypeScript mirror `tests/helpers/skill-gate.ts` |
-| Skill creation or update workflow changed | Update the creation/update process in `SKILL.md` |
-| Resource organization guidance changed (`scripts/`, `references/`, `assets/`) | Update the structure guidance in `SKILL.md` |
-| Testing or packaging expectations changed | Update the testing/packaging sections in `SKILL.md` and any affected helper scripts |
-| New validation rule added for skills | Update `SKILL.md`, add or adjust deterministic checks under `scripts/` when the rule can be enforced automatically, and mirror the rule in `tests/helpers/skill-gate.ts` |
-
-**Why the mirror exists:** `tests/helpers/skill-gate.ts` implements the same authoring and
-metadata gates in TypeScript (over `js-yaml`, the parser the CLI and registry use), so `pnpm test`
-never requires Python. The Python helpers under `scripts/` remain the copy that ships with the
-skill, and `tests/skills/skill-creator.test.ts` runs smoke plus parity checks against them
-whenever `python3` is available — which CI guarantees via `actions/setup-python`. Keep the two
-implementations in step; the parity test fails on any verdict mismatch.
+**Skill authoring conventions:** the skill-creator workflow, the authoring/metadata gates, the
+`push-skills` batch publisher and the `skills/<organization>/<name>/` layout are maintained in the
+`dev-skills` repository. Change them there, not here — this repository only parses, packages and
+serves the resulting manifests.
 
 **IMPORTANT — Skill version bump rule:** Whenever any skill under `skills/` or `skills.local/` is
 modified, its `version` field in SKILL.md frontmatter **must be incremented in the same commit** according

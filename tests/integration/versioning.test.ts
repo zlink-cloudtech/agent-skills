@@ -14,6 +14,7 @@ import yaml from "js-yaml";
  *   cli/package.json      →  version
  *   Chart.yaml            →  appVersion (and version must be valid semver)
  *   skills.local/.../SKILL.md → frontmatter version
+ *   skills/skillkit-guide/SKILL.md → frontmatter version
  *
  * Also unit-tests the patch bump arithmetic mirrored in version.sh.
  */
@@ -23,6 +24,7 @@ const REPO_ROOT = path.resolve(__dirname, "../..");
 const ROOT_PACKAGE_JSON = path.join(REPO_ROOT, "package.json");
 const VERSION_FILE = path.join(REPO_ROOT, "VERSION");
 const CHART_YAML = path.join(REPO_ROOT, "charts", "skills-registry", "Chart.yaml");
+const GUIDE_SKILL_MANIFEST = path.join(REPO_ROOT, "skills", "skillkit-guide", "SKILL.md");
 const LOCAL_SKILL_MANIFEST = path.join(
   REPO_ROOT,
   "skills.local",
@@ -110,6 +112,9 @@ function expectVersionState(fixtureRoot: string, version: string, buildNum: numb
       path.join(fixtureRoot, "skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
     ),
   ).toBe(version);
+  expect(
+    readSkillManifestVersion(path.join(fixtureRoot, "skills", "skillkit-guide", "SKILL.md")),
+  ).toBe(version);
 
   const chartVersions = readChartVersions(
     path.join(fixtureRoot, "charts", "skills-registry", "Chart.yaml"),
@@ -158,6 +163,10 @@ function writeFixtureVersionState(fixtureRoot: string, version: string, buildNum
   writeProgramVersion(path.join(fixtureRoot, "cli", "src", "index.ts"), version);
   writeSkillManifestVersion(
     path.join(fixtureRoot, "skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
+    version,
+  );
+  writeSkillManifestVersion(
+    path.join(fixtureRoot, "skills", "skillkit-guide", "SKILL.md"),
     version,
   );
   writeChartVersions(path.join(fixtureRoot, "charts", "skills-registry", "Chart.yaml"), version);
@@ -296,6 +305,7 @@ function makeVersionSyncFixture(): string {
     path.join("cli", "src"),
     path.join("charts", "skills-registry"),
     path.join("skills.local", "skillkit-update-protocol-guide"),
+    path.join("skills", "skillkit-guide"),
   ]) {
     fs.mkdirSync(path.join(fixtureRoot, dir), { recursive: true });
   }
@@ -309,6 +319,7 @@ function makeVersionSyncFixture(): string {
     path.join("cli", "src", "index.ts"),
     path.join("charts", "skills-registry", "Chart.yaml"),
     path.join("skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
+    path.join("skills", "skillkit-guide", "SKILL.md"),
   ];
 
   for (const relativePath of filesToCopy) {
@@ -387,6 +398,10 @@ describe("version consistency across manifests", () => {
 
   it("skills.local skill manifest version matches VERSION", () => {
     expect(readSkillManifestVersion(LOCAL_SKILL_MANIFEST)).toBe(readVersion());
+  });
+
+  it("skills/skillkit-guide skill manifest version matches VERSION", () => {
+    expect(readSkillManifestVersion(GUIDE_SKILL_MANIFEST)).toBe(readVersion());
   });
 
   it("Chart.yaml version is a valid release or dev version", () => {

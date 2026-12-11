@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # CLI sandbox: builds the CLI, starts a local registry, seeds it with all publishable
-# skills from skills/, and drops into a Docker container where skillkit is installed
-# globally with both skills/ and skills.local/ accessible for local registry flows.
+# skills, and drops into a Docker container where skillkit is installed globally with
+# the skills directory and skills.local/ accessible for local registry flows.
+#
+# Skills are authored in a separate repository (dev-skills); set SKILLS_DIR to a
+# checkout of that repository to seed the sandbox registry from it.
 #
 # Modes:
 #   default  — backend runs as a local Node.js process on the host (fast, no K8s)
@@ -21,6 +24,9 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SANDBOX_PORT=13000
 SANDBOX_TOKEN="sandbox-dev-token"
+# Skills source directory: defaults to the in-repo skills/ directory (absent in this
+# repository) and can point at an external skills repository checkout.
+SKILLS_DIR="${SKILLS_DIR:-$REPO_ROOT/skills}"
 BUILD=true
 KIND_MODE=false
 CN_MODE=false
@@ -425,39 +431,38 @@ run_kind_registry() {
   echo "  ✓ Kubeconfig exported to $KUBECONFIG_TMP"
 }
 
-# --- seed_skills: upload all non-draft skills from skills/ ---
+# --- seed_skills: publish all non-draft skills from $SKILLS_DIR ---
 seed_skills() {
-  local skills_dir="$REPO_ROOT/skills"
-  [[ -d "$skills_dir" ]] || return 0
+  local skills_dir="$SKILLS_DIR"
+  if [[ ! -d "$skills_dir" ]]; then
+    echo "  ↷ No skills directory at $skills_dir — skipping seeding"
+    echo "    (set SKILLS_DIR=<path to a skills repo checkout> to seed the registry)"
+    return 0
+  fi
 
-  echo "▶ Seeding publishable skills from skills/..."
+  echo "▶ Seeding publishable skills from $skills_dir..."
   local count=0
 
   while IFS= read -r manifest; do
     local skilldir
     skilldir=$(dirname "$manifest")
 
-    # Skip draft skills (draft: true in skill.json)
-    if node -e \
-      "process.exitCode = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).draft===true?0:1;" \
-      -- "$manifest" 2>/dev/null; then
-      local dname
-      dname=$(basename "$skilldir")
-      echo "  ↷ Skipping $dname (draft)"
+    local name
+    name=$(sed -n 's/^name:[[:space:]]*//p' "$manifest" | head -n1 | tr -d '"')
+    name="${name:-$(basename "$skilldir")}"
+
+    # Skip draft skills (metadata.draft: true in the SKILL.md frontmatter)
+    if awk '/^---$/{n++} n==1 && /^[[:space:]]+draft:[[:space:]]*true/{found=1} END{exit !found}' "$manifest"; then
+      echo "  ↷ Skipping $name (draft)"
       continue
     fi
 
-    local name
-    name=$(node -e \
-      "process.stdout.write(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).name||'unknown');" \
-      -- "$manifest" 2>/dev/null || echo "unknown")
-
     SKILLKIT_TOKEN="$SANDBOX_TOKEN" \
       SKILLKIT_REGISTRY="http://localhost:$SANDBOX_PORT" \
-      node "$REPO_ROOT/cli/bin/skillkit.js" upload "$skilldir" > /dev/null 2>&1 || true
+      node "$REPO_ROOT/cli/bin/skillkit.js" publish "$skilldir" > /dev/null 2>&1 || true
     echo "  ✓ $name"
     count=$((count + 1))
-  done < <(find "$skills_dir" -mindepth 3 -maxdepth 3 -name "skill.json" | sort)
+  done < <(find "$skills_dir" -mindepth 3 -maxdepth 3 -name "SKILL.md" | sort)
 
   echo "  Seeded $count skill(s)."
 }
@@ -503,12 +508,13 @@ echo ""
 echo "▶ Entering sandbox (type 'exit' to quit)..."
 echo ""
 
-# Build volume list: always mount mock-skill fixture; add skills/ and skills.local/
-# when present so sandbox sessions can exercise publishable and local skill flows.
+# Build volume list: always mount mock-skill fixture; add the skills directory and
+# skills.local/ when present so sandbox sessions can exercise publishable and local
+# skill flows.
 DOCKER_VOLS=()
 DOCKER_VOLS+=("--volume" "$REPO_ROOT/tests/fixtures/mock-skill:/fixtures/mock-skill:ro")
-if [[ -d "$REPO_ROOT/skills" ]]; then
-  DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills:/workspace/skills:ro")
+if [[ -d "$SKILLS_DIR" ]]; then
+  DOCKER_VOLS+=("--volume" "$SKILLS_DIR:/workspace/skills:ro")
 fi
 if [[ -d "$REPO_ROOT/skills.local" ]]; then
   DOCKER_VOLS+=("--volume" "$REPO_ROOT/skills.local:/workspace/skills.local:ro")

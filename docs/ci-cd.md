@@ -113,8 +113,9 @@ Jobs:
 - `docker`: build and push `ghcr.io/zlink-cloudtech/skills-registry:<version>` and `:latest`
 - `npm`: build and publish `@zlink-cloudtech/skillkit` to npmjs.com and create (or update) the GitHub Release
 - `helm`: lint, package, and push the Helm chart to OCI
+- `skills`: build the CLI, then `scripts/publish-skills.sh` publishes every `skills/<name>/` to the skillkit registry (secrets `SKILLKIT_REGISTRY` and `SKILLKIT_TOKEN`; publishing is skipped when the token is empty)
 
-The three publish jobs run in parallel, all gated on `verify`, and all build from the verified tag ref rather than from a branch.
+The publish jobs run in parallel, all gated on `verify`, and all build from the verified tag ref rather than from a branch.
 
 Guarantees:
 

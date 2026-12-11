@@ -1,7 +1,7 @@
 {
   "name": "agent-skills",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.9.2",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
@@ -16,8 +16,6 @@
     "version:check": "bash scripts/version.sh check",
     "version:verify-tag": "bash scripts/version.sh verify-tag",
     "setup-hooks": "bash scripts/setup-hooks.sh",
-    "push-skills": "node scripts/push-skills.js",
-    "push-skills:dry-run": "node scripts/push-skills.js --dry-run",
     "brand:active": "npx tsx scripts/brand-active.ts",
     "brand:apply": "npx tsx scripts/brand-apply.ts",
     "brand:preview": "npx tsx scripts/brand-preview.ts",

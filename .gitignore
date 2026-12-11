@@ -11,9 +11,6 @@
 /.claude
 /.superpowers
 
-# skills test
-skills/local/
-
 # Dependencies
 node_modules/
 pnpm-debug.log*

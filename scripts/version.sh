@@ -9,6 +9,7 @@ BACKEND_PKG="$REPO_ROOT/backend/package.json"
 CLI_PKG="$REPO_ROOT/cli/package.json"
 CLI_INDEX="$REPO_ROOT/cli/src/index.ts"
 LOCAL_SKILL_MANIFEST="$REPO_ROOT/skills.local/skillkit-update-protocol-guide/SKILL.md"
+GUIDE_SKILL_MANIFEST="$REPO_ROOT/skills/skillkit-guide/SKILL.md"
 CHART_YAML="$REPO_ROOT/charts/skills-registry/Chart.yaml"
 RELEASE_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 DEV_RE='^[0-9]+\.[0-9]+\.[0-9]+-dev\.([0-9]+)-([0-9a-f]{8})$'
@@ -107,6 +108,7 @@ sync_manifests() {
   SYNC_CHART="$CHART_YAML" \
   SYNC_CLI_INDEX="$CLI_INDEX" \
   SYNC_LOCAL_SKILL_MANIFEST="$LOCAL_SKILL_MANIFEST" \
+  SYNC_GUIDE_SKILL_MANIFEST="$GUIDE_SKILL_MANIFEST" \
   node -e '
     const fs = require("fs");
     const version = process.env.SYNC_VERSION;
@@ -126,6 +128,12 @@ sync_manifests() {
       /^([ \t]+)version:\s*.*$/m,
       (_match, indent) => `${indent}version: ${version}`,
       "skills.local metadata.version",
+    );
+    replace(
+      process.env.SYNC_GUIDE_SKILL_MANIFEST,
+      /^([ \t]+)version:\s*.*$/m,
+      (_match, indent) => `${indent}version: ${version}`,
+      "skills/skillkit-guide metadata.version",
     );
   '
 
@@ -163,6 +171,7 @@ check_manifests() {
   check "cli/package.json" "$(read_json_version "$CLI_PKG")"
   check "cli/src/index.ts version" "$(read_cli_src_version "$CLI_INDEX")"
   check "skills.local SKILL.md version" "$(read_yaml_field "$LOCAL_SKILL_MANIFEST" version)"
+  check "skills/skillkit-guide SKILL.md version" "$(read_yaml_field "$GUIDE_SKILL_MANIFEST" version)"
   check "Chart.yaml version" "$(read_yaml_field "$CHART_YAML" version)"
   check "Chart.yaml appVersion" "$(read_yaml_field "$CHART_YAML" appVersion)"
   echo ""

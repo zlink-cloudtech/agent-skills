@@ -244,3 +244,43 @@ jobs:
       - name: Log out of registry
         if: always()
         run: docker logout ${{ env.HELM_REGISTRY }}
+
+  # Publishable skills (skills/<name>/SKILL.md). The guide follows VERSION, so the
+  # tag this job runs from already carries the version it publishes.
+  skills:
+    name: Publish Skills
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.verify.outputs.tag }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: "9"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check version consistency
+        run: bash scripts/version.sh check
+
+      - name: Build CLI
+        run: pnpm --filter=@zlink-cloudtech/skillkit build
+
+      - name: Publish every skill under skills/
+        env:
+          SKILLKIT_REGISTRY: ${{ secrets.SKILLKIT_REGISTRY }}
+          SKILLKIT_TOKEN: ${{ secrets.SKILLKIT_TOKEN }}
+        run: bash scripts/publish-skills.sh

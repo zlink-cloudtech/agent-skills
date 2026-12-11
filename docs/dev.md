@@ -85,13 +85,17 @@ agent-skills/
 │   ├── helpers/               # Test utilities and mock server
 │   └── integration/           # Integration test suites
 │
-├── skills/                    # Skills for external publishing (uploaded to registry)
-│   └── <author>/<name>/       # skill.json + SKILL.md + assets
+├── skills/skillkit-guide/     # CLI user guide skill (published as zlink-cloudtech/skillkit-guide)
 ├── skills.local/              # Internal project skills (not published to registry)
 │   └── <author>/<name>/       # Local-only skill definitions
 ├── charts/skills-registry/    # Helm chart for Kubernetes deployment
 └── docs/                      # Project documentation
 ```
+
+Most publishable skills are authored, validated and published from the separate `dev-skills`
+repository. Two skills live here because they document this codebase: `skills/skillkit-guide/`
+(the CLI guide, kept in step with the CLI) and `skills.local/skillkit-update-protocol-guide/`
+(the plugin authoring guide used by agents working in this repository).
 
 ---
 

@@ -183,22 +183,24 @@ describe("release.yml", () => {
   });
 
   describe("publish jobs", () => {
-    it("has docker, npm, and helm jobs", () => {
-      for (const name of ["docker", "npm", "helm"]) {
+    const PUBLISH_JOBS = ["docker", "npm", "helm", "skills"];
+
+    it("has docker, npm, helm and skills jobs", () => {
+      for (const name of PUBLISH_JOBS) {
         expect(jobOf(workflow, name)).toBeDefined();
       }
     });
 
-    it("all three run only after verify passes", () => {
-      for (const name of ["docker", "npm", "helm"]) {
+    it("all of them run only after verify passes", () => {
+      for (const name of PUBLISH_JOBS) {
         const needs = jobOf(workflow, name).needs;
         const needsList = Array.isArray(needs) ? needs : [needs];
         expect(needsList).toContain("verify");
       }
     });
 
-    it("all three build from the verified tag ref", () => {
-      for (const name of ["docker", "npm", "helm"]) {
+    it("all of them build from the verified tag ref", () => {
+      for (const name of PUBLISH_JOBS) {
         const checkout = findStep(stepsOf(jobOf(workflow, name)), /checkout/i);
         expect(checkout).toBeDefined();
         const withParams = (checkout!.with ?? {}) as Record<string, string>;
@@ -206,9 +208,24 @@ describe("release.yml", () => {
       }
     });
 
-    it("all three publish the version resolved by verify", () => {
+    it("docker, npm and helm publish the version resolved by verify", () => {
       const source = fs.readFileSync(RELEASE_WORKFLOW, "utf8");
       expect(source).toContain("needs.verify.outputs.version");
+    });
+
+    it("skills publishes every skill under skills/ with the registry credentials", () => {
+      const skillsJob = jobOf(workflow, "skills");
+      const publishStep = findStep(stepsOf(skillsJob), /publish every skill/i);
+      expect(publishStep).toBeDefined();
+      expect(String(publishStep!.run ?? "")).toContain("scripts/publish-skills.sh");
+      const env = (publishStep!.env ?? {}) as Record<string, string>;
+      expect(Object.keys(env)).toEqual(
+        expect.arrayContaining(["SKILLKIT_REGISTRY", "SKILLKIT_TOKEN"]),
+      );
+      const buildStep = findStep(stepsOf(skillsJob), /build cli/i);
+      expect(buildStep).toBeDefined();
+      const checkStep = findStep(stepsOf(skillsJob), /version/i);
+      expect(String(checkStep!.run ?? "")).toContain("version.sh check");
     });
   });
 
@@ -380,6 +397,7 @@ describe("version.sh verify-tag", () => {
       path.join("cli", "src"),
       path.join("charts", "skills-registry"),
       path.join("skills.local", "skillkit-update-protocol-guide"),
+      path.join("skills", "skillkit-guide"),
     ]) {
       fs.mkdirSync(path.join(root, dir), { recursive: true });
     }
@@ -392,6 +410,7 @@ describe("version.sh verify-tag", () => {
       path.join("cli", "src", "index.ts"),
       path.join("charts", "skills-registry", "Chart.yaml"),
       path.join("skills.local", "skillkit-update-protocol-guide", "SKILL.md"),
+      path.join("skills", "skillkit-guide", "SKILL.md"),
     ]) {
       fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(root, rel));
     }
