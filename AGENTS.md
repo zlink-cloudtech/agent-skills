@@ -61,6 +61,9 @@ agent-skills/
 │       ├── lib/               # Shared utilities (no Commander dependencies)
 │       └── types/
 │
+├── skills/skillkit-guide/     # CLI user guide, published as zlink-cloudtech/skillkit-guide
+│   └── references/            # cli-commands.md, configuration.md, sync-yaml.md
+│
 ├── skills.local/              # Project-internal skills (not published to the registry)
 │   └── <skill-name>/          # SKILL.md (with frontmatter) + assets; used by agents working on this repo
 │
@@ -74,11 +77,12 @@ agent-skills/
     └── integration/
 ```
 
-> **Skill content lives in a separate repository.** Publishable skills (`skills/<organization>/<name>/`)
-> are authored, validated and published from the `dev-skills` repository, which owns the authoring
-> gates, the version-bump policy and the `push-skills` batch publisher. This repository keeps only
-> `skills.local/` — the skills used by agents working on this codebase — and the platform code that
-> downloads, packages and serves skill packages.
+> **Skill content mostly lives in a separate repository.** Publishable skills are authored,
+> validated and published from the `dev-skills` repository, which owns the authoring gates, the
+> version-bump policy and the `push-skills` batch publisher. Two skills stay here because they
+> document this codebase: `skills/skillkit-guide/` (the CLI guide, must change with the CLI in the
+> same commit) and `skills.local/skillkit-update-protocol-guide/` (the plugin authoring guide, used
+> by agents working on this repository and not published to the registry).
 
 ---
 
@@ -342,11 +346,11 @@ commit**. The three sources of truth are:
 Always add or update the corresponding test in `tests/integration/completion.test.ts`
 to assert the new flag/command is present in all affected shell scripts.
 
-**IMPORTANT — skillkit-guide skill sync rule:** the CLI guide skill lives in the separate
-`dev-skills` repository (`skills/zlink-cloudtech/skillkit-guide/`), because publishable skills are
-authored there. Whenever a CLI command, subcommand option, config field, or environment variable is
-**added, removed, or renamed** here, that skill must be updated in a companion `dev-skills` change —
-it can no longer ride in the same commit, so land both changes together:
+**IMPORTANT — skillkit-guide skill sync rule:** `skills/skillkit-guide/` contains user-facing
+documentation for the CLI in skill form and stays in this repository so it changes together with
+the CLI. Whenever a CLI command, subcommand option, config field, or environment variable is
+**added, removed, or renamed**, the following files in that skill **must be updated in the same
+commit**:
 
 | Change | What to update in `skillkit-guide/` |
 |--------|-------------------------------------|

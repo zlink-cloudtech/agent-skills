@@ -27,6 +27,10 @@ fields:
       - ".specify/memory/system-map.md"
       - ".specify/memory/constitution.md"
       - "cli/src/commands/init.ts"
+      - "skills/skillkit-guide/SKILL.md"
+      - "skills/skillkit-guide/references/cli-commands.md"
+      - "skills/skillkit-guide/references/configuration.md"
+      - "skills/skillkit-guide/references/sync-yaml.md"
       - "AGENTS.md"
 
   - field: project_name

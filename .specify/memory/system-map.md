@@ -167,6 +167,7 @@ Add rows that are relevant; remove or leave empty categories that don't apply.
 |--------|----------|-------------|
 | Skill Authoring | `dev-skills` repository (`AGENTS.md`) | Canonical skill manifest format, authoring gates, version-bump and publishing rules |
 | Published Skills | `dev-skills` repository (`skills/<organization>/<name>/`) | Skills published to the registry (moved out of this repository) |
+| CLI User Guide | `skills/skillkit-guide/SKILL.md` | skillkit CLI commands, configuration and sync format in skill form; updated with the CLI in the same commit |
 
 ---
 
