@@ -38,11 +38,11 @@ These fields must be present; applying a profile without them results in a valid
 | Field | Example value | What it controls / Where it appears |
 |-------|---------------|--------------------------------------|
 | `org_name` | `my-company` | Organisation slug (lowercase). Appears in `package.json` name fields, Dockerfile labels, CI workflow names, the Helm chart, and internal documentation references. |
-| `project_name` | `My Skills Platform` | Human-readable product name. Appears in `README.md` headings, `AGENTS.md`, `docs/quickstart.md`, `docs/configuration.md`, and the project constitution. |
+| `project_name` | `My Skills Platform` | Human-readable product name. Appears in `README.md` headings, `AGENTS.md`, `docs/quickstart.md`, and `docs/configuration.md`. |
 | `npm_scope` | `@my-company` | NPM scope prefix. Applies to all three published packages and to CI publish workflows. |
 | `npm_cli_package` | `@my-company/skillkit` | Full NPM package name for the CLI tool. Referenced in `README.md` install instructions, `AGENTS.md`, `docs/quickstart.md`, and CI publish configuration. |
 | `npm_registry_package` | `@my-company/skills-registry` | Full NPM package name for the backend registry. Referenced in the Dockerfile, CI workflows, and release documentation. |
-| `npm_tests_package` | `@my-company/skillkit-tests` | Full NPM package name for the integration test suite. Referenced in workspace `package.json` and the system map. |
+| `npm_tests_package` | `@my-company/skillkit-tests` | Full NPM package name for the integration test suite. Referenced in workspace `package.json`. |
 | `repo_url` | `https://github.com/my-company/agent-skills` | Source repository URL. Appears in `README.md` links, `AGENTS.md`, `docs/quickstart.md`, and the Helm chart metadata. |
 | `docker_image` | `ghcr.io/my-company/skills-registry` | Docker image reference. Used in `README.md` pull instructions, CI publish workflow, and the Helm chart `values.yaml`. |
 

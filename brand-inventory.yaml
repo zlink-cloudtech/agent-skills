@@ -25,8 +25,6 @@ fields:
       - ".github/workflows/release.yml"
       - "charts/skills-registry/Chart.yaml"
       - "charts/skills-registry/values.yaml"
-      - ".specify/memory/system-map.md"
-      - ".specify/memory/constitution.md"
       - "cli/src/commands/init.ts"
       - "skills/skillkit-guide/SKILL.md"
       - "skills.local/skillkit-update-protocol-guide/SKILL.md"
@@ -42,8 +40,6 @@ fields:
       - "docs/quickstart.md"
       - "docs/configuration.md"
       - "cli/src/lib/interactive-flow.ts"
-      - ".specify/memory/system-map.md"
-      - ".specify/memory/constitution.md"
 
   - field: npm_scope
     files:
@@ -54,7 +50,6 @@ fields:
       - ".github/workflows/release.yml"
       - "docs/ci-cd.md"
       - "docs/scripts/push-skills.md"
-      - ".specify/memory/constitution.md"
       - "AGENTS.md"
       - "cli/.npmrc"
       - "sandbox/sandbox.sh"
@@ -71,7 +66,6 @@ fields:
       - "docs/scripts/push-skills.md"
       - "scripts/push-skills.js"
       - ".github/workflows/release.yml"
-      - ".specify/memory/constitution.md"
       - "cli/src/lib/update-checker-npm-registry.ts"
       - "cli/src/lib/update-notifier.ts"
       - "cli/src/lib/update-checker-plugin.ts"
@@ -84,13 +78,11 @@ fields:
       - ".github/workflows/ci.yml"
       - ".github/workflows/release.yml"
       - "docs/ci-cd.md"
-      - ".specify/memory/system-map.md"
 
   - field: npm_tests_package
     files:
       - "package.json"
       - "tests/package.json"
-      - ".specify/memory/system-map.md"
 
   - field: repo_url
     files:

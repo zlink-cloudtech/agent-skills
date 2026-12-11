@@ -307,7 +307,3 @@ Copyright (c) 2026 zlink-cloudtech
 - 🚀 **[CI/CD Workflows](./docs/ci-cd.md)** — GitHub Actions, automated testing, and npm publishing
 - 🏗️ **[Architecture](./docs/architecture.md)** — System design, C4 diagrams
 - 🎯 **[Technical Reference](./AGENTS.md)** — Conventions, skill manifest format, API details
-
-### Specifications
-- 📋 **[Feature Specs](./specs/001-skills-platform/spec.md)** — Feature requirements
-- 📋 **[Implementation Plan](./specs/001-skills-platform/plan.md)** — Development roadmap
