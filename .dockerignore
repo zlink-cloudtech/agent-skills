@@ -5,9 +5,7 @@
 .git/
 .gitignore
 
-# AI / spec-kit artefacts (not needed in the image)
-.specify/
-specs/
+# GitHub configuration (not needed in the image)
 .github/
 
 # Local skill packages (runtime data, not source code)

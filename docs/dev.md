@@ -215,5 +215,3 @@ backend/storage/skills/
 - 🏗️ **Architecture** — [architecture.md](./architecture.md) — System design and C4 diagrams
 - 📚 **API Reference** — [api-reference.md](./api-reference.md) — Complete endpoint documentation
 - ⚙️ **Configuration** — [configuration.md](./configuration.md) — Environment variables and setup
-- 📋 **Feature Specs** — [../specs/001-skills-platform/spec.md](../specs/001-skills-platform/spec.md) — Feature specifications
-- 📋 **Implementation Plan** — [../specs/001-skills-platform/plan.md](../specs/001-skills-platform/plan.md) — Development roadmap
