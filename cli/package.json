@@ -1,6 +1,6 @@
 {
   "name": "@zlink-cloudtech/skillkit",
-  "version": "1.9.3",
+  "version": "1.10.0",
   "description": "CLI tool for managing agent skills",
   "license": "MIT",
   "bin": {
