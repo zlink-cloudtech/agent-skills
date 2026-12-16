@@ -118,6 +118,25 @@ skillkit download anthropics/mcp-builder --force
 
 ---
 
+### Scripting with JSON Output
+
+Every command accepts `--output-format json`. stdout then contains exactly one JSON document and
+progress lines and warnings move to stderr, so the output can be piped straight into `jq`:
+
+```bash
+skillkit list --output-format json | jq -r '.data.skills[].name'
+skillkit download anthropics/mcp-builder --agent claude --output-format json
+```
+
+Success documents look like `{ "success": true, "command": "download", "data": { ... } }`;
+failures keep a non-zero exit code and look like
+`{ "success": false, "command": "download", "error": { "message": "...", "code": "not_found" } }`.
+
+JSON mode never prompts. `download` defaults to the `copilot` agent and project-local scope when
+no flag is passed, and commands that would ask for confirmation (`init` over an existing
+`SKILL.md`, `publish` of a `draft: true` skill) fail with an actionable error instead. See the
+`skillkit-guide` skill for the full per-command schema.
+
 ## For Teams (Batch Install)
 
 ### Create a project skill config

@@ -150,6 +150,23 @@ skillkit installed --agent claude
 skillkit installed --output ./path
 ```
 
+### Scripting with JSON Output
+
+Add `--output-format json` to any command when the output is consumed by a script. stdout carries
+a single JSON document (`{ "success": true, "command": ..., "data": ... }`), while progress lines
+and warnings go to stderr. Failures keep the non-zero exit code and use
+`{ "success": false, "error": { "message": ..., "code": ... } }`.
+
+```bash
+skillkit list --output-format json | jq -r '.data.skills[].name'
+skillkit download anthropics/mcp-builder --agent claude --output-format json
+```
+
+JSON mode never prompts: `download` defaults to the `copilot` agent and project-local scope, and
+commands that would ask for confirmation (`init` over an existing `SKILL.md`, `publish` of a draft
+skill) fail with an actionable error instead. See references/cli-commands.md for the full envelope
+and per-command `data` fields.
+
 ### Enable Shell Completion
 
 Enable tab-completion for all `skillkit` commands and options:

@@ -5,10 +5,22 @@ import type { Command } from "commander";
 import { resolveSkillsBase } from "../lib/agent-paths.js";
 import type { AgentName } from "../lib/agent-paths.js";
 import { readMeta } from "../lib/meta-store.js";
+import { addOutputFormatOption, Output } from "../lib/output.js";
+
+/** A single row in `skillkit installed` output (shared by text and JSON renderers). */
+interface InstalledRow {
+  name: string;
+  ref: string;
+  version: string;
+  installedAt: string;
+  source: "registry" | "local";
+  localPath: string | null;
+  missing: boolean;
+}
 
 /** skillkit installed [--agent copilot|claude|roo|costrict|hermes|dsh] [--output <path>] [--global] */
 export function registerInstalled(program: Command): void {
-  program
+  const command = program
     .command("installed")
     .description("List locally installed skills")
     .option(
@@ -17,8 +29,12 @@ export function registerInstalled(program: Command): void {
       "copilot",
     )
     .option("--output <path>", "custom skills path (overrides --agent)")
-    .option("--global", "list globally installed skills (home directory)")
-    .action(async (opts: { agent: string; output?: string; global?: boolean }) => {
+    .option("--global", "list globally installed skills (home directory)");
+  addOutputFormatOption(command);
+
+  command.action(
+    async (opts: { agent: string; output?: string; global?: boolean }, cmd: Command) => {
+      const out = new Output(cmd, "installed");
       try {
         const skillsBase = path.resolve(
           resolveSkillsBase({
@@ -31,77 +47,107 @@ export function registerInstalled(program: Command): void {
         const entries = Object.entries(store.skills);
 
         if (entries.length === 0) {
-          process.stdout.write("No skills installed.\n");
+          if (out.isJson) {
+            out.emit({
+              skillsBase,
+              agent: opts.agent,
+              output: opts.output ?? null,
+              global: opts.global === true,
+              skills: [],
+              missingLocal: [],
+            });
+          } else {
+            process.stdout.write("No skills installed.\n");
+          }
           return;
         }
 
-        const nameW = Math.max(4, ...entries.map(([n]) => n.length));
-        const verW = Math.max(7, ...entries.map(([, e]) => e.version.length));
-        const refW = Math.max(3, ...entries.map(([, e]) => e.ref.length));
-
-        const header =
-          "NAME".padEnd(nameW) +
-          "  " +
-          "VERSION".padEnd(verW) +
-          "  " +
-          "REF".padEnd(refW) +
-          "  " +
-          "INSTALLED AT" +
-          "  " +
-          "SOURCE";
-        const divider = "-".repeat(header.length);
-
-        process.stdout.write(header + "\n");
-        process.stdout.write(divider + "\n");
-
+        const rows: InstalledRow[] = [];
         const missingLocal: string[] = [];
 
         for (const [name, entry] of entries.sort(([a], [b]) => a.localeCompare(b))) {
-          let sourceCol = "";
-          if (entry.source === "local") {
+          const source = entry.source === "local" ? "local" : "registry";
+          let missing = false;
+          if (source === "local") {
             // Check if the local path still exists
             const localDir = path.resolve(process.cwd(), entry.localPath ?? "");
-            let exists = false;
             try {
               await fs.promises.access(localDir);
-              exists = true;
             } catch {
-              exists = false;
-            }
-
-            if (exists) {
-              sourceCol = chalk.cyan("[local]") + " " + (entry.localPath ?? "");
-            } else {
-              sourceCol =
-                chalk.cyan("[local]") +
-                " " +
-                (entry.localPath ?? "") +
-                " " +
-                chalk.red("[missing]");
+              missing = true;
               missingLocal.push(name);
             }
           }
+          rows.push({
+            name,
+            ref: entry.ref,
+            version: entry.version,
+            installedAt: entry.installedAt,
+            source,
+            localPath: entry.localPath ?? null,
+            missing,
+          });
+        }
 
-          const row =
-            name.padEnd(nameW) +
+        if (out.isJson) {
+          out.emit({
+            skillsBase,
+            agent: opts.agent,
+            output: opts.output ?? null,
+            global: opts.global === true,
+            skills: rows,
+            missingLocal,
+          });
+        } else {
+          const nameW = Math.max(4, ...rows.map((r) => r.name.length));
+          const verW = Math.max(7, ...rows.map((r) => r.version.length));
+          const refW = Math.max(3, ...rows.map((r) => r.ref.length));
+
+          const header =
+            "NAME".padEnd(nameW) +
             "  " +
-            entry.version.padEnd(verW) +
+            "VERSION".padEnd(verW) +
             "  " +
-            entry.ref.padEnd(refW) +
+            "REF".padEnd(refW) +
             "  " +
-            entry.installedAt +
-            (sourceCol ? "  " + sourceCol : "");
-          process.stdout.write(row + "\n");
+            "INSTALLED AT" +
+            "  " +
+            "SOURCE";
+          const divider = "-".repeat(header.length);
+
+          process.stdout.write(header + "\n");
+          process.stdout.write(divider + "\n");
+
+          for (const row of rows) {
+            let sourceCol = "";
+            if (row.source === "local") {
+              sourceCol = chalk.cyan("[local]") + " " + (row.localPath ?? "");
+              if (row.missing) {
+                sourceCol += " " + chalk.red("[missing]");
+              }
+            }
+
+            const line =
+              row.name.padEnd(nameW) +
+              "  " +
+              row.version.padEnd(verW) +
+              "  " +
+              row.ref.padEnd(refW) +
+              "  " +
+              row.installedAt +
+              (sourceCol ? "  " + sourceCol : "");
+            process.stdout.write(line + "\n");
+          }
         }
 
         if (missingLocal.length > 0) {
-          process.stderr.write(
+          out.warn(
             `Warning: ${missingLocal.length} local skill(s) have missing source directories: ${missingLocal.join(", ")}\n`,
           );
         }
       } catch (err) {
-        process.stderr.write(`Error: ${(err as Error).message}\n`);
-        process.exitCode = 1;
+        out.fail(`Error: ${(err as Error).message}`);
       }
-    });
+    },
+  );
 }

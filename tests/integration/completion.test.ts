@@ -128,6 +128,7 @@ describe("skillkit completion", () => {
       "--out",
       "--search",
       "--config",
+      "--output-format",
     ]) {
       expect(stdout).toContain(option);
     }
@@ -169,6 +170,8 @@ describe("skillkit completion", () => {
     expect(stdout).toContain("add");
     expect(stdout).toContain("pack");
     expect(stdout).toContain("--global");
+    expect(stdout).toContain("--output-format");
+    expect(stdout).toContain("text json");
     expect(stdout).toContain("--no-auth");
     expect(stdout).toContain("--out");
     expect(stdout).toContain("set-release-token");
@@ -180,5 +183,13 @@ describe("skillkit completion", () => {
     expect(stdout).toMatch(/add\)[\s\S]*?_skillkit_list_local_skills/);
     expect(stdout).toMatch(/show\)[\s\S]*?_skillkit_list_local_skills/);
     expect(stdout).toMatch(/unpublish\)[\s\S]*?--force/);
+  });
+
+  it("AC10: both shells complete the global --output-format option and its values", async () => {
+    for (const shell of ["bash", "zsh"]) {
+      const { stdout } = await runCompletion(["completion", shell]);
+      expect(stdout).toContain("--output-format");
+      expect(stdout).toContain("text json");
+    }
   });
 });

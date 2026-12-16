@@ -1,5 +1,82 @@
 # Skillkit CLI — Full Command Reference
 
+## Global options
+
+Every command accepts these options, both before and after the command name
+(`skillkit --output-format json list` and `skillkit list --output-format json`):
+
+| Flag | Description |
+|------|-------------|
+| `--output-format <format>` | `text` (default) or `json` |
+
+### JSON output (`--output-format json`)
+
+Use JSON output to drive `skillkit` from scripts. In JSON mode:
+
+- **stdout carries exactly one JSON document.** Progress lines, notices and warnings move to
+  stderr, so `skillkit ... --output-format json | jq` always works.
+- **Exit codes do not change.** A failed command still exits non-zero.
+- **Prompts never run.** `download` uses `copilot` as the agent and project-local scope unless
+  `--agent`, `--global` or `--output` is passed; `download` without a ref is an error.
+- **Confirmation prompts fail instead of hanging.** `init` on an existing `SKILL.md` needs
+  `--force`; `publish` refuses a `draft: true` skill (set `draft: false` first).
+- **Secrets are redacted.** `config show` prints `"<redacted>"` for token-like fields.
+
+Success document:
+
+```json
+{
+  "success": true,
+  "command": "list",
+  "data": { "skills": [], "registryError": false }
+}
+```
+
+Error document (also carries partial `data` when the command got that far):
+
+```json
+{
+  "success": false,
+  "command": "download",
+  "error": { "message": "Skill \"a/b\" not found in registry.", "code": "not_found" },
+  "data": { "...": "optional partial result" }
+}
+```
+
+`data` by command:
+
+| Command | `data` fields |
+|---------|---------------|
+| `list` | `skills[]` (`name`, `version`, `source`, `draft`, `downloads`, `localPath`), `registryError` |
+| `show` | `ref`, `local`, `registry` (`name`, `ref`, `author`, `description`, `homepage`, `tags`, `license`, `publishedAt`, `downloads`, `versions[]`, `skillMdPreview`) |
+| `installed` | `skillsBase`, `agent`, `output`, `global`, `skills[]` (`name`, `ref`, `version`, `installedAt`, `source`, `localPath`, `missing`), `missingLocal[]` |
+| `download` | `requested`, `ref`, `name`, `version`, `path`, `source`, `agent`, `global`, `installed`, `alreadyInstalled` |
+| `add` | `ref`, `config`, `configFileCreated`, `action`, `agent`, `installed` |
+| `sync` | `config`, `installed[]`, `failed[]`, `summary` |
+| `pack` | `path`, `name`, `namespace`, `version`, `sizeBytes` |
+| `publish` | `input`, `package` (`null` when a generated temporary package was removed), `packageCreated`, `draftPromoted`, `name`, `version`, `sha256` |
+| `unpublish` | `ref`, `author`, `name`, `version`, `unpublished` |
+| `init` | `path`, `skillMd`, `created`, `overwritten` |
+| `config set-*` | `configPath`, `key`, `value` (secrets are `"<redacted>"`) |
+| `config reset-update-cooldown` | `cachePath`, `reset` |
+| `config show` | `configPath`, `exists`, `config`, `parseError` |
+| `completion` | `shell`, `script` |
+
+Common `error.code` values include `not_found`, `version_not_found`, `interactive_not_supported`,
+`config_exists`, `file_exists`, `sync_failed`, `install_failed`, `invalid_value`, `invalid_ref`,
+`invalid_agent`, `no_token`, `confirmation_required` and `draft_confirmation_required`.
+
+```bash
+# Machine-readable listing
+skillkit list --output-format json | jq -r '.data.skills[].name'
+
+# Install and read the resolved version
+skillkit download anthropics/mcp-builder --agent claude --output-format json \
+  | jq -r '.data.version'
+```
+
+---
+
 ## `skillkit download <ref> [options]`
 
 Download and install a skill from the registry or from `skills.local/`.

@@ -9,6 +9,7 @@ import { installSkill } from "../lib/install-skill.js";
 import { installFromLocalSkillsDir } from "../lib/local-install.js";
 import { scanLocalSkills } from "../lib/local-scanner.js";
 import { parseLocalRef } from "../lib/local-ref.js";
+import { addOutputFormatOption, Output } from "../lib/output.js";
 
 interface SkillkitYaml {
   agent?: string;
@@ -20,6 +21,19 @@ interface NormalizedEntry {
   agent: AgentName;
   isLocal?: boolean;
   localName?: string;
+}
+
+/** Structured result of `skillkit sync`. */
+interface SyncResult {
+  config: string;
+  installed: Array<{
+    ref: string;
+    version: string;
+    source: "registry" | "local";
+    agent: AgentName;
+  }>;
+  failed: Array<{ ref: string; error: string }>;
+  summary: { installed: number; failed: number };
 }
 
 /** Parse and deduplicate .skillkit.yaml entries, normalizing each to { ref, agent }. */
@@ -91,113 +105,153 @@ export function registerSync(program: Command): void {
     .command("sync")
     .description("Install all skills declared in .skillkit.yaml")
     .option("--config <file>", "path to the config file", ".skillkit.yaml")
-    .option("--force", "overwrite existing skill installs")
-    .action(async (opts: { config: string; force?: boolean }) => {
-      const configPath = path.resolve(opts.config);
+    .option("--force", "overwrite existing skill installs");
+  addOutputFormatOption(sync);
 
-      let raw: string;
+  sync.action(async (opts: { config: string; force?: boolean }, cmd: Command) => {
+    const out = new Output(cmd, "sync");
+    const configPath = path.resolve(opts.config);
+
+    let raw: string;
+    try {
+      raw = await fs.promises.readFile(configPath, "utf8");
+    } catch {
+      out.fail(`Error: ${opts.config} not found — run 'skillkit sync init' to create one`, {
+        code: "config_not_found",
+      });
+      return;
+    }
+
+    let parsedYaml: SkillkitYaml;
+    try {
+      parsedYaml = yaml.load(raw) as SkillkitYaml;
+    } catch (err) {
+      out.fail(`Error parsing ${opts.config}: ${(err as Error).message}`, {
+        code: "config_parse_error",
+      });
+      return;
+    }
+
+    let entries: NormalizedEntry[];
+    try {
+      entries = normalizeEntries(parsedYaml);
+    } catch (err) {
+      out.fail(`Error: ${(err as Error).message}`, { code: "invalid_config" });
+      return;
+    }
+    const cliConfig = await readConfig();
+    const cwd = process.cwd();
+
+    const result: SyncResult = {
+      config: configPath,
+      installed: [],
+      failed: [],
+      summary: { installed: 0, failed: 0 },
+    };
+
+    for (const entry of entries) {
       try {
-        raw = await fs.promises.readFile(configPath, "utf8");
-      } catch {
-        process.stderr.write(
-          `Error: ${opts.config} not found — run 'skillkit sync init' to create one\n`,
-        );
-        process.exitCode = 1;
-        return;
-      }
-
-      let parsedYaml: SkillkitYaml;
-      try {
-        parsedYaml = yaml.load(raw) as SkillkitYaml;
-      } catch (err) {
-        process.stderr.write(`Error parsing ${opts.config}: ${(err as Error).message}\n`);
-        process.exitCode = 1;
-        return;
-      }
-
-      let entries: NormalizedEntry[];
-      try {
-        entries = normalizeEntries(parsedYaml);
-      } catch (err) {
-        process.stderr.write(`Error: ${(err as Error).message}\n`);
-        process.exitCode = 1;
-        return;
-      }
-      const cliConfig = await readConfig();
-      const cwd = process.cwd();
-
-      const successes: string[] = [];
-      const failures: Array<{ ref: string; error: string }> = [];
-
-      for (const entry of entries) {
-        try {
-          if (entry.isLocal && entry.localName) {
-            const localEntries = await scanLocalSkills(cwd);
-            const localEntry = localEntries.find((e) => e.dirName === entry.localName);
-            if (!localEntry) {
-              throw new Error(
-                `Local skill not found. Expected directory: skills.local/${entry.localName}/`,
-              );
-            }
-            const skillsBase = resolveSkillsBase({ agent: entry.agent });
-            await installFromLocalSkillsDir({
-              skillDir: path.resolve(cwd, localEntry.localPath),
-              destDir: path.join(skillsBase, entry.localName),
-              skillsBase,
-              dirName: entry.localName,
-              localPath: localEntry.localPath,
-              manifest: localEntry.manifest,
-              force: opts.force,
-            });
-            process.stdout.write(`✓ ${entry.ref}@${localEntry.manifest.version}\n`);
-          } else {
-            const resolvedVersion = await downloadSkill(
-              entry.ref,
-              entry.agent,
-              cliConfig,
-              opts.force,
+        if (entry.isLocal && entry.localName) {
+          const localEntries = await scanLocalSkills(cwd);
+          const localEntry = localEntries.find((e) => e.dirName === entry.localName);
+          if (!localEntry) {
+            throw new Error(
+              `Local skill not found. Expected directory: skills.local/${entry.localName}/`,
             );
-            process.stdout.write(`✓ ${entry.ref}@${resolvedVersion}\n`);
           }
-          successes.push(entry.ref);
-        } catch (err) {
-          const msg = (err as Error).message;
-          process.stdout.write(`✗ ${entry.ref}: ${msg}\n`);
-          failures.push({ ref: entry.ref, error: msg });
+          const skillsBase = resolveSkillsBase({ agent: entry.agent });
+          await installFromLocalSkillsDir({
+            skillDir: path.resolve(cwd, localEntry.localPath),
+            destDir: path.join(skillsBase, entry.localName),
+            skillsBase,
+            dirName: entry.localName,
+            localPath: localEntry.localPath,
+            manifest: localEntry.manifest,
+            force: opts.force,
+          });
+          out.info(`✓ ${entry.ref}@${localEntry.manifest.version}\n`);
+          result.installed.push({
+            ref: entry.ref,
+            version: localEntry.manifest.version,
+            source: "local",
+            agent: entry.agent,
+          });
+        } else {
+          const resolvedVersion = await downloadSkill(
+            entry.ref,
+            entry.agent,
+            cliConfig,
+            opts.force,
+          );
+          out.info(`✓ ${entry.ref}@${resolvedVersion}\n`);
+          result.installed.push({
+            ref: entry.ref,
+            version: resolvedVersion,
+            source: "registry",
+            agent: entry.agent,
+          });
         }
+      } catch (err) {
+        const msg = (err as Error).message;
+        out.info(`✗ ${entry.ref}: ${msg}\n`);
+        result.failed.push({ ref: entry.ref, error: msg });
       }
+    }
 
-      process.stdout.write(
-        `\nSync complete: ${successes.length} installed, ${failures.length} failed\n`,
+    result.summary.installed = result.installed.length;
+    result.summary.failed = result.failed.length;
+
+    const summaryLine = `\nSync complete: ${result.summary.installed} installed, ${result.summary.failed} failed\n`;
+    out.info(summaryLine);
+
+    if (result.failed.length > 0) {
+      out.fail(
+        `Sync complete: ${result.summary.installed} installed, ${result.summary.failed} failed`,
+        { code: "sync_failed", data: result },
       );
+    } else {
+      out.emit(result);
+    }
+  });
 
-      if (failures.length > 0) {
-        process.exitCode = 1;
-      }
-    });
-
-  sync
+  const init = sync
     .command("init")
     .description("Create a .skillkit.yaml template in the current directory")
-    .option("--force", "overwrite existing file")
-    .action(async (opts: { force?: boolean }, cmd) => {
-      const filePath = path.resolve(".skillkit.yaml");
-      // Commander v12 routes --force to the parent sync command when invoked as
-      // "sync init --force", so also check parent opts as a fallback.
-      const force = opts.force || (cmd.parent?.opts() as { force?: boolean })?.force;
+    .option("--force", "overwrite existing file");
+  addOutputFormatOption(init);
 
-      if (!force) {
-        try {
-          await fs.promises.access(filePath);
-          process.stderr.write("Error: .skillkit.yaml already exists — use --force to overwrite\n");
-          process.exitCode = 1;
-          return;
-        } catch {
-          // File doesn't exist — proceed
-        }
-      }
+  init.action(async (opts: { force?: boolean }, cmd: Command) => {
+    const out = new Output(cmd, "sync init");
+    const filePath = path.resolve(".skillkit.yaml");
+    // Commander v12 routes --force to the parent sync command when invoked as
+    // "sync init --force", so also check parent opts as a fallback.
+    const force = opts.force || (cmd.parent?.opts() as { force?: boolean })?.force;
 
+    let exists = false;
+    try {
+      await fs.promises.access(filePath);
+      exists = true;
+    } catch {
+      // File doesn't exist — proceed
+    }
+
+    if (exists && !force) {
+      out.fail("Error: .skillkit.yaml already exists — use --force to overwrite", {
+        code: "config_exists",
+      });
+      return;
+    }
+
+    try {
       await fs.promises.writeFile(filePath, SYNC_INIT_TEMPLATE, "utf8");
+    } catch (err) {
+      out.fail(`Error: ${(err as Error).message}`);
+      return;
+    }
+    if (out.isJson) {
+      out.emit({ path: filePath, created: true, overwritten: exists });
+    } else {
       process.stdout.write("✓ Created .skillkit.yaml\n");
-    });
+    }
+  });
 }
