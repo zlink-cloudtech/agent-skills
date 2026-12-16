@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { addOutputFormatOption, Output } from "../lib/output.js";
 
 const BASH_COMPLETION = `# bash completion for skillkit
 # Usage: source <(skillkit completion bash)
@@ -102,6 +103,10 @@ _skillkit_completion() {
           compopt -o filenames 2>/dev/null
           return 0
           ;;
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
         *)
           if [[ "\${cur}" != -* ]]; then
             local skills
@@ -109,7 +114,7 @@ _skillkit_completion() {
             COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
             return 0
           fi
-          local opts=$(_filter_used_options "--agent --output --global --force")
+          local opts=$(_filter_used_options "--agent --output --global --force --output-format")
           COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
           return 0
           ;;
@@ -117,7 +122,7 @@ _skillkit_completion() {
       ;;
     publish)
       if [[ "\${cur}" == -* ]]; then
-        local opts=$(_filter_used_options "--no-auth")
+        local opts=$(_filter_used_options "--no-auth --output-format")
         COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
       else
         COMPREPLY=($(compgen -f -d -- "\${cur}"))
@@ -132,9 +137,13 @@ _skillkit_completion() {
           compopt -o filenames 2>/dev/null
           return 0
           ;;
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
       esac
       if [[ "\${cur}" == -* ]]; then
-        local opts=$(_filter_used_options "--out -o")
+        local opts=$(_filter_used_options "--out -o --output-format")
         COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
       else
         COMPREPLY=($(compgen -d -- "\${cur}"))
@@ -143,7 +152,13 @@ _skillkit_completion() {
       return 0
       ;;
     list)
-      COMPREPLY=($(compgen -W "--search" -- "\${cur}"))
+      case "\${prev}" in
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      COMPREPLY=($(compgen -W "--search --output-format" -- "\${cur}"))
       return 0
       ;;
     show)
@@ -153,10 +168,18 @@ _skillkit_completion() {
         COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
         return 0
       fi
+      case "\${prev}" in
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      COMPREPLY=($(compgen -W "--output-format" -- "\${cur}"))
+      return 0
       ;;
     init)
       if [[ "\${cur}" == -* ]]; then
-        local opts=$(_filter_used_options "--force")
+        local opts=$(_filter_used_options "--force --output-format")
         COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
         return 0
       fi
@@ -165,6 +188,14 @@ _skillkit_completion() {
       return 0
       ;;
     config)
+      if [[ "\${prev}" == "--output-format" ]]; then
+        COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+        return 0
+      fi
+      if [[ "\${cur}" == -* ]]; then
+        COMPREPLY=($(compgen -W "--output-format" -- "\${cur}"))
+        return 0
+      fi
       if [[ \${COMP_CWORD} -eq 2 ]]; then
         COMPREPLY=($(compgen -W "set-token set-registry set-release-token set-update-check set-update-protocol set-update-cooldown set-cooldown-threshold set-cooldown-duration reset-update-cooldown show" -- "\${cur}"))
         return 0
@@ -194,6 +225,10 @@ _skillkit_completion() {
           COMPREPLY=($(compgen -f -- "\${cur}"))
           return 0
           ;;
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
         *)
           if [[ "\${cur}" != -* ]]; then
             local skills
@@ -201,7 +236,7 @@ _skillkit_completion() {
             COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
             return 0
           fi
-          local opts=$(_filter_used_options "--agent --config")
+          local opts=$(_filter_used_options "--agent --config --output-format")
           COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
           return 0
           ;;
@@ -217,8 +252,16 @@ _skillkit_completion() {
           COMPREPLY=($(compgen -f -- "\${cur}"))
           return 0
           ;;
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
         *)
-          local opts=$(_filter_used_options "--config --force")
+          if [[ "\${COMP_WORDS[1]}" == "sync" && "\${COMP_WORDS[2]}" == "init" ]]; then
+            local opts=$(_filter_used_options "--force --output-format")
+          else
+            local opts=$(_filter_used_options "--config --force --output-format")
+          fi
           COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
           return 0
           ;;
@@ -235,15 +278,29 @@ _skillkit_completion() {
           compopt -o filenames 2>/dev/null
           return 0
           ;;
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
         *)
-          local opts=$(_filter_used_options "--agent --output --global")
+          local opts=$(_filter_used_options "--agent --output --global --output-format")
           COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
           return 0
           ;;
       esac
       ;;
     completion)
-      COMPREPLY=($(compgen -W "bash zsh" -- "\${cur}"))
+      case "\${prev}" in
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      if [[ "\${cur}" == -* ]]; then
+        COMPREPLY=($(compgen -W "--output-format" -- "\${cur}"))
+      else
+        COMPREPLY=($(compgen -W "bash zsh" -- "\${cur}"))
+      fi
       return 0
       ;;
     unpublish)
@@ -253,7 +310,13 @@ _skillkit_completion() {
         COMPREPLY=($(compgen -W "\${skills}" -- "\${cur}"))
         return 0
       fi
-      local opts=$(_filter_used_options "--force")
+      case "\${prev}" in
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      local opts=$(_filter_used_options "--force --output-format")
       COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
       return 0
       ;;
@@ -344,6 +407,7 @@ _skillkit() {
             '--output[custom install path]:directory:_directories'
             '--global[install to global home-directory path]'
             '--force[overwrite existing installation]'
+            '--output-format[output format]:format:(text json)'
           )
           _arguments "\${specs[@]}"
           ;;
@@ -351,6 +415,7 @@ _skillkit() {
           local -a specs
           specs=(
             '--no-auth[skip auth token requirement for local development]'
+            '--output-format[output format]:format:(text json)'
             '*:path:_files -/'
           )
           _arguments "\${specs[@]}"
@@ -360,26 +425,30 @@ _skillkit() {
           specs=(
             '--out[write package to an explicit path]:file:_files'
             '-o[write package to an explicit path]:file:_files'
+            '--output-format[output format]:format:(text json)'
             '*:directory:_directories'
           )
           _arguments "\${specs[@]}"
           ;;
         list)
-          _arguments '--search[filter by name or tag]:term'
+          _arguments '--search[filter by name or tag]:term' '--output-format[output format]:format:(text json)'
           ;;
         show)
-          _arguments '*:skill ref:_skillkit_refs'
+          _arguments '*:skill ref:_skillkit_refs' '--output-format[output format]:format:(text json)'
           ;;
         init)
           local -a specs
           specs=(
             '*:directory:_directories'
             '--force[overwrite existing SKILL.md without prompting]'
+            '--output-format[output format]:format:(text json)'
           )
           _arguments "\${specs[@]}"
           ;;
         config)
-          if (( CURRENT == 3 )) && [[ "$words[3]" != -* ]]; then
+          if [[ "$words[CURRENT]" == -* ]]; then
+            _arguments '--output-format[output format]:format:(text json)'
+          elif (( CURRENT == 3 )) && [[ "$words[3]" != -* ]]; then
             local -a subcommands
             subcommands=(
               'set-token:Save auth token to ~/.skillkitrc.json'
@@ -414,6 +483,7 @@ _skillkit() {
             '*:skill ref:_skillkit_refs'
             '--agent[per-skill agent override]:agent:(copilot claude roo costrict hermes dsh)'
             '--config[path to the config file]:file:_files'
+            '--output-format[output format]:format:(text json)'
           )
           _arguments "\${specs[@]}"
           ;;
@@ -423,12 +493,13 @@ _skillkit() {
             subcommands=('init:Create a .skillkit.yaml template in the current directory')
             _describe 'subcommand' subcommands
           elif [[ "$words[3]" == "init" ]]; then
-            _arguments '--force[overwrite existing file]'
+            _arguments '--force[overwrite existing file]' '--output-format[output format]:format:(text json)'
           else
             local -a specs
             specs=(
               '--config[path to the config file]:file:_files'
               '--force[overwrite existing skill installs]'
+              '--output-format[output format]:format:(text json)'
             )
             _arguments "\${specs[@]}"
           fi
@@ -439,19 +510,25 @@ _skillkit() {
             '--agent[target agent]:agent:(copilot claude roo costrict hermes dsh)'
             '--output[custom skills path]:directory:_directories'
             '--global[list globally installed skills]'
+            '--output-format[output format]:format:(text json)'
           )
           _arguments "\${specs[@]}"
           ;;
         completion)
-          local -a shells
-          shells=('bash:Bash completion script' 'zsh:Zsh completion script')
-          _describe 'shell' shells
+          if [[ "$words[CURRENT]" == -* ]]; then
+            _arguments '--output-format[output format]:format:(text json)'
+          else
+            local -a shells
+            shells=('bash:Bash completion script' 'zsh:Zsh completion script')
+            _describe 'shell' shells
+          fi
           ;;
         unpublish)
           local -a specs
           specs=(
             '*:skill ref:_skillkit_remote_refs'
             '--force[confirm unpublish]'
+            '--output-format[output format]:format:(text json)'
           )
           _arguments "\${specs[@]}"
           ;;
@@ -467,22 +544,31 @@ fi
 
 /** skillkit completion [shell] */
 export function registerCompletion(program: Command): void {
-  program
+  const command = program
     .command("completion [shell]")
-    .description("Output shell completion script")
-    .action((shell: string = "bash") => {
-      switch (shell.toLowerCase()) {
-        case "bash":
+    .description("Output shell completion script");
+  addOutputFormatOption(command);
+  command.action((shell: string = "bash", _options: unknown, cmd: Command) => {
+    const out = new Output(cmd, "completion");
+    switch (shell.toLowerCase()) {
+      case "bash":
+        if (out.isJson) {
+          out.emit({ shell: "bash", script: BASH_COMPLETION });
+        } else {
           process.stdout.write(BASH_COMPLETION);
-          break;
-        case "zsh":
+        }
+        break;
+      case "zsh":
+        if (out.isJson) {
+          out.emit({ shell: "zsh", script: ZSH_COMPLETION });
+        } else {
           process.stdout.write(ZSH_COMPLETION);
-          break;
-        default:
-          process.stderr.write(
-            `Error: unsupported shell '${shell}'. Supported shells: bash, zsh\n`,
-          );
-          process.exitCode = 1;
-      }
-    });
+        }
+        break;
+      default:
+        out.fail(`Error: unsupported shell '${shell}'. Supported shells: bash, zsh\n`, {
+          code: "unsupported_shell",
+        });
+    }
+  });
 }

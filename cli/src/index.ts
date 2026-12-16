@@ -11,6 +11,7 @@ import { registerAdd } from "./commands/add.js";
 import { registerUnpublish } from "./commands/unpublish.js";
 import { registerCompletion } from "./commands/completion.js";
 import { registerPack } from "./commands/pack.js";
+import { addOutputFormatOption } from "./lib/output.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
 import { checkForSkillUpdates } from "./lib/skill-update-checker.js";
 
@@ -21,6 +22,10 @@ import "./lib/update-checker-npm-registry.js";
 const program = new Command();
 
 program.name("skillkit").description("Agent skills package manager").version("1.10.0");
+
+// Global option: accepted before the subcommand (skillkit --output-format json list)
+// and, because every command registers it too, after it (skillkit list --output-format json).
+addOutputFormatOption(program);
 
 registerDownload(program);
 registerPublish(program);

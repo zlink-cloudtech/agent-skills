@@ -19,6 +19,7 @@ import { scanLocalSkills } from "../lib/local-scanner.js";
 import { parseLocalRef } from "../lib/local-ref.js";
 import { renderHeader } from "../lib/ascii-header.js";
 import { buildCatalogEntries } from "../lib/catalog.js";
+import { addOutputFormatOption, Output } from "../lib/output.js";
 import {
   readBrandName,
   readCliVersion,
@@ -39,6 +40,25 @@ type DownloadOpts = {
   global?: boolean;
 };
 
+/** Structured result of a non-interactive install. */
+interface DownloadResult {
+  /** Ref exactly as passed on the command line. */
+  requested: string;
+  /** Resolved ref: `author/name` for registry skills, the directory name for local skills. */
+  ref: string;
+  name: string;
+  version: string;
+  /** Absolute install directory. */
+  path: string;
+  source: "registry" | "local" | "file";
+  agent: AgentName;
+  global: boolean;
+  /** True when files were written during this run. */
+  installed: boolean;
+  /** True when the same version was already present and installation was skipped. */
+  alreadyInstalled: boolean;
+}
+
 function getQualifiedSkillRef(manifest: {
   name: string;
   author: string;
@@ -49,276 +69,406 @@ function getQualifiedSkillRef(manifest: {
 
 /** skillkit download [author/name[@version]] [--agent copilot|claude|roo|costrict|hermes|dsh] [--output <path>] [--global] [--force] */
 export function registerDownload(program: Command): void {
-  program
+  const command = program
     .command("download [ref]")
     .description("Download and install a skill (interactive mode when no ref given)")
     .option("--agent <name>", "target agent (copilot | claude | roo | costrict | hermes | dsh)")
     .option("--output <path>", "custom install path (overrides --agent)")
     .option("--global", "install to global home-directory path instead of project-local")
-    .option("--force", "overwrite existing installation")
-    .action(async (ref: string | undefined, opts: DownloadOpts, command: Command) => {
-      const globalOptionSource = command.getOptionValueSource("global");
-      const normalizedOpts: DownloadOpts = {
-        ...opts,
-        // Commander boolean flags default to false even when omitted; treat omitted as undefined
-        // so we can prompt the user to choose installation scope.
-        global: globalOptionSource === "cli" ? true : undefined,
-      };
+    .option("--force", "overwrite existing installation");
+  addOutputFormatOption(command);
 
-      if (!ref) {
-        await runInteractiveBranch(normalizedOpts);
+  command.action(async (ref: string | undefined, opts: DownloadOpts, cmd: Command) => {
+    const out = new Output(cmd, "download");
+    const globalOptionSource = cmd.getOptionValueSource("global");
+    const normalizedOpts: DownloadOpts = {
+      ...opts,
+      // Commander boolean flags default to false even when omitted; treat omitted as undefined
+      // so we can prompt the user to choose installation scope.
+      global: globalOptionSource === "cli" ? true : undefined,
+    };
+
+    if (!ref) {
+      if (out.isJson) {
+        out.fail(
+          "Error: interactive mode is not available with --output-format json; pass a skill ref",
+          { code: "interactive_not_supported" },
+        );
         return;
       }
-      try {
-        // If no --agent specified, prompt interactively before proceeding
-        const agentName: AgentName = normalizedOpts.agent
-          ? (normalizedOpts.agent as AgentName)
+      await runInteractiveBranch(normalizedOpts);
+      return;
+    }
+    try {
+      // JSON mode never prompts: fall back to the documented defaults.
+      const agentName: AgentName = normalizedOpts.agent
+        ? (normalizedOpts.agent as AgentName)
+        : out.isJson
+          ? "copilot"
           : await runInteractiveAgentSelect({});
 
-        let resolvedGlobal = normalizedOpts.global;
-        if (!normalizedOpts.output) {
-          resolvedGlobal = await runInstallTypeSelect({ global: normalizedOpts.global });
-        }
+      let resolvedGlobal = normalizedOpts.global;
+      if (!normalizedOpts.output) {
+        // JSON mode without an explicit scope installs project-locally, the same
+        // default used by every other command that accepts --agent.
+        resolvedGlobal =
+          out.isJson && normalizedOpts.global === undefined
+            ? undefined
+            : await runInstallTypeSelect({ global: normalizedOpts.global });
+      }
 
-        const agentOpts = {
-          agent: agentName,
-          output: normalizedOpts.output,
-          global: resolvedGlobal,
-        };
-        const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
-        const cwd = process.cwd();
+      const agentOpts = {
+        agent: agentName,
+        output: normalizedOpts.output,
+        global: resolvedGlobal,
+      };
+      const skillsBase = path.resolve(resolveSkillsBase(agentOpts));
+      const cwd = process.cwd();
+      const force = normalizedOpts.force;
 
-        // ── skills.local/<name> branch: detect by dirName (FR-005, FR-006) ────
-        // Normalise "local:<name>" → bare name for the lookup below
-        const localParsed = parseLocalRef(ref);
-        const bareRef = localParsed ?? ref;
-        if (!ref.startsWith("file://") && (localParsed !== null || !ref.includes("/"))) {
-          // Could be a local skill dirName — check skills.local/ first
-          const localEntries = await scanLocalSkills(cwd);
-          const localEntry = localEntries.find((e) => e.dirName === bareRef);
-          if (localEntry) {
-            const skillDir = path.join(cwd, localEntry.localPath);
-            const installDir = path.join(skillsBase, localEntry.dirName);
+      // ── skills.local/<name> branch: detect by dirName (FR-005, FR-006) ────
+      // Normalise "local:<name>" → bare name for the lookup below
+      const localParsed = parseLocalRef(ref);
+      const bareRef = localParsed ?? ref;
+      if (!ref.startsWith("file://") && (localParsed !== null || !ref.includes("/"))) {
+        // Could be a local skill dirName — check skills.local/ first
+        const localEntries = await scanLocalSkills(cwd);
+        const localEntry = localEntries.find((e) => e.dirName === bareRef);
+        if (localEntry) {
+          const skillDir = path.join(cwd, localEntry.localPath);
+          const installDir = path.join(skillsBase, localEntry.dirName);
 
-            // Check if already installed (FR-005)
-            if (!opts.force) {
-              const store = await readMeta(skillsBase);
-              const existing = store.skills[localEntry.dirName];
-              if (existing) {
-                try {
-                  await fs.promises.access(installDir);
-                  process.stdout.write(
-                    `ℹ ${localEntry.dirName} is already installed — use --force to overwrite\n`,
-                  );
-                  return;
-                } catch {
-                  // Install dir missing — fall through to reinstall
-                }
-              }
-            }
-
-            // Print "Using local version" message (FR-006)
-            process.stdout.write(
-              `Using local version of "${localEntry.dirName}" from ${localEntry.localPath}\n`,
-            );
-
-            await installFromLocalSkillsDir({
-              skillDir,
-              destDir: installDir,
-              skillsBase,
-              dirName: localEntry.dirName,
-              localPath: localEntry.localPath,
-              manifest: localEntry.manifest as { name: string; version: string },
-              force: opts.force,
-            });
-
-            process.stdout.write(
-              `✓ Installed ${localEntry.dirName}@${localEntry.manifest.version} → ${installDir}\n`,
-            );
-            return;
-          }
-          // Not found locally — try registry (skills without author prefix)
-          // Fall through to registry path; let parseRef handle the error if needed
-          // Since a plain name without "/" is not a valid registry ref, show "not found" error
-          process.stderr.write(
-            `Local skill "${bareRef}" not found. Expected directory: skills.local/${bareRef}/\n`,
-          );
-          process.exitCode = 1;
-          return;
-        }
-
-        // ── Local install branch: ref begins with "file://" ───────────────────
-        if (ref.startsWith("file://")) {
-          const localPath = resolveLocalPath(ref);
-          const manifest = await readLocalManifest(localPath);
-          const skillName = skillShortName(manifest.name);
-          const installDir = path.join(skillsBase, skillName);
-
-          if (!opts.force) {
-            const installedVersion = await getInstalledVersion(skillsBase, skillName);
-            if (installedVersion === manifest.version) {
+          // Check if already installed (FR-005)
+          if (!force) {
+            const store = await readMeta(skillsBase);
+            const existing = store.skills[localEntry.dirName];
+            if (existing) {
               try {
                 await fs.promises.access(installDir);
-                // Already at same version — skip (same behaviour as registry path)
-                return;
-              } catch {
-                // Directory gone — fall through and reinstall
-              }
-            }
-          }
-
-          await installFromLocalPath({ localPath, installDir, skillsBase, manifest });
-          process.stdout.write(
-            `✓ Installed ${getQualifiedSkillRef(manifest)}@${manifest.version} → ${installDir}\n`,
-          );
-          return;
-        }
-
-        // ── Registry install branch ────────────────────────────────────────────
-        // Check skills.local/ for conflict even for author/name refs (FR-006)
-        let refName = ref;
-        if (ref.includes("/")) {
-          const [, namePart] = ref.split("/");
-          refName = namePart.split("@")[0];
-          const localEntries = await scanLocalSkills(cwd);
-          const localEntry = localEntries.find((e) => e.dirName === refName);
-          if (localEntry) {
-            process.stdout.write(
-              `Using local version of "${localEntry.dirName}" from ${localEntry.localPath}\n`,
-            );
-            const skillDir = path.join(cwd, localEntry.localPath);
-            const installDir = path.join(skillsBase, localEntry.dirName);
-
-            if (!opts.force) {
-              const store = await readMeta(skillsBase);
-              const existing = store.skills[localEntry.dirName];
-              if (existing) {
-                try {
-                  await fs.promises.access(installDir);
+                if (out.isJson) {
+                  out.emit({
+                    requested: ref,
+                    ref: localEntry.dirName,
+                    name: localEntry.dirName,
+                    version: localEntry.manifest.version,
+                    path: installDir,
+                    source: "local",
+                    agent: agentName,
+                    global: resolvedGlobal === true,
+                    installed: false,
+                    alreadyInstalled: true,
+                  } satisfies DownloadResult);
+                } else {
                   process.stdout.write(
                     `ℹ ${localEntry.dirName} is already installed — use --force to overwrite\n`,
                   );
-                  return;
-                } catch {
-                  // fall through
                 }
+                return;
+              } catch {
+                // Install dir missing — fall through to reinstall
               }
             }
+          }
 
-            await installFromLocalSkillsDir({
-              skillDir,
-              destDir: installDir,
-              skillsBase,
-              dirName: localEntry.dirName,
-              localPath: localEntry.localPath,
-              manifest: localEntry.manifest as { name: string; version: string },
-              force: opts.force,
-            });
+          // Print "Using local version" message (FR-006)
+          out.info(`Using local version of "${localEntry.dirName}" from ${localEntry.localPath}\n`);
+
+          await installFromLocalSkillsDir({
+            skillDir,
+            destDir: installDir,
+            skillsBase,
+            dirName: localEntry.dirName,
+            localPath: localEntry.localPath,
+            manifest: localEntry.manifest as { name: string; version: string },
+            force,
+          });
+
+          if (out.isJson) {
+            out.emit({
+              requested: ref,
+              ref: localEntry.dirName,
+              name: localEntry.dirName,
+              version: localEntry.manifest.version,
+              path: installDir,
+              source: "local",
+              agent: agentName,
+              global: resolvedGlobal === true,
+              installed: true,
+              alreadyInstalled: false,
+            } satisfies DownloadResult);
+          } else {
             process.stdout.write(
               `✓ Installed ${localEntry.dirName}@${localEntry.manifest.version} → ${installDir}\n`,
             );
-            return;
           }
+          return;
         }
-
-        const skillRef = parseRef(ref);
-        const config = await readConfig();
-        const client = new RegistryClient(config.registry, config.token || undefined);
-
-        const installDir = resolveSkillInstallDir(
-          skillRef.author,
-          skillRef.name,
-          skillsBase,
-          agentName,
+        // Not found locally — try registry (skills without author prefix)
+        // Fall through to registry path; let parseRef handle the error if needed
+        // Since a plain name without "/" is not a valid registry ref, show "not found" error
+        out.fail(
+          `Local skill "${bareRef}" not found. Expected directory: skills.local/${bareRef}/`,
+          {
+            code: "not_found",
+          },
         );
-        const metaKey = resolveMetaKey(skillRef.author, skillRef.name, agentName);
+        return;
+      }
 
-        // Resolve version: use specified or fetch latest
-        let resolvedVersion: string;
-        if (skillRef.version) {
-          resolvedVersion = skillRef.version;
-        } else {
-          let versions: { version: string }[];
-          try {
-            versions = await client.listVersions(skillRef.author, skillRef.name);
-          } catch {
-            // Network error — check if it's a local skill we missed (only-name ref)
-            if (!skillRef.author || skillRef.author === "unknown") {
-              process.stderr.write(
-                `Local skill "${ref}" not found. Expected directory: skills.local/${ref}/\n`,
-              );
-            } else {
-              process.stderr.write(
-                `Skill "${skillRef.author}/${skillRef.name}" not found in registry.\n`,
-              );
-            }
-            process.exitCode = 1;
-            return;
-          }
-          if (!versions.length) {
-            process.stderr.write(
-              `Skill "${skillRef.author}/${skillRef.name}" not found in registry.\n`,
-            );
-            process.exitCode = 1;
-            return;
-          }
-          resolvedVersion = versions[0].version;
-        }
+      // ── Local install branch: ref begins with "file://" ───────────────────
+      if (ref.startsWith("file://")) {
+        const localPath = resolveLocalPath(ref);
+        const manifest = await readLocalManifest(localPath);
+        const skillName = skillShortName(manifest.name);
+        const installDir = path.join(skillsBase, skillName);
+        const qualifiedRef = getQualifiedSkillRef(manifest);
 
-        // Skip if the same version is already installed AND the directory exists (unless --force)
-        if (!opts.force) {
-          const installedVersion = await getInstalledVersion(skillsBase, metaKey);
-          if (installedVersion === resolvedVersion) {
+        if (!force) {
+          const installedVersion = await getInstalledVersion(skillsBase, skillName);
+          if (installedVersion === manifest.version) {
             try {
               await fs.promises.access(installDir);
+              // Already at same version — skip (same behaviour as registry path)
+              if (out.isJson) {
+                out.emit({
+                  requested: ref,
+                  ref: qualifiedRef,
+                  name: skillName,
+                  version: manifest.version,
+                  path: installDir,
+                  source: "file",
+                  agent: agentName,
+                  global: resolvedGlobal === true,
+                  installed: false,
+                  alreadyInstalled: true,
+                } satisfies DownloadResult);
+              }
               return;
             } catch {
-              // Directory was manually deleted — fall through to re-download
+              // Directory gone — fall through and reinstall
             }
           }
         }
 
-        // Fetch version metadata (includes sha256 for integrity check)
-        let meta: { sha256: string };
-        try {
-          meta = await client.getVersion(skillRef.author, skillRef.name, resolvedVersion);
-        } catch (err) {
-          const msg = (err as Error).message;
-          if (/HTTP\s*404/.test(msg) && skillRef.version) {
-            // User specified a version that doesn't exist — show available ones
-            const available = await client
-              .listVersions(skillRef.author, skillRef.name)
-              .catch(() => []);
-            const vList = available.map((v) => v.version).join(", ");
-            throw new Error(
-              `Version "${resolvedVersion}" not found for ${skillRef.author}/${skillRef.name}.` +
-                (vList ? ` Available versions: ${vList}` : ""),
+        await installFromLocalPath({ localPath, installDir, skillsBase, manifest });
+        if (out.isJson) {
+          out.emit({
+            requested: ref,
+            ref: qualifiedRef,
+            name: skillName,
+            version: manifest.version,
+            path: installDir,
+            source: "file",
+            agent: agentName,
+            global: resolvedGlobal === true,
+            installed: true,
+            alreadyInstalled: false,
+          } satisfies DownloadResult);
+        } else {
+          process.stdout.write(`✓ Installed ${qualifiedRef}@${manifest.version} → ${installDir}\n`);
+        }
+        return;
+      }
+
+      // ── Registry install branch ────────────────────────────────────────────
+      // Check skills.local/ for conflict even for author/name refs (FR-006)
+      let refName = ref;
+      if (ref.includes("/")) {
+        const [, namePart] = ref.split("/");
+        refName = namePart.split("@")[0];
+        const localEntries = await scanLocalSkills(cwd);
+        const localEntry = localEntries.find((e) => e.dirName === refName);
+        if (localEntry) {
+          out.info(`Using local version of "${localEntry.dirName}" from ${localEntry.localPath}\n`);
+          const skillDir = path.join(cwd, localEntry.localPath);
+          const installDir = path.join(skillsBase, localEntry.dirName);
+
+          if (!force) {
+            const store = await readMeta(skillsBase);
+            const existing = store.skills[localEntry.dirName];
+            if (existing) {
+              try {
+                await fs.promises.access(installDir);
+                if (out.isJson) {
+                  out.emit({
+                    requested: ref,
+                    ref: localEntry.dirName,
+                    name: localEntry.dirName,
+                    version: localEntry.manifest.version,
+                    path: installDir,
+                    source: "local",
+                    agent: agentName,
+                    global: resolvedGlobal === true,
+                    installed: false,
+                    alreadyInstalled: true,
+                  } satisfies DownloadResult);
+                } else {
+                  process.stdout.write(
+                    `ℹ ${localEntry.dirName} is already installed — use --force to overwrite\n`,
+                  );
+                }
+                return;
+              } catch {
+                // fall through
+              }
+            }
+          }
+
+          await installFromLocalSkillsDir({
+            skillDir,
+            destDir: installDir,
+            skillsBase,
+            dirName: localEntry.dirName,
+            localPath: localEntry.localPath,
+            manifest: localEntry.manifest as { name: string; version: string },
+            force,
+          });
+          if (out.isJson) {
+            out.emit({
+              requested: ref,
+              ref: localEntry.dirName,
+              name: localEntry.dirName,
+              version: localEntry.manifest.version,
+              path: installDir,
+              source: "local",
+              agent: agentName,
+              global: resolvedGlobal === true,
+              installed: true,
+              alreadyInstalled: false,
+            } satisfies DownloadResult);
+          } else {
+            process.stdout.write(
+              `✓ Installed ${localEntry.dirName}@${localEntry.manifest.version} → ${installDir}\n`,
             );
           }
-          throw err;
+          return;
         }
+      }
 
-        // Download tarball, extract, and record installation
-        await downloadExtractRecord({
-          client,
-          author: skillRef.author,
+      const skillRef = parseRef(ref);
+      const config = await readConfig();
+      const client = new RegistryClient(config.registry, config.token || undefined);
+
+      const installDir = resolveSkillInstallDir(
+        skillRef.author,
+        skillRef.name,
+        skillsBase,
+        agentName,
+      );
+      const metaKey = resolveMetaKey(skillRef.author, skillRef.name, agentName);
+
+      // Resolve version: use specified or fetch latest
+      let resolvedVersion: string;
+      if (skillRef.version) {
+        resolvedVersion = skillRef.version;
+      } else {
+        let versions: { version: string }[];
+        try {
+          versions = await client.listVersions(skillRef.author, skillRef.name);
+        } catch {
+          // Network error — check if it's a local skill we missed (only-name ref)
+          if (!skillRef.author || skillRef.author === "unknown") {
+            out.fail(`Local skill "${ref}" not found. Expected directory: skills.local/${ref}/`, {
+              code: "not_found",
+            });
+          } else {
+            out.fail(`Skill "${skillRef.author}/${skillRef.name}" not found in registry.`, {
+              code: "not_found",
+            });
+          }
+          return;
+        }
+        if (!versions.length) {
+          out.fail(`Skill "${skillRef.author}/${skillRef.name}" not found in registry.`, {
+            code: "not_found",
+          });
+          return;
+        }
+        resolvedVersion = versions[0].version;
+      }
+
+      // Skip if the same version is already installed AND the directory exists (unless --force)
+      if (!force) {
+        const installedVersion = await getInstalledVersion(skillsBase, metaKey);
+        if (installedVersion === resolvedVersion) {
+          try {
+            await fs.promises.access(installDir);
+            if (out.isJson) {
+              out.emit({
+                requested: ref,
+                ref: `${skillRef.author}/${skillRef.name}`,
+                name: skillRef.name,
+                version: resolvedVersion,
+                path: installDir,
+                source: "registry",
+                agent: agentName,
+                global: resolvedGlobal === true,
+                installed: false,
+                alreadyInstalled: true,
+              } satisfies DownloadResult);
+            }
+            return;
+          } catch {
+            // Directory was manually deleted — fall through to re-download
+          }
+        }
+      }
+
+      // Fetch version metadata (includes sha256 for integrity check)
+      let meta: { sha256: string };
+      try {
+        meta = await client.getVersion(skillRef.author, skillRef.name, resolvedVersion);
+      } catch (err) {
+        const msg = (err as Error).message;
+        if (/HTTP\s*404/.test(msg) && skillRef.version) {
+          // User specified a version that doesn't exist — show available ones
+          const available = await client
+            .listVersions(skillRef.author, skillRef.name)
+            .catch(() => []);
+          const vList = available.map((v) => v.version).join(", ");
+          throw new Error(
+            `Version "${resolvedVersion}" not found for ${skillRef.author}/${skillRef.name}.` +
+              (vList ? ` Available versions: ${vList}` : ""),
+          );
+        }
+        throw err;
+      }
+
+      // Download tarball, extract, and record installation
+      await downloadExtractRecord({
+        client,
+        author: skillRef.author,
+        name: skillRef.name,
+        version: resolvedVersion,
+        sha256: meta.sha256,
+        installDir,
+        skillsBase,
+        ref: `${skillRef.author}/${skillRef.name}`,
+        agent: normalizedOpts.agent as AgentName | undefined,
+        metaKey,
+      });
+      if (out.isJson) {
+        out.emit({
+          requested: ref,
+          ref: `${skillRef.author}/${skillRef.name}`,
           name: skillRef.name,
           version: resolvedVersion,
-          sha256: meta.sha256,
-          installDir,
-          skillsBase,
-          ref: `${skillRef.author}/${skillRef.name}`,
-          agent: opts.agent as AgentName | undefined,
-          metaKey,
-        });
+          path: installDir,
+          source: "registry",
+          agent: agentName,
+          global: resolvedGlobal === true,
+          installed: true,
+          alreadyInstalled: false,
+        } satisfies DownloadResult);
+      } else {
         process.stdout.write(
           `✓ Installed ${skillRef.author}/${skillRef.name}@${resolvedVersion} → ${installDir}\n`,
         );
-      } catch (err) {
-        process.stderr.write(`Error: ${(err as Error).message}\n`);
-        process.exitCode = 1;
       }
-    });
+    } catch (err) {
+      out.fail(`Error: ${(err as Error).message}`);
+    }
+  });
 }
 
 /**
