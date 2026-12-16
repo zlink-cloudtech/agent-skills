@@ -282,6 +282,9 @@ skillkit completion bash > /etc/bash_completion.d/skillkit
 
 # Bash — current session / add to ~/.bashrc
 source <(skillkit completion bash)
+
+# Zsh — install into a directory on $fpath
+skillkit completion zsh > "${fpath[1]}/_skillkit"
 ```
 
 ### Scaffold a new skill

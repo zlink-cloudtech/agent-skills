@@ -79,12 +79,79 @@ describe("skillkit completion", () => {
     expect(withDefault).toBe(withBash);
   });
 
+  it("AC5: `completion zsh` outputs a zsh completion script", async () => {
+    const { stdout } = await runCompletion(["completion", "zsh"]);
+
+    expect(stdout).toContain("#compdef skillkit");
+    expect(stdout).toContain("_skillkit()");
+    expect(stdout).toContain("_arguments");
+    expect(stdout).toContain("_describe");
+  });
+
+  it("AC5b: zsh completion script includes all top-level commands and excludes legacy names", async () => {
+    const { stdout } = await runCompletion(["completion", "zsh"]);
+
+    const commands = [
+      "download",
+      "publish",
+      "pack",
+      "list",
+      "show",
+      "init",
+      "config",
+      "add",
+      "sync",
+      "installed",
+      "unpublish",
+      "completion",
+      "help",
+    ];
+    for (const cmd of commands) {
+      expect(stdout).toContain(cmd);
+    }
+    expect(stdout).not.toContain("upload");
+    expect(stdout).not.toContain("delete");
+  });
+
+  it("AC5c: zsh completion script includes agent values and command options", async () => {
+    const { stdout } = await runCompletion(["completion", "zsh"]);
+
+    for (const agent of ["copilot", "claude", "roo", "costrict", "hermes", "dsh"]) {
+      expect(stdout).toContain(agent);
+    }
+    for (const option of [
+      "--agent",
+      "--output",
+      "--global",
+      "--force",
+      "--no-auth",
+      "--out",
+      "--search",
+      "--config",
+    ]) {
+      expect(stdout).toContain(option);
+    }
+    expect(stdout).toContain("set-release-token");
+    expect(stdout).toContain("set-update-protocol");
+    expect(stdout).toContain("github-release");
+    expect(stdout).toContain("npm-registry");
+    expect(stdout).toContain("_values 'value' true false");
+    expect(stdout).toContain("'init:Create a .skillkit.yaml template");
+  });
+
+  it("AC5d: zsh completion lists bash and zsh shells and keeps parameter expansions", async () => {
+    const { stdout } = await runCompletion(["completion", "zsh"]);
+
+    expect(stdout).toContain("'bash:Bash completion script' 'zsh:Zsh completion script'");
+    expect(stdout).toContain('_arguments "${specs[@]}"');
+  });
+
   it("AC7: unsupported shell prints error and sets non-zero exit code", async () => {
     const { stderr } = await runCompletion(["completion", "csh"]);
 
     expect(stderr).toContain("unsupported shell");
     expect(stderr).toContain("csh");
-    expect(stderr).toContain("Supported shells: bash");
+    expect(stderr).toContain("Supported shells: bash, zsh");
     expect(process.exitCode).toBe(1);
   });
 

@@ -308,7 +308,7 @@ skillkit installed --agent claude
 Output a shell completion script that enables tab-completion for all `skillkit` commands and options.
 
 **Arguments:**
-- `[shell]` — `bash` (default), `zsh`, `fish`, or `powershell`
+- `[shell]` — `bash` (default) or `zsh`
 
 **Setup:**
 
@@ -317,10 +317,17 @@ Output a shell completion script that enables tab-completion for all `skillkit` 
 skillkit completion bash > /etc/bash_completion.d/skillkit
 # or inline (add to ~/.bashrc):
 source <(skillkit completion bash)
+
+# Zsh — install into a directory on $fpath
+skillkit completion zsh > "${fpath[1]}/_skillkit"
+# or load it for the current session:
+source <(skillkit completion zsh)
+compdef _skillkit skillkit
 ```
 
 **Notes:**
 - If no shell is specified, the bash script is output (default).
+- The zsh script uses `_arguments` and `_describe`, completes registry and `skills.local/` refs, and must be loaded as `_skillkit` (either on `$fpath` or via `compdef`).
 - On Windows, `npm install -g @zlink-cloudtech/skillkit` automatically appends the PowerShell loader to both the PS 7 (`PowerShell/profile.ps1`) and PS 5.1 (`WindowsPowerShell/profile.ps1`) `CurrentUserAllHosts` profile files — only if they do not already contain a `skillkit` entry.
 - Unsupported shell names print an error and exit with a non-zero status.
 

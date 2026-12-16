@@ -243,7 +243,7 @@ _skillkit_completion() {
       esac
       ;;
     completion)
-      COMPREPLY=($(compgen -W "bash" -- "\${cur}"))
+      COMPREPLY=($(compgen -W "bash zsh" -- "\${cur}"))
       return 0
       ;;
     unpublish)
@@ -262,18 +262,226 @@ _skillkit_completion() {
 
 complete -F _skillkit_completion skillkit
 `;
-/** skillkit completion [bash] */
+const ZSH_COMPLETION = `#compdef skillkit
+# zsh completion for skillkit
+# Install: skillkit completion zsh > "\${fpath[1]}/_skillkit"
+# Or for the current session:
+#   source <(skillkit completion zsh)
+#   compdef _skillkit skillkit
+
+_skillkit_registry_url() {
+  local registry="$SKILLKIT_REGISTRY"
+  if [[ -z "$registry" ]] && [[ -f ~/.skillkitrc.json ]]; then
+    if command -v jq &>/dev/null; then
+      registry=$(jq -r '.registry // empty' ~/.skillkitrc.json 2>/dev/null)
+    elif command -v python3 &>/dev/null; then
+      registry=$(python3 -c "import json; d=json.load(open('$HOME/.skillkitrc.json')); print(d.get('registry',''))" 2>/dev/null)
+    fi
+  fi
+  if [[ -z "$registry" ]]; then
+    registry="https://registry.skills.zlink.dev"
+  fi
+  print -r -- "$registry"
+}
+
+_skillkit_remote_refs() {
+  local -a refs
+  local registry
+  registry=$(_skillkit_registry_url)
+  if command -v jq &>/dev/null; then
+    refs=(\${(f)"$(curl -sf "$registry/skills" 2>/dev/null | jq -r '.[].name' 2>/dev/null)"})
+  elif command -v python3 &>/dev/null; then
+    refs=(\${(f)"$(curl -sf "$registry/skills" 2>/dev/null | python3 -c "import json,sys; [print(s['name']) for s in json.load(sys.stdin)]" 2>/dev/null)"})
+  fi
+  (( \${#refs[@]} )) && compadd -a refs
+}
+
+_skillkit_local_refs() {
+  local dir="./skills.local"
+  [[ -d "$dir" ]] || return 0
+  local -a refs
+  refs=(\${(f)"$(command ls -1 "$dir" 2>/dev/null | sed 's|^|local:|')"})
+  (( \${#refs[@]} )) && compadd -a refs
+}
+
+_skillkit_refs() {
+  _skillkit_remote_refs
+  _skillkit_local_refs
+}
+
+_skillkit() {
+  local state
+
+  _arguments '1: :->command' '*: :->args'
+
+  case $state in
+    command)
+      local -a commands
+      commands=(
+        'download:Download and install a skill'
+        'publish:Package and publish a skill to the registry'
+        'pack:Package a skill directory into a .skill archive'
+        'list:List available skills in the registry'
+        'show:Show metadata and version list for a skill'
+        'init:Scaffold a new skill directory with SKILL.md'
+        'config:Manage CLI configuration'
+        'add:Add a skill dependency to .skillkit.yaml'
+        'sync:Install all skills declared in .skillkit.yaml'
+        'installed:List locally installed skills'
+        'unpublish:Remove a specific published skill version'
+        'completion:Output shell completion script'
+        'help:Display help for command'
+      )
+      _describe 'command' commands
+      ;;
+    args)
+      case $words[2] in
+        download)
+          local -a specs
+          specs=(
+            '*:skill ref:_skillkit_refs'
+            '--agent[target agent]:agent:(copilot claude roo costrict hermes dsh)'
+            '--output[custom install path]:directory:_directories'
+            '--global[install to global home-directory path]'
+            '--force[overwrite existing installation]'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        publish)
+          local -a specs
+          specs=(
+            '--no-auth[skip auth token requirement for local development]'
+            '*:path:_files -/'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        pack)
+          local -a specs
+          specs=(
+            '--out[write package to an explicit path]:file:_files'
+            '-o[write package to an explicit path]:file:_files'
+            '*:directory:_directories'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        list)
+          _arguments '--search[filter by name or tag]:term'
+          ;;
+        show)
+          _arguments '*:skill ref:_skillkit_refs'
+          ;;
+        init)
+          local -a specs
+          specs=(
+            '*:directory:_directories'
+            '--force[overwrite existing SKILL.md without prompting]'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        config)
+          if (( CURRENT == 3 )) && [[ "$words[3]" != -* ]]; then
+            local -a subcommands
+            subcommands=(
+              'set-token:Save auth token to ~/.skillkitrc.json'
+              'set-registry:Save custom registry URL'
+              'set-release-token:Save GitHub Releases bearer token'
+              'set-update-check:Enable or disable automatic update checks'
+              'set-update-protocol:Set update-checker protocol'
+              'set-update-cooldown:Enable or disable the update cooldown gate'
+              'set-cooldown-threshold:Set the failure count before cooldown applies'
+              'set-cooldown-duration:Set the cooldown duration in milliseconds'
+              'reset-update-cooldown:Reset stored cooldown state'
+              'show:Show config file location and contents'
+            )
+            _describe 'subcommand' subcommands
+          elif (( CURRENT == 4 )); then
+            case "$words[3]" in
+              set-update-check|set-update-cooldown)
+                _values 'value' true false
+                ;;
+              set-update-protocol)
+                _values 'protocol' github-release npm-registry
+                ;;
+              set-token|set-registry|set-release-token|set-cooldown-threshold|set-cooldown-duration)
+                _message 'value'
+                ;;
+            esac
+          fi
+          ;;
+        add)
+          local -a specs
+          specs=(
+            '*:skill ref:_skillkit_refs'
+            '--agent[per-skill agent override]:agent:(copilot claude roo costrict hermes dsh)'
+            '--config[path to the config file]:file:_files'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        sync)
+          if (( CURRENT == 3 )) && [[ "$words[3]" != -* ]]; then
+            local -a subcommands
+            subcommands=('init:Create a .skillkit.yaml template in the current directory')
+            _describe 'subcommand' subcommands
+          elif [[ "$words[3]" == "init" ]]; then
+            _arguments '--force[overwrite existing file]'
+          else
+            local -a specs
+            specs=(
+              '--config[path to the config file]:file:_files'
+              '--force[overwrite existing skill installs]'
+            )
+            _arguments "\${specs[@]}"
+          fi
+          ;;
+        installed)
+          local -a specs
+          specs=(
+            '--agent[target agent]:agent:(copilot claude roo costrict hermes dsh)'
+            '--output[custom skills path]:directory:_directories'
+            '--global[list globally installed skills]'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        completion)
+          local -a shells
+          shells=('bash:Bash completion script' 'zsh:Zsh completion script')
+          _describe 'shell' shells
+          ;;
+        unpublish)
+          local -a specs
+          specs=(
+            '*:skill ref:_skillkit_remote_refs'
+            '--force[confirm unpublish]'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+      esac
+      ;;
+  esac
+}
+
+if [ "$funcstack[1]" = "_skillkit" ]; then
+  _skillkit "$@"
+fi
+`;
+
+/** skillkit completion [shell] */
 export function registerCompletion(program: Command): void {
   program
     .command("completion [shell]")
-    .description("Output bash completion script")
+    .description("Output shell completion script")
     .action((shell: string = "bash") => {
       switch (shell.toLowerCase()) {
         case "bash":
           process.stdout.write(BASH_COMPLETION);
           break;
+        case "zsh":
+          process.stdout.write(ZSH_COMPLETION);
+          break;
         default:
-          process.stderr.write(`Error: unsupported shell '${shell}'. Supported shells: bash\n`);
+          process.stderr.write(
+            `Error: unsupported shell '${shell}'. Supported shells: bash, zsh\n`,
+          );
           process.exitCode = 1;
       }
     });
