@@ -159,6 +159,9 @@ Enable tab-completion for all `skillkit` commands and options:
 skillkit completion bash > /etc/bash_completion.d/skillkit
 # or inline (add to ~/.bashrc):
 source <(skillkit completion bash)
+
+# Zsh — install into a directory on $fpath
+skillkit completion zsh > "${fpath[1]}/_skillkit"
 ```
 
 ## Skill Manifest (`SKILL.md` frontmatter)

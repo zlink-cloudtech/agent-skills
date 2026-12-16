@@ -122,7 +122,7 @@ skillkit download <author>/<skill>         # Download a skill directly (non-inte
 skillkit pack <path-to-skill>              # Build a .skill package
 skillkit publish <path-to-skill-or-package> # Share a skill directory or package (requires auth)
 skillkit config set-token <token>          # Save authentication token
-skillkit completion [bash|zsh|fish]        # Output shell completion script
+skillkit completion [bash|zsh]             # Output shell completion script
 ```
 
 **Interactive Download Workflow:**

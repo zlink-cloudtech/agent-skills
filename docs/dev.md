@@ -192,7 +192,7 @@ rm .git/hooks/pre-push
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
-| `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, fish, default, error) |
+| `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, default, error) |
 
 ---
 
