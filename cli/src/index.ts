@@ -11,6 +11,7 @@ import { registerAdd } from "./commands/add.js";
 import { registerUnpublish } from "./commands/unpublish.js";
 import { registerCompletion } from "./commands/completion.js";
 import { registerPack } from "./commands/pack.js";
+import { registerUpdate } from "./commands/update.js";
 import { addOutputFormatOption } from "./lib/output.js";
 import { checkForUpdates } from "./lib/update-notifier.js";
 import { checkForSkillUpdates } from "./lib/skill-update-checker.js";
@@ -38,6 +39,7 @@ registerSync(program);
 registerInstalled(program);
 registerAdd(program);
 registerUnpublish(program);
+registerUpdate(program);
 registerCompletion(program);
 
 program.parseAsync(process.argv).then(() => {

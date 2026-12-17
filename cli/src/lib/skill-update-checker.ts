@@ -1,73 +1,164 @@
-import path from "node:path";
 import chalk from "chalk";
 import { readMeta } from "./meta-store.js";
 import { readConfig } from "./config-file.js";
 import { isNewerVersion } from "./update-notifier.js";
-import { AGENT_GLOBAL_PATHS, AGENT_PATHS, inferInstallArgs } from "./agent-paths.js";
+import { inferInstallArgs, listInstallLocations } from "./agent-paths.js";
+import type { AgentName, InstallLocation } from "./agent-paths.js";
 import type { SkillVersion } from "./registry-client.js";
 
+/** Timeout for a single latest-version lookup in the post-command notice. */
 const SKILL_CHECK_TIMEOUT_MS = 3000;
 
-interface CheckableSkill {
-  /** Short skill name (key in meta store, e.g. "mcp-builder") */
+/**
+ * Timeout used by the interactive `skillkit update` command. It runs as an
+ * explicit, user-initiated action, so it can afford to wait longer than the
+ * passive post-command notice (slow registries, CI machines under load).
+ */
+export const UPDATE_CHECK_TIMEOUT_MS = 10_000;
+
+/** An installed, registry-sourced skill that can be checked for updates. */
+export interface InstalledSkill {
+  /** Meta store key (e.g. "mcp-builder", or "author/name" for namespaced agents). */
   name: string;
-  /** Full ref, e.g. "anthropics/mcp-builder" */
+  /** Published ref, e.g. "anthropics/mcp-builder". */
   ref: string;
+  /** Ref namespace (organization or author). */
+  author: string;
+  /** Skill name within the namespace. */
+  skillName: string;
+  /** Version recorded in the meta store at install time. */
   currentVersion: string;
+  /** Absolute skills base directory the skill is installed under. */
   skillsBase: string;
+  /** Canonical agent owning that directory. */
+  agent: AgentName;
 }
 
-interface SkillUpdate extends CheckableSkill {
+/** An installed skill with a newer version available in the registry. */
+export interface SkillUpdate extends InstalledSkill {
+  /** Newest version published in the registry. */
   latestVersion: string;
 }
 
-/**
- * All base directories that may contain installed skills, derived from the agent
- * path tables so a newly supported agent is scanned without editing this file.
- */
-function getAllInstallLocations(): string[] {
-  const cwd = process.cwd();
-  const locations = [
-    ...Object.values(AGENT_GLOBAL_PATHS),
-    ...Object.values(AGENT_PATHS).map((relativePath) => path.join(cwd, relativePath)),
-  ];
-  // Aliases share a physical path; deduplicate so a shared meta store is read once.
-  return [...new Set(locations.map((location) => path.resolve(location)))];
+/** An installed skill whose latest version could not be resolved. */
+export interface UpdateCheckFailure {
+  skill: InstalledSkill;
+  /** Human-readable reason (e.g. "HTTP 404", "fetch failed"). */
+  reason: string;
 }
 
-/** Read a meta store and return all registry-sourced skills eligible for update checks. */
-async function scanLocation(skillsBase: string): Promise<CheckableSkill[]> {
-  const store = await readMeta(skillsBase);
-  const result: CheckableSkill[] = [];
-  for (const [name, entry] of Object.entries(store.skills)) {
-    if (entry.source === "local") continue;
-    if (!entry.ref.includes("/")) continue;
-    result.push({ name, ref: entry.ref, currentVersion: entry.version, skillsBase });
+/** Result of checking a set of installed skills for updates. */
+export interface UpdateCheckResult {
+  /** Skills with a strictly newer published version. */
+  updates: SkillUpdate[];
+  /** Skills whose check failed (registry unreachable, skill unpublished, timeout). */
+  failures: UpdateCheckFailure[];
+}
+
+/**
+ * Read every meta store under `locations` and return all registry-sourced skills
+ * eligible for update checks. Local-source skills are skipped because they are
+ * installed from the filesystem and have no published version to compare against.
+ */
+export async function scanInstalledSkills(
+  locations: InstallLocation[] = listInstallLocations(),
+): Promise<InstalledSkill[]> {
+  const result: InstalledSkill[] = [];
+  for (const location of locations) {
+    const store = await readMeta(location.skillsBase);
+    for (const [name, entry] of Object.entries(store.skills)) {
+      if (entry.source === "local") continue;
+      const slashIdx = entry.ref.indexOf("/");
+      // Registry refs are "<author>/<name>"; anything else cannot be checked.
+      if (slashIdx <= 0) continue;
+      const author = entry.ref.slice(0, slashIdx);
+      const skillName = entry.ref.slice(slashIdx + 1);
+      if (!skillName) continue;
+      result.push({
+        name,
+        ref: entry.ref,
+        author,
+        skillName,
+        currentVersion: entry.version,
+        skillsBase: location.skillsBase,
+        agent: location.agent,
+      });
+    }
   }
   return result;
 }
 
-/** Fetch the latest version string for a skill from the registry. Returns null on any failure. */
+/**
+ * Fetch the latest version string for a skill from the registry.
+ * Never throws: returns the newest version, or a null version with a reason.
+ */
 async function fetchLatestSkillVersion(
   registry: string,
   author: string,
   name: string,
-): Promise<string | null> {
+  token: string | undefined,
+  timeoutMs: number,
+): Promise<{ latest: string | null; reason?: string }> {
   const url = `${registry}/skills/${encodeURIComponent(author)}/${encodeURIComponent(name)}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SKILL_CHECK_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
+    const res = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal: controller.signal,
+    });
+    if (!res.ok) return { latest: null, reason: `HTTP ${res.status}` };
     const data = (await res.json()) as { versions?: SkillVersion[] };
-    if (!data.versions?.length) return null;
+    if (!data.versions?.length) return { latest: null, reason: "no published versions" };
     // Registry returns versions in semver-descending order.
-    return data.versions[0].version;
-  } catch {
-    return null;
+    return { latest: data.versions[0].version };
+  } catch (err) {
+    const reason =
+      err instanceof Error && err.name === "AbortError"
+        ? `timed out after ${timeoutMs}ms`
+        : err instanceof Error
+          ? err.message
+          : String(err);
+    return { latest: null, reason };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Resolve the latest published version for every given skill, concurrently.
+ * Returns the skills that have a newer version plus the ones that could not be
+ * checked, so callers can distinguish "up to date" from "registry unavailable".
+ */
+export async function findSkillUpdates(
+  registry: string,
+  skills: InstalledSkill[],
+  token?: string,
+  timeoutMs: number = SKILL_CHECK_TIMEOUT_MS,
+): Promise<UpdateCheckResult> {
+  const results = await Promise.all(
+    skills.map(async (skill) => {
+      const { latest, reason } = await fetchLatestSkillVersion(
+        registry,
+        skill.author,
+        skill.skillName,
+        token,
+        timeoutMs,
+      );
+      return { skill, latest, reason };
+    }),
+  );
+
+  const updates: SkillUpdate[] = [];
+  const failures: UpdateCheckFailure[] = [];
+  for (const { skill, latest, reason } of results) {
+    if (latest === null) {
+      failures.push({ skill, reason: reason ?? "unknown error" });
+    } else if (isNewerVersion(skill.currentVersion, latest)) {
+      updates.push({ ...skill, latestVersion: latest });
+    }
+  }
+  return { updates, failures };
 }
 
 /**
@@ -79,33 +170,14 @@ export async function checkForSkillUpdates(): Promise<void> {
     const config = await readConfig();
     if (!config.checkUpdates) return;
 
-    // Collect checkable skills from all locations.
-    const allCheckable: CheckableSkill[] = [];
-    for (const loc of getAllInstallLocations()) {
-      const skills = await scanLocation(loc);
-      allCheckable.push(...skills);
-    }
-    if (allCheckable.length === 0) return;
+    const installed = await scanInstalledSkills();
+    if (installed.length === 0) return;
 
-    // Concurrently fetch latest versions from the registry.
-    const results = await Promise.allSettled(
-      allCheckable.map(async (skill) => {
-        const slashIdx = skill.ref.indexOf("/");
-        const author = skill.ref.slice(0, slashIdx);
-        const skillName = skill.ref.slice(slashIdx + 1);
-        const latest = await fetchLatestSkillVersion(config.registry, author, skillName);
-        return { skill, latest };
-      }),
+    const { updates } = await findSkillUpdates(
+      config.registry,
+      installed,
+      config.token || undefined,
     );
-
-    const updates: SkillUpdate[] = [];
-    for (const result of results) {
-      if (result.status === "rejected") continue;
-      const { skill, latest } = result.value;
-      if (latest && isNewerVersion(skill.currentVersion, latest)) {
-        updates.push({ ...skill, latestVersion: latest });
-      }
-    }
     if (updates.length === 0) return;
 
     // Format aligned output. Chalk escape codes must not affect column widths,
@@ -125,7 +197,7 @@ export async function checkForSkillUpdates(): Promise<void> {
       const cmd = chalk.bold(`skillkit download ${u.ref} ${args}`);
       output += `  ${u.name.padEnd(nameW)}  ${coloredVerStr}${verPad}  ${cmd}\n`;
     }
-    output += "\n";
+    output += `\n${chalk.dim("Run skillkit update to apply them.")}\n\n`;
     process.stderr.write(output);
   } catch {
     // Never let skill update checks crash the CLI.

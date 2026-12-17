@@ -119,6 +119,7 @@ The primary tool for users to interact with the skill registry.
 skillkit list [--search pattern]           # Discover available skills
 skillkit download                          # Interactive skill browser (ASCII header + multi-select)
 skillkit download <author>/<skill>         # Download a skill directly (non-interactive)
+skillkit update [--yes] [--check]          # Update installed skills to the latest versions
 skillkit pack <path-to-skill>              # Build a .skill package
 skillkit publish <path-to-skill-or-package> # Share a skill directory or package (requires auth)
 skillkit config set-token <token>          # Save authentication token

@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { inferInstallArgs } from "../../cli/src/lib/agent-paths.js";
 import { writeMeta } from "../../cli/src/lib/meta-store.js";
 import { useTempDir } from "../helpers/fixtures.js";
@@ -121,11 +121,25 @@ function mockConfig(registry: string, checkUpdates = true) {
 
 describe("checkForSkillUpdates", () => {
   const { getPath } = useTempDir();
+  const originalHome = process.env.HOME;
+  const originalDshHome = process.env.DSH_HOME;
+
+  beforeEach(() => {
+    // Point the home-directory install locations at an empty directory so a
+    // developer's real globally installed skills never leak into these tests.
+    const emptyHome = getPath();
+    process.env.HOME = emptyHome;
+    process.env.DSH_HOME = path.join(emptyHome, ".dsh");
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     process.exitCode = undefined;
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+    if (originalDshHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = originalDshHome;
   });
 
   it("AC1: prints update notice for outdated skill in project-local location", async () => {

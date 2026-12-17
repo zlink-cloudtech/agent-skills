@@ -142,6 +142,28 @@ skills.local/
 
 **Environment variables:** No new env vars are required for local skill support. The standard `SKILLKIT_REGISTRY` and `SKILLKIT_TOKEN` variables remain relevant only for registry operations.
 
+### Update Installed Skills
+
+```bash
+# Scan every known install location, then choose which skills to update.
+# Every available update is pre-selected — press Enter to update all of them.
+skillkit update
+
+# Update everything without prompting (CI, scripts)
+skillkit update --yes
+
+# Only report what is available, install nothing
+skillkit update --check
+```
+
+`skillkit update` reads every `.skillkit-meta.json` the CLI knows about (every agent, both
+project-local and `--global`), compares each registry-sourced skill with the newest published
+version, and offers the outdated ones. Skills installed from `skills.local/` are never updated
+this way. Scope the scan with `--agent`, `--output` or `--global`.
+
+Without a TTY, or with `--output-format json`, the command does not guess: it fails with an
+actionable error and asks for `--yes` (apply all) or `--check` (list only).
+
 ### View Installed Skills
 
 ```bash
