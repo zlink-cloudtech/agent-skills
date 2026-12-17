@@ -22,7 +22,7 @@ import "./lib/update-checker-npm-registry.js";
 
 const program = new Command();
 
-program.name("skillkit").description("Agent skills package manager").version("1.10.0");
+program.name("skillkit").description("Agent skills package manager").version("1.11.0");
 
 // Global option: accepted before the subcommand (skillkit --output-format json list)
 // and, because every command registers it too, after it (skillkit list --output-format json).

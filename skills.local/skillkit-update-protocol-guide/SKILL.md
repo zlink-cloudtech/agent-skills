@@ -5,7 +5,7 @@ license: MIT
 metadata:
   organization: zlink-cloudtech
   author: zlink-cloudtech
-  version: 1.10.0
+  version: 1.11.0
   homepage: https://github.com/zlink-cloudtech/agent-skills
   tags:
     - skillkit
