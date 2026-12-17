@@ -7,8 +7,14 @@ import { setInstalledEntry } from "./meta-store.js";
 import { installFromLocalSkillsDir } from "./local-install.js";
 import { select, checkbox, confirm } from "@inquirer/prompts";
 import type { AgentName } from "./agent-paths.js";
-import { AGENT_PATHS, resolveSkillInstallDir, resolveMetaKey } from "./agent-paths.js";
+import {
+  AGENT_PATHS,
+  describeSkillsBase,
+  resolveSkillInstallDir,
+  resolveMetaKey,
+} from "./agent-paths.js";
 import type { SkillCatalogEntry } from "./catalog.js";
+import type { SkillUpdate } from "./skill-update-checker.js";
 import type { InteractiveDownloadSession } from "./interactive-session.js";
 import { RegistryClient } from "./registry-client.js";
 
@@ -112,6 +118,46 @@ export async function runSkillSelect(catalogEntries: SkillCatalogEntry[]): Promi
       return true;
     },
   });
+}
+
+/** One row in the update multi-select. */
+export interface UpdateChoice {
+  /** Row label shown in the prompt. */
+  name: string;
+  /** Stable key used to map a selection back to its update. */
+  value: string;
+  /** All rows start checked, so Enter applies every update. */
+  checked: boolean;
+}
+
+/** Build the multi-select choices for a set of updates, all checked by default. */
+export function buildUpdateChoices(updates: SkillUpdate[]): UpdateChoice[] {
+  return updates.map((update) => ({
+    name:
+      `${update.name}  ${chalk.dim(update.currentVersion)} → ${chalk.cyan(update.latestVersion)}` +
+      `  ${chalk.dim(`(${describeSkillsBase(update.skillsBase)})`)}`,
+    value: `${update.skillsBase}::${update.name}`,
+    checked: true,
+  }));
+}
+
+/**
+ * Present a multi-select list of skills that have updates available.
+ *
+ * Every row is checked by default, so pressing Enter applies all updates —
+ * the documented "default is everything" behaviour. Deselecting rows updates
+ * only the remaining ones; confirming with nothing selected updates nothing.
+ *
+ * Returns the updates the user kept selected.
+ */
+export async function runUpdateSelect(updates: SkillUpdate[]): Promise<SkillUpdate[]> {
+  const selected = await checkbox<string>({
+    message: "Select skills to update (space=toggle, enter=apply):",
+    choices: buildUpdateChoices(updates),
+  });
+
+  const wanted = new Set(selected);
+  return updates.filter((update) => wanted.has(`${update.skillsBase}::${update.name}`));
 }
 
 /** Per-skill installation result (FR-014) */

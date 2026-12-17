@@ -140,6 +140,71 @@ export function resolveMetaKey(author: string, name: string, agent?: string): st
   return NAMESPACED_AGENTS.has(agent ?? "") ? `${author}/${name}` : name;
 }
 
+/** A skills base directory that may contain installed skills, with its owning agent. */
+export interface InstallLocation {
+  /** Absolute skills base directory (the directory holding `.skillkit-meta.json`). */
+  skillsBase: string;
+  /** Canonical agent that installs into this directory. */
+  agent: AgentName;
+  /** True for home-directory (--global) locations, false for project-local ones. */
+  global: boolean;
+}
+
+/**
+ * Every skills base directory that may contain installed skills.
+ *
+ * Globals come first, then project-local paths. Only canonical agents are
+ * listed (aliases share the same physical path) and duplicate paths are
+ * dropped, so a shared meta store is read once.
+ */
+export function listInstallLocations(): InstallLocation[] {
+  const cwd = process.cwd();
+  const seen = new Set<string>();
+  const locations: InstallLocation[] = [];
+
+  const add = (skillsBase: string, agent: string, global: boolean): void => {
+    const resolved = path.resolve(skillsBase);
+    if (seen.has(resolved)) return;
+    seen.add(resolved);
+    locations.push({ skillsBase: resolved, agent: agent as AgentName, global });
+  };
+
+  for (const [agent, resolveBase] of Object.entries(CANONICAL_AGENT_GLOBAL_PATHS)) {
+    add(resolveBase(), agent, true);
+  }
+  for (const [agent, relativePath] of Object.entries(CANONICAL_AGENT_PATHS)) {
+    add(path.join(cwd, relativePath), agent, false);
+  }
+
+  return locations;
+}
+
+/**
+ * Shorten an absolute skillsBase path for display.
+ *
+ * Prefers a path relative to the current working directory (".claude/skills"),
+ * then a home-relative one ("~/.claude/skills"), and falls back to the absolute
+ * path when the directory is outside both.
+ */
+export function describeSkillsBase(skillsBase: string): string {
+  const normalized = path.resolve(skillsBase);
+  const toPosix = (value: string): string => value.split(path.sep).join("/");
+
+  const fromCwd = path.relative(process.cwd(), normalized);
+  if (fromCwd && !fromCwd.startsWith("..") && !path.isAbsolute(fromCwd)) {
+    return toPosix(fromCwd);
+  }
+  if (!fromCwd) return ".";
+
+  const fromHome = path.relative(path.resolve(os.homedir()), normalized);
+  if (fromHome && !fromHome.startsWith("..") && !path.isAbsolute(fromHome)) {
+    return `~/${toPosix(fromHome)}`;
+  }
+  if (!fromHome) return "~";
+
+  return normalized;
+}
+
 /**
  * Reverse-map an absolute skillsBase path to the CLI flags that would reproduce it.
  * Used to generate exact `skillkit download` update commands from installed skill metadata.

@@ -15,7 +15,7 @@ _skillkit_completion() {
     prev="\${COMP_WORDS[COMP_CWORD-1]}"
   }
 
-  local commands="download publish pack list show init config add sync installed unpublish completion help"
+  local commands="download publish pack list show init config add sync installed unpublish update completion help"
 
   # top-level command completion
   if [[ \${COMP_CWORD} -eq 1 ]]; then
@@ -320,6 +320,28 @@ _skillkit_completion() {
       COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
       return 0
       ;;
+    update)
+      case "\${prev}" in
+        --agent)
+          COMPREPLY=($(compgen -W "copilot claude roo costrict hermes dsh" -- "\${cur}"))
+          return 0
+          ;;
+        --output)
+          COMPREPLY=($(compgen -d -- "\${cur}"))
+          compopt -o filenames 2>/dev/null
+          return 0
+          ;;
+        --output-format)
+          COMPREPLY=($(compgen -W "text json" -- "\${cur}"))
+          return 0
+          ;;
+        *)
+          local opts=$(_filter_used_options "--yes -y --check --agent --output --global --output-format")
+          COMPREPLY=($(compgen -W "\${opts}" -- "\${cur}"))
+          return 0
+          ;;
+      esac
+      ;;
   esac
 }
 
@@ -392,6 +414,7 @@ _skillkit() {
         'sync:Install all skills declared in .skillkit.yaml'
         'installed:List locally installed skills'
         'unpublish:Remove a specific published skill version'
+        'update:Update installed skills to their latest versions'
         'completion:Output shell completion script'
         'help:Display help for command'
       )
@@ -528,6 +551,19 @@ _skillkit() {
           specs=(
             '*:skill ref:_skillkit_remote_refs'
             '--force[confirm unpublish]'
+            '--output-format[output format]:format:(text json)'
+          )
+          _arguments "\${specs[@]}"
+          ;;
+        update)
+          local -a specs
+          specs=(
+            '--yes[update every skill without prompting]'
+            '-y[update every skill without prompting]'
+            '--check[only report available updates]'
+            '--agent[only scan one agent]:agent:(copilot claude roo costrict hermes dsh)'
+            '--output[only scan a custom skills directory]:directory:_directories'
+            '--global[only scan the global skills path]'
             '--output-format[output format]:format:(text json)'
           )
           _arguments "\${specs[@]}"

@@ -53,6 +53,7 @@ describe("skillkit completion", () => {
       "sync",
       "installed",
       "unpublish",
+      "update",
       "completion",
     ];
     for (const cmd of commands) {
@@ -103,6 +104,7 @@ describe("skillkit completion", () => {
       "sync",
       "installed",
       "unpublish",
+      "update",
       "completion",
       "help",
     ];

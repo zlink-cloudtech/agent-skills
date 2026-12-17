@@ -20,6 +20,8 @@ Use JSON output to drive `skillkit` from scripts. In JSON mode:
   `--agent`, `--global` or `--output` is passed; `download` without a ref is an error.
 - **Confirmation prompts fail instead of hanging.** `init` on an existing `SKILL.md` needs
   `--force`; `publish` refuses a `draft: true` skill (set `draft: false` first).
+- **Interactive pickers fail instead of hanging.** `update` needs `--yes` (apply everything) or
+  `--check` (list only); it never guesses which skills to overwrite.
 - **Secrets are redacted.** `config show` prints `"<redacted>"` for token-like fields.
 
 Success document:
@@ -50,6 +52,7 @@ Error document (also carries partial `data` when the command got that far):
 | `list` | `skills[]` (`name`, `version`, `source`, `draft`, `downloads`, `localPath`), `registryError` |
 | `show` | `ref`, `local`, `registry` (`name`, `ref`, `author`, `description`, `homepage`, `tags`, `license`, `publishedAt`, `downloads`, `versions[]`, `skillMdPreview`) |
 | `installed` | `skillsBase`, `agent`, `output`, `global`, `skills[]` (`name`, `ref`, `version`, `installedAt`, `source`, `localPath`, `missing`), `missingLocal[]` |
+| `update` | `registry`, `locations[]`, `checked`, `updates[]` (`name`, `ref`, `currentVersion`, `latestVersion`), `checkFailures[]` (`ref`, `reason`), `applied[]` (`name`, `ref`, `from`, `to`, `path`), `failed[]` (`name`, `ref`, `error`), `cancelled` |
 | `download` | `requested`, `ref`, `name`, `version`, `path`, `source`, `agent`, `global`, `installed`, `alreadyInstalled` |
 | `add` | `ref`, `config`, `configFileCreated`, `action`, `agent`, `installed` |
 | `sync` | `config`, `installed[]`, `failed[]`, `summary` |
@@ -64,7 +67,8 @@ Error document (also carries partial `data` when the command got that far):
 
 Common `error.code` values include `not_found`, `version_not_found`, `interactive_not_supported`,
 `config_exists`, `file_exists`, `sync_failed`, `install_failed`, `invalid_value`, `invalid_ref`,
-`invalid_agent`, `no_token`, `confirmation_required` and `draft_confirmation_required`.
+`invalid_agent`, `no_token`, `confirmation_required`, `draft_confirmation_required`,
+`registry_unavailable` and `update_failed`.
 
 ```bash
 # Machine-readable listing
@@ -376,6 +380,54 @@ List skills installed locally (reads `.skillkit-meta.json`). Shows a `[local]` b
 **Example:**
 ```bash
 skillkit installed --agent claude
+```
+
+---
+
+## `skillkit update [options]`
+
+Bring installed skills up to date with the newest version published in the registry.
+
+There is no ref argument: the command scans every skills base directory the CLI knows about
+(`~/.copilot/skills`, `~/.claude/skills`, `~/.roo/skills`, `~/.hermes/skills`,
+`$DSH_HOME/skills`, plus their project-local counterparts), reads each `.skillkit-meta.json`, and
+queries the registry for the newest version of every registry-sourced skill. Skills installed from
+`skills.local/` are skipped — they come from disk and have no published version to compare against.
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `-y, --yes` | Update every skill that has an update, without prompting |
+| `--check` | Only report the available updates; install nothing |
+| `--agent <name>` | Only scan one agent (`copilot`, `claude`, `roo`, `costrict`, `hermes`, `dsh`) |
+| `--output <path>` | Only scan a custom skills directory (overrides `--agent`) |
+| `--global` | Only scan the global (home-directory) skills path |
+
+**Interactive selection:** in a TTY the command lists each outdated skill as
+`<name>  <installed> → <latest>  (<location>)` and opens a multi-select with **every row already
+checked**, so pressing Enter updates everything. Deselect rows with space to update a subset;
+confirming with nothing selected updates nothing (exit 0).
+
+Without a TTY, or with `--output-format json`, the command never prompts: it fails with
+`interactive_not_supported` and an actionable message. Pass `--yes` to apply all updates or
+`--check` to only list them.
+
+Per-skill failures (download error, checksum mismatch, version deleted from the registry) are
+isolated: the remaining skills still update, failures are reported, and the exit code is 1 with
+`error.code` `update_failed`. When no skill can be checked at all (registry unreachable) the
+command fails with `registry_unavailable` instead of claiming everything is up to date.
+
+Updated versions are written back to the same `.skillkit-meta.json` entry, so `skillkit installed`
+shows the new version immediately.
+
+**Examples:**
+```bash
+skillkit update                  # pick which skills to update (all pre-selected)
+skillkit update --yes            # update everything (scripts, CI)
+skillkit update --check          # dry run: list what is outdated
+skillkit update --agent dsh --global --yes
+skillkit update --output ./my-skills --yes --output-format json | jq ".data.applied"
 ```
 
 ---

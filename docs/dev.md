@@ -192,6 +192,9 @@ rm .git/hooks/pre-push
 | `tests/integration/config.test.ts` | US5: set-token, set-registry, env var override |
 | `tests/integration/sync.test.ts` | US6: batch install, version pinning, partial failure, sync init |
 | `tests/integration/installed.test.ts` | US7: list locally installed skills, agent/output paths, empty state |
+| `tests/integration/update-command.test.ts` | `skillkit update`: update detection, interactive selection, `--yes`, `--check`, JSON output |
+| `tests/integration/skill-update-checker.test.ts` | post-command skill update notice and install-path inference |
+| `tests/integration/sandbox-script.test.ts` | `sandbox/sandbox.sh` portability (bash 3.2 / BSD userland, no GNU-only tools) |
 | `tests/integration/completion.test.ts` | shell completion script generation (bash, zsh, default, error) |
 
 ---

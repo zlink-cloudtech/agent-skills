@@ -116,6 +116,25 @@ skillkit download anthropics/mcp-builder --output ./my-skills/
 skillkit download anthropics/mcp-builder --force
 ```
 
+### Update Installed Skills
+
+```bash
+# Scan every known install location and choose which skills to update.
+# All available updates are pre-selected — press Enter to apply them all.
+skillkit update
+
+# Update everything without prompting
+skillkit update --yes
+
+# Only list what is outdated
+skillkit update --check
+```
+
+`skillkit update` checks every `.skillkit-meta.json` the CLI knows about (all agents, both
+project-local and `--global`) and offers the skills whose published version is newer. Skills
+installed from `skills.local/` are never updated this way. Without a TTY, or with
+`--output-format json`, the command requires `--yes` or `--check` instead of prompting.
+
 ---
 
 ### Scripting with JSON Output
