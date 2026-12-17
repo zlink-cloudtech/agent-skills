@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -25,7 +26,12 @@ export async function downloadExtract(params: {
 }): Promise<void> {
   const { client, author, name, version, sha256, installDir } = params;
   const stream = await client.downloadTarball(author, name, version);
-  const tempPath = path.join(os.tmpdir(), `skillkit-dl-${Date.now()}-${name}.skill`);
+  // Unique per process and call: two concurrent skillkit processes downloading
+  // a same-named skill in the same millisecond must not share a temp file.
+  const tempPath = path.join(
+    os.tmpdir(),
+    `skillkit-dl-${process.pid}-${crypto.randomUUID()}-${name}.skill`,
+  );
   try {
     const nodeStream = Readable.fromWeb(stream as Parameters<typeof Readable.fromWeb>[0]);
     await pipeline(nodeStream, fs.createWriteStream(tempPath));
