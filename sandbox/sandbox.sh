@@ -121,29 +121,72 @@ print_install_hint() {
     node|npm)  echo "  node/npm  — https://nodejs.org/ or nvm" >&2 ;;
     pnpm)      echo "  pnpm      — npm install -g pnpm" >&2 ;;
     curl)      echo "  curl      — apt install curl / brew install curl" >&2 ;;
-    sha256sum) echo "  sha256sum — apt install coreutils / brew install coreutils" >&2 ;;
+    sha256sum) echo "  sha256sum — apt install coreutils / macOS ships shasum, or brew install coreutils" >&2 ;;
     kind)      echo "  kind      — https://kind.sigs.k8s.io/docs/user/quick-start/" >&2 ;;
     kubectl)   echo "  kubectl   — https://kubernetes.io/docs/tasks/tools/" >&2 ;;
     helm)      echo "  helm      — https://helm.sh/docs/intro/install/" >&2 ;;
   esac
 }
 
+# --- Portable helpers -------------------------------------------------------
+# The script must run with the macOS system bash 3.2 (no mapfile, no namerefs)
+# and with either the GNU or the BSD userland.
+
+# sha256 of stdin, printed as hex: GNU sha256sum → BSD shasum → openssl.
+hash_text() {
+  if command -v sha256sum > /dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  elif command -v shasum > /dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    openssl dgst -sha256 -r | awk '{print $1}'
+  fi
+}
+
+# sha256 of a file, printed as hex.
+hash_file() {
+  hash_text < "$1"
+}
+
+# True when at least one sha256 implementation is available.
+has_sha256_tool() {
+  command -v sha256sum > /dev/null 2>&1 \
+    || command -v shasum > /dev/null 2>&1 \
+    || command -v openssl > /dev/null 2>&1
+}
+
+# Write the resolved kind-tool source through globals (bash 3.2 has no namerefs).
+set_kind_tool_source() {
+  local tool="$1" url="$2" source="$3"
+  if [[ "$tool" == "kubectl" ]]; then
+    KUBECTL_URL="$url"
+    KUBECTL_SOURCE="$source"
+  else
+    HELM_URL="$url"
+    HELM_SOURCE="$source"
+  fi
+}
+
 resolve_kind_tool_source() {
   local tool="$1"
   local flag_name="$2"
-  local -n url_ref="$3"
-  local -n source_ref="$4"
+  local current_url=""
   local detected_path=""
 
-  if [[ -n "$url_ref" ]]; then
-    source_ref="flag (${url_ref})"
+  if [[ "$tool" == "kubectl" ]]; then
+    current_url="$KUBECTL_URL"
+  else
+    current_url="$HELM_URL"
+  fi
+
+  if [[ -n "$current_url" ]]; then
+    set_kind_tool_source "$tool" "$current_url" "flag (${current_url})"
     return 0
   fi
 
   detected_path="$(command -v "$tool" 2>/dev/null || true)"
   if [[ -n "$detected_path" && -f "$detected_path" && -x "$detected_path" ]]; then
-    url_ref="file://${detected_path}"
-    source_ref="PATH (${detected_path})"
+    set_kind_tool_source "$tool" "file://${detected_path}" "PATH (${detected_path})"
     return 0
   fi
 
@@ -158,9 +201,10 @@ run_preflight_checks() {
   echo "▶ Running preflight checks..."
 
   # Always required
-  for cmd in docker node npm pnpm curl sha256sum; do
+  for cmd in docker node npm pnpm curl; do
     command -v "$cmd" > /dev/null 2>&1 || missing+=("$cmd")
   done
+  has_sha256_tool || missing+=("sha256sum")
 
   # Required only for --kind mode
   if [[ "$KIND_MODE" == true ]]; then
@@ -169,8 +213,8 @@ run_preflight_checks() {
     done
 
     if [[ ${#missing[@]} -eq 0 ]]; then
-      resolve_kind_tool_source kubectl --kubectl-url KUBECTL_URL KUBECTL_SOURCE
-      resolve_kind_tool_source helm --helm-url HELM_URL HELM_SOURCE
+      resolve_kind_tool_source kubectl --kubectl-url
+      resolve_kind_tool_source helm --helm-url
     fi
   fi
 
@@ -229,7 +273,7 @@ prepare_tool_binaries() {
         exit 1
       fi
       cp "$local_path" "$placeholder"
-      tag_val=$(sha256sum "$local_path" | awk '{print $1}' | head -c 8)
+      tag_val=$(hash_file "$local_path" | cut -c1-8)
       if [[ "$tool" == "kubectl" ]]; then
         KUBECTL_SUPPLIED="true"
         KUBE_TAG="$tag_val"
@@ -241,7 +285,7 @@ prepare_tool_binaries() {
     elif [[ "$url" == http://* || "$url" == https://* ]]; then
       # Empty placeholder; URL forwarded as build arg
       > "$placeholder"
-      tag_val=$(echo -n "$url" | sha256sum | awk '{print $1}' | head -c 8)
+      tag_val=$(printf '%s' "$url" | hash_text | cut -c1-8)
       if [[ "$tool" == "kubectl" ]]; then KUBE_TAG="$tag_val"; else HELM_TAG="$tag_val"; fi
 
     else
@@ -266,21 +310,42 @@ fi
 
 # --- Phase 2: Pack CLI ---
 echo "▶ Packing CLI..."
-PACK_JSON=$(cd "$REPO_ROOT/cli" && npm pack --ignore-scripts --json 2>/dev/null)
-TGZ_NAME=$(echo "$PACK_JSON" | grep -oP '"filename"\s*:\s*"\K[^"]+' | head -1)
+if ! PACK_JSON=$(cd "$REPO_ROOT/cli" && npm pack --ignore-scripts --json 2>/dev/null); then
+  echo "Error: 'npm pack' failed while packaging the CLI." >&2
+  echo "  Re-run it without the redirect to see the cause:" >&2
+  echo "    cd \"$REPO_ROOT/cli\" && npm pack --ignore-scripts --json" >&2
+  exit 1
+fi
+TGZ_NAME=$(printf '%s' "$PACK_JSON" | node -e '
+  let raw = "";
+  process.stdin.on("data", (chunk) => { raw += chunk; });
+  process.stdin.on("end", () => {
+    try {
+      const parsed = JSON.parse(raw);
+      const first = Array.isArray(parsed) ? parsed[0] : parsed;
+      if (first && typeof first.filename === "string") process.stdout.write(first.filename);
+    } catch {
+      // Leave TGZ_NAME empty; the check below reports the failure.
+    }
+  });
+')
+if [[ -z "$TGZ_NAME" ]]; then
+  echo "Error: could not determine the packed CLI tarball name from 'npm pack --json'." >&2
+  exit 1
+fi
 TGZ_PATH="$REPO_ROOT/cli/$TGZ_NAME"
 
 # Compute 12-char content hash of the tgz — this is the base cache key.
 # Changing any CLI source file changes the tgz content → new hash → forces rebuild.
 # Purely structural changes (backend, tests, docs) leave the hash unchanged → cache hit.
-TGZ_HASH=$(sha256sum "$TGZ_PATH" | awk '{print $1}' | head -c 12)
+TGZ_HASH=$(hash_file "$TGZ_PATH" | cut -c1-12)
 
 # Include files baked into the sandbox image so entrypoint/Dockerfile edits
 # also invalidate the cached image tag.
-SANDBOX_CONTEXT_HASH=$(sha256sum \
+SANDBOX_CONTEXT_HASH=$(cat \
   "$REPO_ROOT/sandbox/Dockerfile" \
   "$REPO_ROOT/sandbox/entrypoint.sh" \
-  | sha256sum | awk '{print $1}' | head -c 12)
+  | hash_text | cut -c1-12)
 
 # --- Phase 3: Compute image tag ---
 # Default mode: tag = skillkit-sandbox:<TGZ_HASH>-ctx<CTX_HASH>          (no tools embedded)
@@ -333,7 +398,7 @@ else
   docker build \
     --build-arg "TGZ_NAME=$TGZ_NAME" \
     --build-arg "CN_MODE=$CN_MODE" \
-    "${KIND_BUILD_ARGS[@]}" \
+    "${KIND_BUILD_ARGS[@]+"${KIND_BUILD_ARGS[@]}"}" \
     -f "$REPO_ROOT/sandbox/Dockerfile" \
     -t "$IMAGE_TAG" \
     "$REPO_ROOT/sandbox"
@@ -343,7 +408,10 @@ else
   rm -f "$REPO_ROOT/sandbox/__kubectl_local" "$REPO_ROOT/sandbox/__helm_local"
 
   # Remove stale sandbox images to avoid unbounded growth (keep only newest 3)
-  mapfile -t OLD_IMAGES < <(
+  OLD_IMAGES=()
+  while IFS= read -r stale_image; do
+    [[ -n "$stale_image" ]] && OLD_IMAGES+=("$stale_image")
+  done < <(
     docker images --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' \
       | grep '^skillkit-sandbox:' \
       | grep -v "^${IMAGE_TAG} " \
@@ -353,7 +421,7 @@ else
   )
   if [[ ${#OLD_IMAGES[@]} -gt 0 ]]; then
     echo "  Pruning ${#OLD_IMAGES[@]} stale sandbox image(s)..."
-    docker rmi "${OLD_IMAGES[@]}" > /dev/null 2>&1 || true
+    docker rmi "${OLD_IMAGES[@]+"${OLD_IMAGES[@]}"}" > /dev/null 2>&1 || true
   fi
 fi
 
@@ -378,7 +446,8 @@ run_kind_registry() {
 
   # Prepare certs.d directory and resolve kind config template
   mkdir -p "$REPO_ROOT/sandbox/certs.d"
-  KIND_CONFIG_TMP=$(mktemp /tmp/skillkit-sandbox-kind-config-XXXXXX.yaml)
+  # BSD mktemp does not substitute a template that has a suffix after the Xs.
+  KIND_CONFIG_TMP=$(mktemp /tmp/skillkit-sandbox-kind-config-XXXXXX)
   sed "s|__SANDBOX_CERTS_D__|$REPO_ROOT/sandbox/certs.d|g" \
     "$REPO_ROOT/sandbox/kind-config.yaml" > "$KIND_CONFIG_TMP"
 
@@ -426,7 +495,7 @@ run_kind_registry() {
 
   # Export kubeconfig (self-contained: all certs are base64-inline, no file refs)
   # This is bind-mounted read-only into the sandbox container below (see Phase 6).
-  KUBECONFIG_TMP=$(mktemp /tmp/skillkit-sandbox-kubeconfig-XXXXXX.yaml)
+  KUBECONFIG_TMP=$(mktemp /tmp/skillkit-sandbox-kubeconfig-XXXXXX)
   kind get kubeconfig --name "$KIND_CLUSTER_NAME" > "$KUBECONFIG_TMP"
   echo "  ✓ Kubeconfig exported to $KUBECONFIG_TMP"
 }
@@ -473,7 +542,7 @@ if [[ "$KIND_MODE" == true ]]; then
 else
   echo "▶ Starting local registry on port $SANDBOX_PORT..."
   SANDBOX_STORAGE=$(mktemp -d /tmp/skillkit-sandbox-storage-XXXXXX)
-  SANDBOX_LOG=$(mktemp /tmp/skillkit-sandbox-backend-XXXXXX.log)
+  SANDBOX_LOG=$(mktemp /tmp/skillkit-sandbox-backend-XXXXXX)
 
   PORT="$SANDBOX_PORT" \
     REGISTRY_TOKEN="$SANDBOX_TOKEN" \
@@ -534,8 +603,8 @@ fi
 
 docker run -it --rm \
   --network=host \
-  "${DOCKER_VOLS[@]}" \
-  "${KUBECONFIG_ENV[@]}" \
+  "${DOCKER_VOLS[@]+"${DOCKER_VOLS[@]}"}" \
+  "${KUBECONFIG_ENV[@]+"${KUBECONFIG_ENV[@]}"}" \
   --env "SKILLKIT_REGISTRY=http://localhost:$SANDBOX_PORT" \
   --env "SKILLKIT_TOKEN=$SANDBOX_TOKEN" \
   --env "SANDBOX_PORT=$SANDBOX_PORT" \

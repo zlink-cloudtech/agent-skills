@@ -109,5 +109,18 @@ EOF
 
 | 模式 | 必需工具 |
 |------|---------|
-| 默认 | docker, node, npm, pnpm, curl, sha256sum |
+| 默认 | docker, node, npm, pnpm, curl，以及任一 sha256 实现（`sha256sum` / `shasum` / `openssl`） |
 | `--kind` | 以上全部 + kind, kubectl, helm |
+
+## macOS 兼容性
+
+`sandbox.sh` 使用 `#!/usr/bin/env bash`，同时兼容 macOS 自带的 bash 3.2 与 Linux/CI 上的 bash 4+：
+
+- 不使用 `mapfile`、`local -n`（nameref）等 bash 4 特性，空数组展开使用
+  `"${arr[@]+"${arr[@]}"}"`，避免 bash 3.2 在 `set -u` 下报 unbound variable；
+- 哈希自动降级：`sha256sum` → `shasum -a 256` → `openssl dgst -sha256`，
+  macOS 无需安装 coreutils；
+- `mktemp` 模板不使用 BSD 不支持的 `XXXXXX` 后缀写法；
+- 打包 CLI 的 tarball 名称用 Node 解析 `npm pack --json`，不再依赖 GNU grep 的 `-oP`/`\K`。
+
+如果依赖缺失或 `npm pack` 失败，脚本会打印可直接复现的命令，而不是静默退出。
