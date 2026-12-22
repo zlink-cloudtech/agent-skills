@@ -17,6 +17,19 @@ export interface SkillManifest {
   draft?: boolean;
 }
 
+/**
+ * Where a stored skill came from. Absent for skills published directly to this registry;
+ * present for skills pulled from a configured upstream (see backend/src/upstreams/).
+ */
+export interface SkillSource {
+  /** Upstream id from the upstreams config; also the `<id>:` prefix of the namespace */
+  upstream: string;
+  /** Adapter type, e.g. "github" or "npm" */
+  type: string;
+  /** Human-facing link to the skill at the upstream, when known */
+  url?: string;
+}
+
 /** A single published version entry returned by list/show endpoints */
 export interface SkillVersion {
   version: string;
@@ -29,6 +42,8 @@ export interface SkillVersion {
   publishedAt: string;
   /** Number of times this version has been downloaded */
   downloads?: number;
+  /** Upstream origin; absent for locally published versions */
+  source?: SkillSource;
 }
 
 /** Response shape for GET /skills */
@@ -42,4 +57,6 @@ export interface SkillSummary {
   homepage?: string;
   /** Total number of downloads across all versions */
   downloads?: number;
+  /** Upstream origin of the latest version; absent for locally published skills */
+  source?: SkillSource;
 }

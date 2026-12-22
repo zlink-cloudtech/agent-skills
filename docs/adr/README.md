@@ -20,3 +20,5 @@ This directory contains Architecture Decision Records (ADRs) for the Agent Skill
 | [ADR-012](./ADR-012-figlet-ascii-header.md) | figlet for ASCII Logo Rendering | Accepted |
 | [ADR-013](./ADR-013-local-skill-dir-name-as-key.md) | Local Skill Directory Name as Identity Key | Accepted |
 | [ADR-014](./ADR-014-bind-mount-kubeconfig-injection.md) | Bind-Mount Kubeconfig Injection for kind Mode | Accepted |
+
+| [ADR-015](./ADR-015-upstream-adapters-pull-cache.md) | Read-Only Upstream Adapters and Pull Cache | Accepted |

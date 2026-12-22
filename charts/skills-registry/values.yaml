@@ -25,6 +25,16 @@ config:
   # Absolute path inside the container where skills are stored.
   storageDir: /data/skills
 
+# Periodically pull read-only upstreams into the same persistent skill storage.
+upstreams:
+  enabled: false
+  intervalSeconds: 3600
+  timeoutMs: 30000
+  # Keys of this Secret are the environment variable names used by tokenEnv.
+  existingSecret: ""
+  # Entries match the upstreams array documented in docs/configuration.md.
+  config: []
+
 # Registry authentication token.
 # Provide via --set auth.token=<secret> or point to an existing Secret.
 auth:

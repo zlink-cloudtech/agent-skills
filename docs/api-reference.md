@@ -307,3 +307,49 @@ The `skillkit sync` command uses the existing REST endpoints — there are no ad
 - **FR-021**: Version resolution: if no version specified, uses `GET /:author/:name` → takes `versions[0]` (highest semver).
 - **FR-022**: Partial failures accumulate; sync continues remaining entries; exits `1` if any failed.
 - **FR-023**: `skillkit sync init` creates a `.skillkit.yaml` template — no server call required.
+
+## Upstream Skill References
+
+All four skill GET endpoints use the qualified namespace in the existing `:author` path segment. For example, `GET /skills/company-1%3Ademo-org/my-skill/1.0.0/download` returns the cached skill bytes. A skill from an upstream has `name: "company-1:demo-org/my-skill"` in list responses. Directly published skills retain their original names. Versions and skill summaries include the optional `source` object for imported skills.
+
+```json
+{
+  "source": {
+    "upstream": "company-1",
+    "type": "github",
+    "url": "https://github.com/demo-org/skills/tree/main/skills/my-skill"
+  }
+}
+```
+
+A local upload whose effective namespace (organization or author) contains `:` or an unsafe path segment is rejected with `400`. Deleting a cached version uses the existing DELETE endpoint; future synchronization may restore the version.
+
+## Upstream Management
+
+Both endpoints require the registry Bearer token when `REGISTRY_TOKEN` is configured. They manage the configured upstreams in the server's YAML configuration.
+
+### GET /upstreams
+
+Returns `200` with the state of each upstream. An empty array represents a registry without configured upstreams.
+
+```json
+{
+  "upstreams": [
+    {
+      "id": "company-1",
+      "type": "github",
+      "running": false,
+      "lastRunAt": "2026-04-01T12:00:00.000Z",
+      "lastSuccessAt": "2026-04-01T12:00:01.000Z",
+      "counts": { "imported": 3, "skipped": 0, "invalid": 0, "failed": 0 },
+      "issues": []
+    }
+  ]
+}
+```
+
+`lastError`, `lastRunAt` and `lastSuccessAt` are optional. `issues` contains up to 50 `{ ref, reason }` records for the latest pull. Credentials are excluded.
+
+### POST /upstreams/:id/sync
+
+Requests a pull for the given upstream. Returns `202` with `{ "id": "company-1", "running": true }`. Requests for an already-running upstream share the current pull. An unknown id returns `404`. Poll `GET /upstreams` for completion.

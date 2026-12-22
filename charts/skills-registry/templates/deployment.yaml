@@ -14,6 +14,10 @@ spec:
       {{- include "skills-registry.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if .Values.upstreams.enabled }}
+      annotations:
+        checksum/upstreams: {{ include (print $.Template.BasePath "/upstreams-configmap.yaml") . | sha256sum }}
+      {{- end }}
       labels:
         {{- include "skills-registry.selectorLabels" . | nindent 8 }}
     spec:
@@ -34,6 +38,11 @@ spec:
             - name: http
               containerPort: {{ .Values.config.port }}
               protocol: TCP
+          {{- if and .Values.upstreams.enabled .Values.upstreams.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.upstreams.existingSecret | quote }}
+          {{- end }}
           env:
             - name: NODE_ENV
               value: production
@@ -48,6 +57,14 @@ spec:
                 secretKeyRef:
                   name: {{ include "skills-registry.secretName" . }}
                   key: {{ include "skills-registry.secretKey" . }}
+            {{- if .Values.upstreams.enabled }}
+            - name: UPSTREAMS_CONFIG
+              value: /etc/skills-registry/upstreams.yaml
+            - name: UPSTREAM_SYNC_INTERVAL_SECONDS
+              value: {{ .Values.upstreams.intervalSeconds | quote }}
+            - name: UPSTREAM_TIMEOUT_MS
+              value: {{ .Values.upstreams.timeoutMs | quote }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -60,7 +77,17 @@ spec:
           volumeMounts:
             - name: skills-storage
               mountPath: {{ .Values.config.storageDir }}
+            {{- if .Values.upstreams.enabled }}
+            - name: upstreams-config
+              mountPath: /etc/skills-registry
+              readOnly: true
+            {{- end }}
       volumes:
+        {{- if .Values.upstreams.enabled }}
+        - name: upstreams-config
+          configMap:
+            name: {{ include "skills-registry.fullname" . }}-upstreams
+        {{- end }}
         - name: skills-storage
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
