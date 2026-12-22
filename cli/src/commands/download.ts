@@ -389,8 +389,11 @@ export function registerDownload(program: Command): void {
 
       // Skip if the same version is already installed AND the directory exists (unless --force)
       if (!force) {
-        const installedVersion = await getInstalledVersion(skillsBase, metaKey);
-        if (installedVersion === resolvedVersion) {
+        const installed = (await readMeta(skillsBase)).skills[metaKey];
+        if (
+          installed?.version === resolvedVersion &&
+          installed.ref === `${skillRef.author}/${skillRef.name}`
+        ) {
           try {
             await fs.promises.access(installDir);
             if (out.isJson) {

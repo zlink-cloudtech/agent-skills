@@ -12,6 +12,9 @@ export interface ServerConfig {
   registryToken: string;
   publicRead: boolean;
   storageDir: string;
+  upstreamsConfig?: string;
+  upstreamSyncIntervalMs: number;
+  upstreamTimeoutMs: number;
 }
 
 export function loadConfig(): ServerConfig {
@@ -21,7 +24,31 @@ export function loadConfig(): ServerConfig {
   // Always resolve to absolute path so it is immune to process.chdir() in tests
   const storageDir = path.resolve(process.env.STORAGE_DIR ?? "./storage/skills");
 
-  return { port, registryToken, publicRead, storageDir };
+  const upstreamsConfig = process.env.UPSTREAMS_CONFIG || undefined;
+  const upstreamSyncIntervalMs =
+    readIntegerEnv("UPSTREAM_SYNC_INTERVAL_SECONDS", 3600, 0, 2_147_483) * 1000;
+  const upstreamTimeoutMs = readIntegerEnv("UPSTREAM_TIMEOUT_MS", 30000, 1);
+
+  return {
+    port,
+    registryToken,
+    publicRead,
+    storageDir,
+    upstreamsConfig,
+    upstreamSyncIntervalMs,
+    upstreamTimeoutMs,
+  };
+}
+
+/** Read a non-negative integer setting, giving a field-specific error on invalid values. */
+function readIntegerEnv(name: string, fallback: number, min: number, max = 2_147_483_647): number {
+  const value = process.env[name];
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (value.trim() === "" || !Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}`);
+  }
+  return parsed;
 }
 
 /**

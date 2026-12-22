@@ -188,3 +188,24 @@ Full rationale for each decision: see [docs/adr/](./adr/).
 **Rule**: `cli/` has no runtime imports from `backend/`. The CLI communicates with the registry exclusively via HTTP. `SkillManifest`, `SkillVersion`, and `SkillSummary` types are imported as `type`-only (erased at compile time), with `backend/` declared as a `devDependency` of `cli/`.
 
 This boundary ensures the CLI and registry can be deployed, versioned, and published independently.
+
+## Upstream Synchronization
+
+The downstream API continues to expose the same skill summaries, version metadata and tarball download endpoints. The upstream sync service is the sole consumer of the adapter protocol.
+
+```mermaid
+flowchart LR
+  GH[GitHub repositories] --> GA[GitHub adapter]
+  NR[npm registries] --> NA[npm adapter]
+  GA --> S[Upstream sync service]
+  NA --> S
+  S --> V[Manifest validation and packaging]
+  V --> FS[(Filesystem cache)]
+  P[Local uploads] --> FS
+  FS --> API[Registry REST API]
+  API --> CLI[skillkit]
+```
+
+Adapters register a factory by type and implement `listSkills(ctx)` and `fetchVersion(ctx, skill, version)`. The latter returns a skill directory and optional manifest defaults and overrides. The sync service validates the manifest, produces a standard skill tarball and records its SHA-256 digest and upstream source. It assigns the qualified namespace using the configured id.
+
+Direct publications use `<storageDir>/<namespace>/<name>/<version>`. Upstream packages use `<storageDir>/.upstreams/<id>/<namespace>/<name>/<version>`. All versions are served by `StorageService` through the existing REST paths. Caches are isolated by id and retain working packages during an upstream outage.
