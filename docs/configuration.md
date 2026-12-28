@@ -414,9 +414,10 @@ upstreams:
 
 - The `id` matches `^[a-z0-9][a-z0-9-]{0,62}$`, is unique, and cannot be `local`. Keep the same id for the same source across configuration changes.
 - `tokenEnv` is optional for public sources. For authenticated sources, set the named environment variable before starting the registry.
-- The GitHub adapter scans directories containing `SKILL.md` under `path` on `ref` (defaults: repository root and `main`). It uses the version in `SKILL.md`. Set `apiBaseUrl` and `webBaseUrl` for GitHub Enterprise.
+- The GitHub adapter scans directories containing `SKILL.md` under `path` on `ref` (defaults: repository root and `main`). It uses the version in `SKILL.md` when present. Set `apiBaseUrl` and `webBaseUrl` for GitHub Enterprise.
 - The npm adapter imports all published versions of the configured packages. Each archive must have a root `SKILL.md` after removing npm's `package/` prefix. npm package metadata supplies missing fields and its version takes precedence. The adapter verifies the npm integrity digest.
-- Packages must meet the registry manifest requirements. Downloads and repacked skills are capped at 10 MB. A GitHub repository snapshot exceeding that limit fails the pull.
+- Registry metadata is optional in external skills. The open Agent Skills format only requires `name` and `description`; adapters fill the rest: `version` becomes `unknown` when missing, `license` becomes `UNKNOWN`, `author` falls back to the repository owner (GitHub) or package author/scope (npm), `homepage` defaults to the upstream link, and `tags` default to `[]`. Explicit values in `SKILL.md` are preserved. npm versions always take precedence over `SKILL.md`.
+- The archive must contain `SKILL.md` with valid `name` and `description`. Downloads and repacked skills are capped at 10 MB. A GitHub repository snapshot exceeding that limit fails the pull.
 
 With a non-zero interval the registry pulls once at startup and then periodically; with `0` only manual pulls run. `POST /upstreams/company-1/sync` requests an immediate pull. `GET /upstreams` reports the last run and errors. Both use the registry Bearer token. Cache contents are persisted even when the upstream is unavailable or a version is removed there. Cached versions are immutable. Deleting a cached version permits the next pull to restore it if it is still available in the upstream.
 

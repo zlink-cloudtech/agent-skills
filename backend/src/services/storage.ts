@@ -359,7 +359,15 @@ export class StorageService {
       }
     }
 
-    versions.sort((a, b) => semver.compare(b.version, a.version));
+    // Semver descending; "unknown" and any non-semver label sorts after concrete versions.
+    versions.sort((a, b) => {
+      const ab = semver.parse(b.version);
+      const aa = semver.parse(a.version);
+      if (ab && aa) return semver.compare(ab, aa);
+      if (ab) return -1;
+      if (aa) return 1;
+      return b.version.localeCompare(a.version);
+    });
     return versions;
   }
 }

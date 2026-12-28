@@ -292,4 +292,69 @@ describe("registry upstream synchronization", () => {
     expect(JSON.stringify(status)).not.toContain("UPSTREAM_TEST_TOKEN");
     expect(await new StorageService(process.env.STORAGE_DIR!).listSkills()).toEqual([]);
   });
+
+  it("fills registry metadata that external skills omit", async () => {
+    // An open Agent Skills file: only name and description are part of the format.
+    const skillMd = [
+      "---",
+      "name: minimal-skill",
+      "description: A skill written to the open Agent Skills format",
+      "---",
+      "",
+      "# Minimal skill",
+      "",
+      "Body text.",
+      "",
+    ].join("\n");
+    const tar = await archive("snapshot/skills/minimal-skill", skillMd);
+    const upstream = await listen((req, res) => {
+      res.end(req.url?.includes("/commits/") ? JSON.stringify({ sha: "compat-1" }) : tar);
+    });
+    cleanups.push(upstream.close);
+    await configure([
+      {
+        id: "company-external",
+        type: "github",
+        repo: "demo-org/skills",
+        apiBaseUrl: upstream.url,
+        path: "skills",
+      },
+    ]);
+    const { app, upstreamSync } = createRegistry();
+    const registry = await listen(app);
+    cleanups.push(registry.close, () => upstreamSync.stop());
+    await upstreamSync.runOnce("company-external");
+    const status = (await upstreamSync.status())[0];
+    expect(status.counts).toMatchObject({ imported: 1, invalid: 0, failed: 0 });
+    const client = new RegistryClient(registry.url, "registry-test-token");
+    const listed = await client.listSkills();
+    expect(listed).toEqual([
+      expect.objectContaining({
+        name: "company-external:demo-org/minimal-skill",
+        latestVersion: "unknown",
+        author: "demo-org",
+        tags: [],
+        homepage: "https://github.com/demo-org/skills/tree/main/skills/minimal-skill",
+        source: {
+          upstream: "company-external",
+          type: "github",
+          url: "https://github.com/demo-org/skills/tree/main/skills/minimal-skill",
+        },
+      }),
+    ]);
+    const meta = await client.getVersion("company-external:demo-org", "minimal-skill", "unknown");
+    expect(meta).toMatchObject({ version: "unknown", license: "UNKNOWN" });
+    const installDir = path.join(dir, "minimal-install");
+    await downloadExtract({
+      client,
+      author: "company-external:demo-org",
+      name: "minimal-skill",
+      version: "unknown",
+      sha256: meta.sha256,
+      installDir,
+    });
+    const installed = await fs.readFile(path.join(installDir, "SKILL.md"), "utf8");
+    expect(installed).toContain('version: "unknown"');
+    expect(installed).toContain('license: "UNKNOWN"');
+  });
 });

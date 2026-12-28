@@ -310,7 +310,7 @@ The `skillkit sync` command uses the existing REST endpoints — there are no ad
 
 ## Upstream Skill References
 
-All four skill GET endpoints use the qualified namespace in the existing `:author` path segment. For example, `GET /skills/company-1%3Ademo-org/my-skill/1.0.0/download` returns the cached skill bytes. A skill from an upstream has `name: "company-1:demo-org/my-skill"` in list responses. Directly published skills retain their original names. Versions and skill summaries include the optional `source` object for imported skills.
+All four skill GET endpoints use the qualified namespace in the existing `:author` path segment. For example, `GET /skills/company-1%3Ademo-org/my-skill/1.0.0/download` returns the cached skill bytes. A skill from an upstream has `name: "company-1:demo-org/my-skill"` in list responses. Directly published skills retain their original names. Versions and skill summaries include the optional `source` object for imported skills. Upstream skills without a declared version use the literal version `unknown`; a missing licence is recorded as `UNKNOWN`.
 
 ```json
 {

@@ -3,7 +3,7 @@
  *
  * An upstream is a read-only skill source (a GitHub repository, an npm registry, ...).
  * Each upstream type is implemented by one adapter that translates the source into the
- * registry's own model: a list of skills, each with semver versions, and for each version
+ * registry's own model: a list of skills, each with version strings, and for each version
  * a directory whose root holds SKILL.md.
  *
  * Adapters only read from their source. They never touch registry storage and never see
@@ -33,7 +33,7 @@ export interface UpstreamContext {
 export interface UpstreamSkill {
   /** Skill name (plain slug), used for diagnostics. */
   name: string;
-  /** Semver versions the upstream can provide right now. */
+  /** Version strings the upstream can provide right now (semver or "unknown"). */
   versions: string[];
   /** Adapter-specific locator (directory path, package name, ...). */
   locator: string;

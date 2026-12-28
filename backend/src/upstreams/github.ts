@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readSkillManifest } from "../lib/skill-frontmatter.js";
+import { REGISTRY_METADATA_DEFAULTS } from "./compat.js";
 import {
   registerUpstreamAdapter,
   type UpstreamAdapter,
@@ -88,6 +89,15 @@ function createGithubAdapter(cfg: UpstreamConfig): UpstreamAdapter {
   /** Directory the current run extracted the repository into. */
   let checkout: { workDir: string; root: string; sha: string } | undefined;
 
+  /** Registry metadata omitted by the external skill format gets deterministic defaults. */
+  function metadataDefaults(locator: string) {
+    return {
+      ...REGISTRY_METADATA_DEFAULTS,
+      author: opts.owner,
+      homepage: treeUrl(locator),
+    };
+  }
+
   function treeUrl(relDir: string): string {
     const suffix = relDir ? `/${relDir.split(path.sep).join("/")}` : "";
     return `${opts.webBaseUrl}/${opts.owner}/${opts.repo}/tree/${encodeURIComponent(opts.ref)}${suffix}`;
@@ -116,9 +126,7 @@ function createGithubAdapter(cfg: UpstreamConfig): UpstreamAdapter {
       for (const dir of await findSkillDirs(scanRoot)) {
         const locator = path.relative(extracted, dir);
         try {
-          const manifest = await readSkillManifest(dir, {
-            defaults: { author: opts.owner, homepage: treeUrl(locator), tags: [] },
-          });
+          const manifest = await readSkillManifest(dir, { defaults: metadataDefaults(locator) });
           skills.push({ name: manifest.name, versions: [manifest.version], locator });
         } catch (err) {
           skills.push({
@@ -140,7 +148,7 @@ function createGithubAdapter(cfg: UpstreamConfig): UpstreamAdapter {
       const url = treeUrl(skill.locator);
       return {
         dir: path.join(checkout.root, skill.locator),
-        defaults: { author: opts.owner, homepage: url, tags: [] },
+        defaults: metadataDefaults(skill.locator),
         url,
       };
     },

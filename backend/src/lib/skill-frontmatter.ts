@@ -7,6 +7,14 @@ const NAME_REGEX = /^[a-z0-9_-]+$/;
 const ORGANIZATION_REGEX = /^[a-z0-9_-]+$/;
 const SEMVER_LOOSE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
+/** Version recorded for skills whose upstream format does not declare one. */
+export const UNKNOWN_VERSION = "unknown";
+
+/** Stored version: semver, or "unknown" for upstream skills without one. */
+export function isValidStoredVersion(version: unknown): version is string {
+  return typeof version === "string" && (version === UNKNOWN_VERSION || SEMVER_LOOSE.test(version));
+}
+
 /** Fields that must remain at the top level of the frontmatter. */
 const TOP_LEVEL_ONLY_FIELDS = ["name", "description", "license"] as const;
 
@@ -22,10 +30,6 @@ const METADATA_FIELDS = [
 ] as const;
 
 type Frontmatter = Record<string, unknown>;
-
-function isValidSemver(version: string): boolean {
-  return SEMVER_LOOSE.test(version);
-}
 
 /** Homepage must be an absolute http(s) URL. */
 function isValidHomepage(value: string): boolean {
@@ -219,7 +223,7 @@ export async function readSkillManifest(
     throw new Error("SKILL.md draft must be a boolean");
   }
 
-  if (typeof version !== "string" || !isValidSemver(version)) {
+  if (!isValidStoredVersion(version)) {
     throw new Error(`SKILL.md version "${String(version)}" is not valid semver`);
   }
 

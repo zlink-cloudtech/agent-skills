@@ -4,7 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import * as tar from "tar";
 import semver from "semver";
-import { readSkillManifest } from "../lib/skill-frontmatter.js";
+import { readSkillManifest, UNKNOWN_VERSION } from "../lib/skill-frontmatter.js";
 import { validateManifest } from "../lib/skill-validation.js";
 import type { ConfiguredUpstream } from "../upstreams/config.js";
 import type { UpstreamContext } from "../upstreams/adapter.js";
@@ -201,8 +201,13 @@ export class UpstreamSyncService {
         }
         for (const version of skill.versions) {
           const ref = `${skill.locator}@${version}`;
-          if (!semver.valid(version) || version.includes("/") || version.includes("\\")) {
-            issue("invalid", ref, "invalid semver");
+          // "unknown" is the registry label for upstream skills without a version.
+          if (
+            (version !== UNKNOWN_VERSION && !semver.valid(version)) ||
+            version.includes("/") ||
+            version.includes("\\")
+          ) {
+            issue("invalid", ref, "invalid version");
             continue;
           }
           try {

@@ -23,6 +23,7 @@ import {
 } from "./adapter.js";
 import type { SkillManifest } from "../types/skill.js";
 import { extractArchive } from "./archive.js";
+import { REGISTRY_METADATA_DEFAULTS, UNKNOWN_AUTHOR } from "./compat.js";
 import { downloadToFile, fetchJson, headers } from "./http.js";
 import { optionalHttpUrl, requireStringArray } from "./config-fields.js";
 
@@ -174,17 +175,20 @@ function createNpmAdapter(cfg: UpstreamConfig): UpstreamAdapter {
         if ((err as NodeJS.ErrnoException).code !== "ENOENT")
           throw new Error(`${pkg}@${version}: invalid package.json`);
       }
-      const defaults: Partial<SkillManifest> = {};
+      const defaults: Partial<SkillManifest> = { ...REGISTRY_METADATA_DEFAULTS };
       if (pkg.startsWith("@")) defaults.organization = pkg.slice(1, pkg.indexOf("/"));
-      const author = authorName(packageMeta.author);
-      if (author) defaults.author = author;
-      if (typeof packageMeta.description === "string")
-        defaults.description = packageMeta.description;
-      if (typeof packageMeta.license === "string") defaults.license = packageMeta.license;
-      if (typeof packageMeta.homepage === "string") defaults.homepage = packageMeta.homepage;
-      defaults.tags = Array.isArray(packageMeta.keywords)
-        ? packageMeta.keywords.filter((k): k is string => typeof k === "string" && k.trim() !== "")
-        : [];
+      defaults.author = authorName(packageMeta.author) ?? defaults.organization ?? UNKNOWN_AUTHOR;
+      defaults.description =
+        typeof packageMeta.description === "string" ? packageMeta.description : pkg;
+      if (typeof packageMeta.license === "string" && packageMeta.license.trim() !== "")
+        defaults.license = packageMeta.license;
+      if (typeof packageMeta.homepage === "string" && packageMeta.homepage.trim() !== "")
+        defaults.homepage = packageMeta.homepage;
+      if (Array.isArray(packageMeta.keywords)) {
+        defaults.tags = packageMeta.keywords.filter(
+          (k): k is string => typeof k === "string" && k.trim() !== "",
+        );
+      }
 
       const url = `${registry}/${pkg}/v/${version}`.replace(
         /^https:\/\/registry\.npmjs\.org\//,
