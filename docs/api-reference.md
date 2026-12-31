@@ -348,7 +348,7 @@ Returns `200` with the state of each upstream. An empty array represents a regis
 }
 ```
 
-`lastError`, `lastRunAt` and `lastSuccessAt` are optional. `issues` contains up to 50 `{ ref, reason }` records for the latest pull. Credentials are excluded.
+`lastError`, `lastRunAt` and `lastSuccessAt` are optional. `issues` contains up to 50 `{ ref, reason }` records for the latest pull. Credentials are excluded. `counts` describes the latest pull: `skipped` includes versions already cached when the source reports no change since the previous run (for example an unchanged GitHub commit).
 
 ### POST /upstreams/:id/sync
 

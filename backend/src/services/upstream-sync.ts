@@ -194,6 +194,16 @@ export class UpstreamSyncService {
       };
       const versions: SavedState["versions"] = [];
       const skills = await adapter.listSkills(ctx);
+      // An adapter may short-circuit when its source has not changed (for example the
+      // GitHub adapter when the commit sha is unchanged) and return no skills. Those
+      // previously cached versions were already imported, so report them as skipped.
+      if (
+        skills.length === 0 &&
+        JSON.stringify(cursor) === JSON.stringify(state.cursor) &&
+        state.versions.length > 0
+      ) {
+        status.counts.skipped = state.versions.length;
+      }
       for (const skill of skills) {
         if (skill.error) {
           issue(skill.retryable ? "failed" : "invalid", skill.locator, skill.error);

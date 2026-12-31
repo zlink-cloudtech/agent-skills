@@ -356,5 +356,15 @@ describe("registry upstream synchronization", () => {
     const installed = await fs.readFile(path.join(installDir, "SKILL.md"), "utf8");
     expect(installed).toContain('version: "unknown"');
     expect(installed).toContain('license: "UNKNOWN"');
+
+    // Same commit sha: the adapter does not list skills again, but the previously
+    // cached versions still count as skipped.
+    await upstreamSync.runOnce("company-external");
+    expect((await upstreamSync.status())[0].counts).toMatchObject({
+      imported: 0,
+      skipped: 1,
+      invalid: 0,
+      failed: 0,
+    });
   });
 });
