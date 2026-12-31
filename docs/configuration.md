@@ -406,16 +406,19 @@ upstreams:
     repo: example-org/skills
     ref: main
     path: skills
-    tokenEnv: GITHUB_TOKEN
+    # Any environment variable name works here (not tied to GITHUB_TOKEN):
+    tokenEnv: MY_GITHUB_TOKEN
   - id: company-2
     type: npm
     registry: https://registry.npmjs.org
     packages: ["@example-org/my-skill"]
-    tokenEnv: NPM_TOKEN
+    # Alternatively put the token directly in this file (use token or tokenEnv, not both):
+    token: npm_example_token
 ```
 
 - The `id` matches `^[a-z0-9][a-z0-9-]{0,62}$`, is unique, and cannot be `local`. Keep the same id for the same source across configuration changes.
-- `tokenEnv` is optional for public sources. For authenticated sources, set the named environment variable before starting the registry.
+- `tokenEnv` names any environment variable that holds the upstream token; it is optional for public sources. Export that variable before starting the registry.
+- `token` is an optional inline alternative to `tokenEnv`. Specify either one, not both. Prefer `tokenEnv`; if the YAML file contains a token, restrict its permissions and keep it out of version control.
 - The GitHub adapter scans directories containing `SKILL.md` under `path` on `ref` (defaults: repository root and `main`). It uses the version in `SKILL.md` when present. Set `apiBaseUrl` and `webBaseUrl` for GitHub Enterprise.
 - The npm adapter imports all published versions of the configured packages. Each archive must have a root `SKILL.md` after removing npm's `package/` prefix. npm package metadata supplies missing fields and its version takes precedence. The adapter verifies the npm integrity digest.
 - Registry metadata is optional in external skills. The open Agent Skills format only requires `name` and `description`; adapters fill the rest: `version` becomes `unknown` when missing, `license` becomes `UNKNOWN`, `author` falls back to the repository owner (GitHub) or package author/scope (npm), `homepage` defaults to the upstream link, and `tags` default to `[]`. Explicit values in `SKILL.md` are preserved. npm versions always take precedence over `SKILL.md`.

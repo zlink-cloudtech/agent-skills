@@ -68,12 +68,39 @@ describe("registry upstream synchronization", () => {
       [[{ ...github, id: "local" }], /field "id"/],
       [[{ ...github, type: "invalid" }], /unknown adapter type/],
       [[{ ...github, repo: undefined }], /field "repo"/],
-      [[{ ...github, token: "do-not-print" }], /tokenEnv/],
+      [[{ ...github, token: "   " }], /field "token"/],
+      [[{ ...github, token: "inline", tokenEnv: "GITHUB_TOKEN" }], /either "token" or "tokenEnv"/],
       [[{ id: "npm-source", type: "npm" }], /field "packages"/],
     ] as const) {
       await configure([...entries]);
       expect(() => loadUpstreams(process.env.SKILLREG_UPSTREAMS_CONFIG)).toThrow(message);
     }
+  });
+
+  it("accepts an inline upstream token and sends it as a Bearer token", async () => {
+    let authorization = "";
+    const upstream = await listen((req, res) => {
+      authorization = String(req.headers.authorization);
+      res.statusCode = 500;
+      res.end();
+    });
+    cleanups.push(upstream.close);
+    await configure([
+      {
+        id: "company-inline",
+        type: "github",
+        repo: "test/skills",
+        apiBaseUrl: upstream.url,
+        token: "inline-secret",
+      },
+    ]);
+    const { upstreamSync } = createRegistry();
+    cleanups.push(() => upstreamSync.stop());
+    await upstreamSync.runOnce("company-inline");
+    const status = await upstreamSync.status();
+    expect(authorization).toBe("Bearer inline-secret");
+    expect(status[0].counts.failed).toBe(1);
+    expect(JSON.stringify(status)).not.toContain("inline-secret");
   });
 
   it("imports isolated GitHub and npm versions and serves their cached packages", async () => {

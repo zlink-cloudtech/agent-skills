@@ -160,7 +160,7 @@ export class UpstreamSyncService {
       running: true,
     };
     state.status = status;
-    const token = config.tokenEnv ? process.env[config.tokenEnv] : undefined;
+    const token = config.token ?? (config.tokenEnv ? process.env[config.tokenEnv] : undefined);
     const redact = (value: unknown): string => {
       let text = value instanceof Error ? value.message : String(value);
       if (token) text = text.split(token).join("[redacted]");

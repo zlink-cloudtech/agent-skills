@@ -85,6 +85,8 @@ export interface UpstreamConfigBase {
   type: string;
   /** Name of the environment variable that holds the access token, if any. */
   tokenEnv?: string;
+  /** Inline access token. Prefer tokenEnv; if set, the YAML file contains a secret. */
+  token?: string;
 }
 
 /** A config entry: the base fields plus adapter-specific options. */

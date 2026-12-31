@@ -38,7 +38,7 @@ export function loadUpstreams(file: string | undefined): ConfiguredUpstream[] {
   for (const [i, entry] of raw.upstreams.entries()) {
     const at = `upstreams[${i}]`;
     if (!isRecord(entry)) throw new Error(`${at} must be a mapping`);
-    const { id, type, tokenEnv } = entry;
+    const { id, type, tokenEnv, token } = entry;
     if (typeof id !== "string" || !UPSTREAM_ID_REGEX.test(id) || id === "local") {
       throw new Error(
         `${at}: field "id" must match ${UPSTREAM_ID_REGEX.source} and must not be "local"`,
@@ -51,10 +51,13 @@ export function loadUpstreams(file: string | undefined): ConfiguredUpstream[] {
         `${at} (${id}): unknown adapter type; choose one of: ${listUpstreamAdapterTypes().join(", ")}`,
       );
     }
-    if ("token" in entry) {
-      throw new Error(
-        `${at} (${id}): use "tokenEnv" to reference an environment variable, not a plaintext token`,
-      );
+    if (token !== undefined) {
+      if (typeof token !== "string" || token.trim() === "") {
+        throw new Error(`${at} (${id}): field "token" must be a non-empty string`);
+      }
+      if (tokenEnv !== undefined) {
+        throw new Error(`${at} (${id}): set either "token" or "tokenEnv", not both`);
+      }
     }
     if (
       tokenEnv !== undefined &&
@@ -66,7 +69,7 @@ export function loadUpstreams(file: string | undefined): ConfiguredUpstream[] {
       throw new Error(`${at} (${id}): set the configured token environment variable ${tokenEnv}`);
     }
 
-    // `id`, `type` and `tokenEnv` have all been checked above.
+    // `id`, `type`, `token` and `tokenEnv` have all been checked above.
     const config = { ...entry, id, type: type.toLowerCase(), tokenEnv } as UpstreamConfig;
     let adapter: UpstreamAdapter;
     try {
