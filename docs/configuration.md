@@ -15,21 +15,23 @@ Configuration is split across three layers:
 
 ## Registry Server Environment Variables
 
-Set these in the environment running the `@zlink-cloudtech/skills-registry` server. Defaults are safe for local development but `REGISTRY_TOKEN` is required before the server will accept uploads.
+All environment variables owned by the `@zlink-cloudtech/skills-registry` server use the `SKILLREG_` prefix, so they cannot collide with generic platform variables. Upstream credential variable names configured through `tokenEnv` (for example `GITHUB_TOKEN`) are external and keep their own names.
+
+Set these in the environment running the `@zlink-cloudtech/skills-registry` server. Defaults are safe for local development but `SKILLREG_TOKEN` is required before the server will accept uploads.
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `REGISTRY_TOKEN` | — | **Yes** | Bearer token for upload authentication. All `POST /skills` requests must supply this value. |
-| `REGISTRY_PUBLIC_READ` | `"true"` | No | When `"true"`, `GET` endpoints are unauthenticated. Set to `"false"` to require a Bearer token on all endpoints. |
-| `STORAGE_DIR` | `"./storage/skills"` | No | Filesystem path where skill tarballs and manifests are stored. Relative paths are resolved from the `backend/` working directory. |
-| `PORT` | `"3000"` | No | TCP port the HTTP server listens on. |
+| `SKILLREG_TOKEN` | — | **Yes** | Bearer token for upload authentication. All `POST /skills` requests must supply this value. |
+| `SKILLREG_PUBLIC_READ` | `"true"` | No | When `"true"`, `GET` endpoints are unauthenticated. Set to `"false"` to require a Bearer token on all endpoints. |
+| `SKILLREG_STORAGE_DIR` | `"./storage/skills"` | No | Filesystem path where skill tarballs and manifests are stored. Relative paths are resolved from the `backend/` working directory. |
+| `SKILLREG_PORT` | `"3000"` | No | TCP port the HTTP server listens on. |
 
 **Example `.env` (see `.env.example` for canonical version):**
 ```dotenv
-REGISTRY_TOKEN=my-secret-token
-REGISTRY_PUBLIC_READ=true
-STORAGE_DIR=./storage/skills
-PORT=3000
+SKILLREG_TOKEN=my-secret-token
+SKILLREG_PUBLIC_READ=true
+SKILLREG_STORAGE_DIR=./storage/skills
+SKILLREG_PORT=3000
 ```
 
 ---
@@ -285,14 +287,14 @@ docker build -f backend/Dockerfile --build-arg NODE_VERSION=22 -t skills-registr
 
 ```bash
 docker run -d \
-  -e REGISTRY_TOKEN=<your-secret-token> \
+  -e SKILLREG_TOKEN=<your-secret-token> \
   -p 3000:3000 \
   -v skills-data:/data/skills \
   --name skills-registry \
   skills-registry:latest
 ```
 
-`REGISTRY_TOKEN` has no built-in default — the container will start but uploads will be unauthenticated unless this variable is supplied.
+`SKILLREG_TOKEN` has no built-in default — the container will start but uploads will be unauthenticated unless this variable is supplied.
 
 ### Container Environment Variables
 
@@ -300,10 +302,10 @@ All [registry server environment variables](#registry-server-environment-variabl
 
 | Variable | Container Default | Notes |
 |----------|-----------------|-------|
-| `PORT` | `3000` | The image `EXPOSE`s port 3000; map with `-p <host>:3000` |
-| `STORAGE_DIR` | `/data/skills` | Declared as a Docker `VOLUME`; mount a named volume to persist data |
-| `REGISTRY_TOKEN` | — | **Must be supplied at runtime** — never bake into the image |
-| `REGISTRY_PUBLIC_READ` | `true` | Set to `false` to require auth on all endpoints |
+| `SKILLREG_PORT` | `3000` | The image `EXPOSE`s port 3000; map with `-p <host>:3000` |
+| `SKILLREG_STORAGE_DIR` | `/data/skills` | Declared as a Docker `VOLUME`; mount a named volume to persist data |
+| `SKILLREG_TOKEN` | — | **Must be supplied at runtime** — never bake into the image |
+| `SKILLREG_PUBLIC_READ` | `true` | Set to `false` to require auth on all endpoints |
 
 ### Volume
 
@@ -326,7 +328,7 @@ docker volume create skills-data
 | Persisted volume | `/data/skills` |
 | Exposed port | `3000` |
 
-> **Security note**: `REGISTRY_TOKEN` must be injected via a runtime secret or environment variable — never via `docker build --build-arg`. See [ADR-009](adr/ADR-009-docker-container-image.md) for the full rationale.
+> **Security note**: `SKILLREG_TOKEN` must be injected via a runtime secret or environment variable — never via `docker build --build-arg`. See [ADR-009](adr/ADR-009-docker-container-image.md) for the full rationale.
 
 ---
 
@@ -391,9 +393,9 @@ The registry can periodically pull skills from multiple upstreams. All clients u
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `UPSTREAMS_CONFIG` | unset | Path to the upstream YAML configuration. An unset value disables synchronization. |
-| `UPSTREAM_SYNC_INTERVAL_SECONDS` | `3600` | Seconds between pulls. `0` enables manual synchronization only. |
-| `UPSTREAM_TIMEOUT_MS` | `30000` | Timeout for an upstream sync run in milliseconds. |
+| `SKILLREG_UPSTREAMS_CONFIG` | unset | Path to the upstream YAML configuration. An unset value disables synchronization. |
+| `SKILLREG_UPSTREAM_SYNC_INTERVAL_SECONDS` | `3600` | Seconds between pulls. `0` enables manual synchronization only. |
+| `SKILLREG_UPSTREAM_TIMEOUT_MS` | `30000` | Timeout for an upstream sync run in milliseconds. |
 
 Example `upstreams.yaml`:
 

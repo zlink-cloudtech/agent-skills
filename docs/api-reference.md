@@ -9,15 +9,15 @@ All responses use `Content-Type: application/json` unless noted. Request bodies 
 
 ## Authentication
 
-Bearer token authentication. The token is configured via the `REGISTRY_TOKEN` environment variable on the server.
+Bearer token authentication. The token is configured via the `SKILLREG_TOKEN` environment variable on the server.
 
 | Endpoint | Auth Required | Condition |
 |----------|--------------|-----------|
-| `GET /skills` | No (default) | Required when `REGISTRY_PUBLIC_READ=false` |
-| `GET /skills/:author/:name` | No (default) | Required when `REGISTRY_PUBLIC_READ=false` |
-| `GET /skills/:author/:name/:version` | No (default) | Required when `REGISTRY_PUBLIC_READ=false` |
-| `GET /skills/:author/:name/:version/download` | No (default) | Required when `REGISTRY_PUBLIC_READ=false` |
-| `POST /skills` | **Always required** | Validated against `REGISTRY_TOKEN` |
+| `GET /skills` | No (default) | Required when `SKILLREG_PUBLIC_READ=false` |
+| `GET /skills/:author/:name` | No (default) | Required when `SKILLREG_PUBLIC_READ=false` |
+| `GET /skills/:author/:name/:version` | No (default) | Required when `SKILLREG_PUBLIC_READ=false` |
+| `GET /skills/:author/:name/:version/download` | No (default) | Required when `SKILLREG_PUBLIC_READ=false` |
+| `POST /skills` | **Always required** | Validated against `SKILLREG_TOKEN` |
 
 **Request header:**
 ```
@@ -326,7 +326,7 @@ A local upload whose effective namespace (organization or author) contains `:` o
 
 ## Upstream Management
 
-Both endpoints require the registry Bearer token when `REGISTRY_TOKEN` is configured. They manage the configured upstreams in the server's YAML configuration.
+Both endpoints require the registry Bearer token when `SKILLREG_TOKEN` is configured. They manage the configured upstreams in the server's YAML configuration.
 
 ### GET /upstreams
 

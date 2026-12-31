@@ -46,23 +46,23 @@ spec:
           env:
             - name: NODE_ENV
               value: production
-            - name: PORT
+            - name: SKILLREG_PORT
               value: {{ .Values.config.port | quote }}
-            - name: REGISTRY_PUBLIC_READ
+            - name: SKILLREG_PUBLIC_READ
               value: {{ .Values.config.publicRead | quote }}
-            - name: STORAGE_DIR
+            - name: SKILLREG_STORAGE_DIR
               value: {{ .Values.config.storageDir | quote }}
-            - name: REGISTRY_TOKEN
+            - name: SKILLREG_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: {{ include "skills-registry.secretName" . }}
                   key: {{ include "skills-registry.secretKey" . }}
             {{- if .Values.upstreams.enabled }}
-            - name: UPSTREAMS_CONFIG
+            - name: SKILLREG_UPSTREAMS_CONFIG
               value: /etc/skills-registry/upstreams.yaml
-            - name: UPSTREAM_SYNC_INTERVAL_SECONDS
+            - name: SKILLREG_UPSTREAM_SYNC_INTERVAL_SECONDS
               value: {{ .Values.upstreams.intervalSeconds | quote }}
-            - name: UPSTREAM_TIMEOUT_MS
+            - name: SKILLREG_UPSTREAM_TIMEOUT_MS
               value: {{ .Values.upstreams.timeoutMs | quote }}
             {{- end }}
             {{- with .Values.extraEnv }}

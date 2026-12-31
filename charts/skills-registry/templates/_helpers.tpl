@@ -62,7 +62,7 @@ ServiceAccount name.
 {{- end }}
 
 {{/*
-Name of the Secret that holds REGISTRY_TOKEN.
+Name of the Secret that holds SKILLREG_TOKEN.
 Uses existingSecret if provided, otherwise the chart-managed Secret.
 */}}
 {{- define "skills-registry.secretName" -}}
@@ -74,13 +74,13 @@ Uses existingSecret if provided, otherwise the chart-managed Secret.
 {{- end }}
 
 {{/*
-Key inside the Secret that holds REGISTRY_TOKEN.
+Key inside the Secret that holds SKILLREG_TOKEN.
 */}}
 {{- define "skills-registry.secretKey" -}}
 {{- if .Values.auth.existingSecret -}}
 {{ .Values.auth.existingSecretKey }}
 {{- else -}}
-REGISTRY_TOKEN
+SKILLREG_TOKEN
 {{- end -}}
 {{- end }}
 

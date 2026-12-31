@@ -109,8 +109,8 @@ describe("skillkit publish", () => {
     const tmpDir = getPath();
     storageDir = path.join(tmpDir, "storage");
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "***";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "***";
@@ -446,7 +446,7 @@ draft: true
   it("AC5: errors with 401 message when token is invalid", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
 
-    // Set a wrong token that doesn't match REGISTRY_TOKEN ("***")
+    // Set a wrong token that doesn't match SKILLREG_TOKEN ("***")
     process.env.SKILLKIT_TOKEN = "wrong_token";
 
     let stderrOutput = "";
@@ -466,8 +466,8 @@ draft: true
   it("AC6: allows publish with --no-auth flag even without token", async () => {
     const skillDir = await createDefaultUploadFixture(getPath());
 
-    // Clear REGISTRY_TOKEN so backend skips auth (dev mode)
-    delete process.env.REGISTRY_TOKEN;
+    // Clear SKILLREG_TOKEN so backend skips auth (dev mode)
+    delete process.env.SKILLREG_TOKEN;
 
     // Mock readConfig to return no token
     vi.spyOn(configLib, "readConfig").mockResolvedValue({

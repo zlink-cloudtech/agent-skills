@@ -63,8 +63,8 @@ describe("skillkit update", () => {
     }
     await fs.promises.unlink(tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "test-token";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "test-token";

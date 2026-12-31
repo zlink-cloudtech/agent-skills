@@ -23,8 +23,8 @@ describe("skillkit unpublish", () => {
     envBackup = { ...process.env };
     const tmpDir = getPath();
     storageDir = path.join(tmpDir, "storage");
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "***";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "***";
@@ -127,7 +127,7 @@ describe("skillkit unpublish", () => {
 
   it("AC6: exits with 401 error when token is wrong", async () => {
     await runPublish();
-    // Set a wrong token that doesn't match REGISTRY_TOKEN ("***")
+    // Set a wrong token that doesn't match SKILLREG_TOKEN ("***")
     process.env.SKILLKIT_TOKEN = "wrong_token";
 
     const { stderr } = await runUnpublish(["unpublish", "anthropics/mock-skill@0.1.0", "--force"]);

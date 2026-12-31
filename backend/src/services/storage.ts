@@ -28,7 +28,7 @@ export interface SaveSkillOptions {
   source?: SkillSource;
 }
 
-/** Directory under STORAGE_DIR that holds skills pulled from upstreams. */
+/** Directory under SKILLREG_STORAGE_DIR that holds skills pulled from upstreams. */
 export const UPSTREAMS_DIR = ".upstreams";
 
 /** Separator between the upstream id and the namespace in a qualified namespace. */

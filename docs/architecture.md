@@ -163,7 +163,7 @@ CLI_CONFIG  (singleton per user, ~/.skillkitrc.json)
 | Storage backend | Local filesystem | Eliminates database dependency; paths directly inspectable; `StorageService` abstracts the boundary for future migration |
 | Integrity checking | Server-side SHA256 at upload time | Authoritative hash stored once; clients verify after download without needing to agree on canonical serialisation |
 | "Latest" version | Highest semver (descending `semver.sort`) | Upload order is unreliable; semver provides a deterministic total ordering |
-| Authentication | Single `REGISTRY_TOKEN` Bearer | Sufficient for single-team registry; minimal operational overhead |
+| Authentication | Single `SKILLREG_TOKEN` Bearer | Sufficient for single-team registry; minimal operational overhead |
 | Type sharing | CLI `type`-only imports from `backend/src/types/` | Zero runtime coupling; erased at compile time; keeps types DRY in the monorepo |
 | Batch install config | `.skillkit.yaml` (YAML) | Human-readable, supports inline comments, maps directly to CLI download options |
 | File upload | multer with `limits.fileSize: 10 MB` | 10 MB limit enforced before any file write; rejects oversized uploads as `413` |
@@ -175,8 +175,8 @@ Full rationale for each decision: see [docs/adr/](./adr/).
 
 ## Security Model
 
-- `POST /skills` requires `Authorization: Bearer <REGISTRY_TOKEN>` — always enforced.
-- `GET` endpoints are public by default (`REGISTRY_PUBLIC_READ=true`). Set `REGISTRY_PUBLIC_READ=false` to require auth on all endpoints.
+- `POST /skills` requires `Authorization: Bearer <SKILLREG_TOKEN>` — always enforced.
+- `GET` endpoints are public by default (`SKILLREG_PUBLIC_READ=true`). Set `SKILLREG_PUBLIC_READ=false` to require auth on all endpoints.
 - Token comparison uses `crypto.timingSafeEqual` to prevent timing-side-channel attacks.
 - `~/.skillkitrc.json` is written at mode `0o600` to protect stored credentials.
 - Environment variables always override config file values — `SKILLKIT_TOKEN`, `SKILLKIT_REGISTRY`.

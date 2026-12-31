@@ -64,13 +64,13 @@ All values can be overridden with `--set key=value` or a custom `values.yaml`.
 |-----------|-------------|---------|
 | `auth.token` | Registry token — stored in a chart-managed Secret | `""` |
 | `auth.existingSecret` | Name of an existing Secret to use instead | `""` |
-| `auth.existingSecretKey` | Key name inside the existing Secret | `REGISTRY_TOKEN` |
+| `auth.existingSecretKey` | Key name inside the existing Secret | `SKILLREG_TOKEN` |
 
 To use an existing Secret:
 
 ```bash
 kubectl create secret generic my-token \
-  --from-literal=REGISTRY_TOKEN=<your-token>
+  --from-literal=SKILLREG_TOKEN=<your-token>
 
 helm install my-registry ./charts/skills-registry \
   --set auth.existingSecret=my-token

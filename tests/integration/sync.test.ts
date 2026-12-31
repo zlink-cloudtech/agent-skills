@@ -47,8 +47,8 @@ describe("skillkit sync", () => {
     );
     await fs.promises.unlink(tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "***";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "***";

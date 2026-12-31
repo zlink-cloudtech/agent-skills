@@ -179,7 +179,7 @@ JSON
   fi
 
   # env vars
-  CMD+=" --env REGISTRY_TOKEN=${TOKEN:-dummy}"
+  CMD+=" --env SKILLREG_TOKEN=${TOKEN:-dummy}"
 
   info "运行 job: $job (event: $event)"
   echo ""

@@ -1,16 +1,17 @@
 import crypto from "node:crypto";
 import type { Request, Response, NextFunction } from "express";
+import { readEnv } from "../config.js";
 
 /**
  * Bearer token authentication middleware.
  * FR-015: POST /skills requires token (when configured).
- * FR-018: Read endpoints skip auth when REGISTRY_PUBLIC_READ=true.
+ * FR-018: Read endpoints skip auth when SKILLREG_PUBLIC_READ=true.
  *
- * If REGISTRY_TOKEN is empty/not set, authentication is skipped (dev mode).
+ * If SKILLREG_TOKEN is empty/not set, authentication is skipped (dev mode).
  */
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
-  const registryToken = process.env.REGISTRY_TOKEN ?? "";
+  const registryToken = readEnv("TOKEN") ?? "";
 
   // If no token is configured, skip auth (dev mode)
   if (!registryToken) {

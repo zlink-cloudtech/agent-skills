@@ -42,9 +42,9 @@ auth:
   # Leave empty only if existingSecret is set.
   token: ""
   # Use an existing Secret instead of creating one.
-  # The Secret must contain a key named REGISTRY_TOKEN.
+  # The Secret must contain a key named SKILLREG_TOKEN.
   existingSecret: ""
-  existingSecretKey: REGISTRY_TOKEN
+  existingSecretKey: SKILLREG_TOKEN
 
 # ------------------------------------------------------------
 # Persistent storage for /data/skills

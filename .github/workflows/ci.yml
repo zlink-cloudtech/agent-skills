@@ -57,7 +57,7 @@ jobs:
       - name: Run integration tests
         run: pnpm test
         env:
-          REGISTRY_TOKEN: test-token
+          SKILLREG_TOKEN: test-token
 
       - name: Brand governance check
         run: pnpm brand:check

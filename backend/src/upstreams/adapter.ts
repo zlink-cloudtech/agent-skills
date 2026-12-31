@@ -14,7 +14,7 @@ import type { SkillManifest } from "../types/skill.js";
 
 /** Per-run context handed to adapter calls. */
 export interface UpstreamContext {
-  /** Aborts when the run exceeds UPSTREAM_TIMEOUT_MS. Pass it to every fetch. */
+  /** Aborts when the run exceeds SKILLREG_UPSTREAM_TIMEOUT_MS. Pass it to every fetch. */
   signal: AbortSignal;
   /** Scratch directory private to this run; the sync service deletes it afterwards. */
   workDir: string;

@@ -30,8 +30,8 @@ describe("download count", () => {
     await storage.saveSkill({ ...rawManifest, version: "1.0.0" }, tarball);
     await storage.saveSkill({ ...rawManifest, version: "2.0.0" }, tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "***";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "***";
     server = await startMockServer();
   });
 

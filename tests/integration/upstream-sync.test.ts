@@ -32,10 +32,10 @@ describe("registry upstream synchronization", () => {
   beforeEach(() => {
     dir = getPath();
     originalEnv = { ...process.env };
-    process.env.STORAGE_DIR = path.join(dir, "storage");
-    process.env.UPSTREAMS_CONFIG = path.join(dir, "upstreams.yaml");
-    process.env.UPSTREAM_SYNC_INTERVAL_SECONDS = "0";
-    process.env.REGISTRY_TOKEN = "registry-test-token";
+    process.env.SKILLREG_STORAGE_DIR = path.join(dir, "storage");
+    process.env.SKILLREG_UPSTREAMS_CONFIG = path.join(dir, "upstreams.yaml");
+    process.env.SKILLREG_UPSTREAM_SYNC_INTERVAL_SECONDS = "0";
+    process.env.SKILLREG_TOKEN = "registry-test-token";
   });
   afterEach(async () => {
     for (const close of cleanups.splice(0).reverse()) await close();
@@ -44,7 +44,7 @@ describe("registry upstream synchronization", () => {
   });
 
   async function configure(upstreams: unknown[]) {
-    await fs.writeFile(process.env.UPSTREAMS_CONFIG!, yaml.dump({ upstreams }));
+    await fs.writeFile(process.env.SKILLREG_UPSTREAMS_CONFIG!, yaml.dump({ upstreams }));
   }
 
   async function archive(root: string, contents?: string, symlink = false) {
@@ -72,7 +72,7 @@ describe("registry upstream synchronization", () => {
       [[{ id: "npm-source", type: "npm" }], /field "packages"/],
     ] as const) {
       await configure([...entries]);
-      expect(() => loadUpstreams(process.env.UPSTREAMS_CONFIG)).toThrow(message);
+      expect(() => loadUpstreams(process.env.SKILLREG_UPSTREAMS_CONFIG)).toThrow(message);
     }
   });
 
@@ -162,7 +162,7 @@ describe("registry upstream synchronization", () => {
     }
     await upstreamSync.runOnce("company-1");
     expect(githubDownloads).toBe(1);
-    const storage = new StorageService(process.env.STORAGE_DIR!);
+    const storage = new StorageService(process.env.SKILLREG_STORAGE_DIR!);
     await storage.deleteVersion("company-1:anthropics", "mock-skill", "0.1.0");
     await upstreamSync.runOnce("company-1");
     expect(githubDownloads).toBe(2);
@@ -186,7 +186,7 @@ describe("registry upstream synchronization", () => {
     const { upstreamSync } = createRegistry();
     await upstreamSync.runOnce("bad");
     expect((await upstreamSync.status())[0].counts.failed).toBe(1);
-    expect(await new StorageService(process.env.STORAGE_DIR!).listSkills()).toEqual([]);
+    expect(await new StorageService(process.env.SKILLREG_STORAGE_DIR!).listSkills()).toEqual([]);
   });
 
   it("rejects local publications that claim an upstream namespace", async () => {
@@ -213,7 +213,7 @@ describe("registry upstream synchronization", () => {
     });
     expect(res.status).toBe(400);
     expect(await res.text()).toMatch(/namespace.*company-1:anthropics/);
-    expect(await new StorageService(process.env.STORAGE_DIR!).listSkills()).toEqual([]);
+    expect(await new StorageService(process.env.SKILLREG_STORAGE_DIR!).listSkills()).toEqual([]);
   });
 
   it("refuses unsafe namespaces and stays 404 for unconfigured upstreams", async () => {
@@ -222,7 +222,7 @@ describe("registry upstream synchronization", () => {
     const registry = await listen(app);
     cleanups.push(registry.close, () => upstreamSync.stop());
     expect((await fetch(`${registry.url}/skills/%2E%2E/mock-skill/1.0.0`)).status).toBe(404);
-    delete process.env.UPSTREAMS_CONFIG;
+    delete process.env.SKILLREG_UPSTREAMS_CONFIG;
     const unconfigured = createRegistry();
     const bare = await listen(unconfigured.app);
     cleanups.push(bare.close, () => unconfigured.upstreamSync.stop());
@@ -290,7 +290,7 @@ describe("registry upstream synchronization", () => {
     expect(published).toBe("Bearer sk-live-do-not-print");
     expect(JSON.stringify(status)).not.toContain("sk-live-do-not-print");
     expect(JSON.stringify(status)).not.toContain("UPSTREAM_TEST_TOKEN");
-    expect(await new StorageService(process.env.STORAGE_DIR!).listSkills()).toEqual([]);
+    expect(await new StorageService(process.env.SKILLREG_STORAGE_DIR!).listSkills()).toEqual([]);
   });
 
   it("fills registry metadata that external skills omit", async () => {

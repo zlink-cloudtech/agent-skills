@@ -66,9 +66,9 @@ RUN mkdir -p /data/skills && chown node:node /data/skills
 # Runtime configuration (all overridable at `docker run -e`)
 # ------------------------------------------------------------
 ENV NODE_ENV=production \
-    PORT=3000 \
-    STORAGE_DIR=/data/skills
-# REGISTRY_TOKEN has no default — it MUST be supplied at runtime.
+    SKILLREG_PORT=3000 \
+    SKILLREG_STORAGE_DIR=/data/skills
+# SKILLREG_TOKEN has no default — it MUST be supplied at runtime.
 
 EXPOSE 3000
 
