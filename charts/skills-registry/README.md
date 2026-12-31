@@ -76,6 +76,59 @@ helm install my-registry ./charts/skills-registry \
   --set auth.existingSecret=my-token
 ```
 
+### Upstreams
+
+Upstream synchronization is off by default. Enable it by passing the upstream list under
+`upstreams.config`:
+
+```yaml
+upstreams:
+  enabled: true
+  intervalSeconds: 3600            # 0 = manual sync only
+  timeoutMs: 30000
+  existingSecret: my-upstream-tokens
+  config:
+    - id: company-github
+      type: github
+      repo: anthropics/skills
+      ref: main
+      path: skills
+      tokenEnv: GITHUB_TOKEN
+```
+
+When enabled, the chart renders a ConfigMap named `<fullname>-upstreams`, mounts it
+read-only at `/etc/skills-registry`, and sets
+`SKILLREG_UPSTREAMS_CONFIG=/etc/skills-registry/upstreams.yaml` (the fixed file path
+inside the pod). When `upstreams.enabled=false`, that environment variable is not set
+and upstream synchronization is disabled.
+
+Upstream credentials stay out of the ConfigMap: put the `tokenEnv` variables into a
+Secret and reference it with `upstreams.existingSecret`. Every key in that Secret is
+injected as an environment variable:
+
+```bash
+kubectl create secret generic my-upstream-tokens \
+  --from-literal=GITHUB_TOKEN=<your-token>
+
+helm upgrade --install my-registry ./charts/skills-registry \
+  -f my-values.yaml
+```
+
+The `tokenEnv` name is arbitrary (it does not have to be `GITHUB_TOKEN`). Alternatively,
+an inline `token` field can be set directly in an upstream entry; because
+`upstreams.config` is rendered into a ConfigMap, prefer the Secret-backed `tokenEnv`.
+
+If `intervalSeconds` is `0`, trigger a pull manually with the registry token:
+
+```bash
+curl -X POST -H "Authorization: Bearer $SKILLREG_TOKEN" \
+  http://<registry-host>/upstreams/company-github/sync
+curl -H "Authorization: Bearer $SKILLREG_TOKEN" http://<registry-host>/upstreams
+```
+
+Run one registry replica per persistent storage volume when synchronization is enabled;
+each replica schedules its own pulls.
+
 ### Persistence
 
 | Parameter | Description | Default |
