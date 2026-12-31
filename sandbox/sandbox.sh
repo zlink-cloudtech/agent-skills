@@ -544,10 +544,10 @@ else
   SANDBOX_STORAGE=$(mktemp -d /tmp/skillkit-sandbox-storage-XXXXXX)
   SANDBOX_LOG=$(mktemp /tmp/skillkit-sandbox-backend-XXXXXX)
 
-  PORT="$SANDBOX_PORT" \
-    REGISTRY_TOKEN="$SANDBOX_TOKEN" \
-    STORAGE_DIR="$SANDBOX_STORAGE" \
-    REGISTRY_PUBLIC_READ=true \
+  SKILLREG_PORT="$SANDBOX_PORT" \
+    SKILLREG_TOKEN="$SANDBOX_TOKEN" \
+    SKILLREG_STORAGE_DIR="$SANDBOX_STORAGE" \
+    SKILLREG_PUBLIC_READ=true \
     node "$REPO_ROOT/backend/dist/index.js" > "$SANDBOX_LOG" 2>&1 &
   BACKEND_PID=$!
 

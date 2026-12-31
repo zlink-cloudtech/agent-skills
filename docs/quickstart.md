@@ -442,7 +442,7 @@ pnpm install
 
 # Configure environment
 cp .env.example .env
-# Edit .env: set REGISTRY_TOKEN=<secret>
+# Edit .env: set SKILLREG_TOKEN=<secret>
 
 # Start the registry server (dev mode with tsx watch)
 cd backend && pnpm dev

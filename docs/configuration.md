@@ -15,21 +15,23 @@ Configuration is split across three layers:
 
 ## Registry Server Environment Variables
 
-Set these in the environment running the `@zlink-cloudtech/skills-registry` server. Defaults are safe for local development but `REGISTRY_TOKEN` is required before the server will accept uploads.
+All environment variables owned by the `@zlink-cloudtech/skills-registry` server use the `SKILLREG_` prefix, so they cannot collide with generic platform variables. Upstream credential variable names configured through `tokenEnv` (for example `GITHUB_TOKEN`) are external and keep their own names.
+
+Set these in the environment running the `@zlink-cloudtech/skills-registry` server. Defaults are safe for local development but `SKILLREG_TOKEN` is required before the server will accept uploads.
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `REGISTRY_TOKEN` | — | **Yes** | Bearer token for upload authentication. All `POST /skills` requests must supply this value. |
-| `REGISTRY_PUBLIC_READ` | `"true"` | No | When `"true"`, `GET` endpoints are unauthenticated. Set to `"false"` to require a Bearer token on all endpoints. |
-| `STORAGE_DIR` | `"./storage/skills"` | No | Filesystem path where skill tarballs and manifests are stored. Relative paths are resolved from the `backend/` working directory. |
-| `PORT` | `"3000"` | No | TCP port the HTTP server listens on. |
+| `SKILLREG_TOKEN` | — | **Yes** | Bearer token for upload authentication. All `POST /skills` requests must supply this value. |
+| `SKILLREG_PUBLIC_READ` | `"true"` | No | When `"true"`, `GET` endpoints are unauthenticated. Set to `"false"` to require a Bearer token on all endpoints. |
+| `SKILLREG_STORAGE_DIR` | `"./storage/skills"` | No | Filesystem path where skill tarballs and manifests are stored. Relative paths are resolved from the `backend/` working directory. |
+| `SKILLREG_PORT` | `"3000"` | No | TCP port the HTTP server listens on. |
 
 **Example `.env` (see `.env.example` for canonical version):**
 ```dotenv
-REGISTRY_TOKEN=my-secret-token
-REGISTRY_PUBLIC_READ=true
-STORAGE_DIR=./storage/skills
-PORT=3000
+SKILLREG_TOKEN=my-secret-token
+SKILLREG_PUBLIC_READ=true
+SKILLREG_STORAGE_DIR=./storage/skills
+SKILLREG_PORT=3000
 ```
 
 ---
@@ -285,14 +287,14 @@ docker build -f backend/Dockerfile --build-arg NODE_VERSION=22 -t skills-registr
 
 ```bash
 docker run -d \
-  -e REGISTRY_TOKEN=<your-secret-token> \
+  -e SKILLREG_TOKEN=<your-secret-token> \
   -p 3000:3000 \
   -v skills-data:/data/skills \
   --name skills-registry \
   skills-registry:latest
 ```
 
-`REGISTRY_TOKEN` has no built-in default — the container will start but uploads will be unauthenticated unless this variable is supplied.
+`SKILLREG_TOKEN` has no built-in default — the container will start but uploads will be unauthenticated unless this variable is supplied.
 
 ### Container Environment Variables
 
@@ -300,10 +302,10 @@ All [registry server environment variables](#registry-server-environment-variabl
 
 | Variable | Container Default | Notes |
 |----------|-----------------|-------|
-| `PORT` | `3000` | The image `EXPOSE`s port 3000; map with `-p <host>:3000` |
-| `STORAGE_DIR` | `/data/skills` | Declared as a Docker `VOLUME`; mount a named volume to persist data |
-| `REGISTRY_TOKEN` | — | **Must be supplied at runtime** — never bake into the image |
-| `REGISTRY_PUBLIC_READ` | `true` | Set to `false` to require auth on all endpoints |
+| `SKILLREG_PORT` | `3000` | The image `EXPOSE`s port 3000; map with `-p <host>:3000` |
+| `SKILLREG_STORAGE_DIR` | `/data/skills` | Declared as a Docker `VOLUME`; mount a named volume to persist data |
+| `SKILLREG_TOKEN` | — | **Must be supplied at runtime** — never bake into the image |
+| `SKILLREG_PUBLIC_READ` | `true` | Set to `false` to require auth on all endpoints |
 
 ### Volume
 
@@ -326,7 +328,7 @@ docker volume create skills-data
 | Persisted volume | `/data/skills` |
 | Exposed port | `3000` |
 
-> **Security note**: `REGISTRY_TOKEN` must be injected via a runtime secret or environment variable — never via `docker build --build-arg`. See [ADR-009](adr/ADR-009-docker-container-image.md) for the full rationale.
+> **Security note**: `SKILLREG_TOKEN` must be injected via a runtime secret or environment variable — never via `docker build --build-arg`. See [ADR-009](adr/ADR-009-docker-container-image.md) for the full rationale.
 
 ---
 
@@ -384,3 +386,51 @@ skillkit download --output ./my-custom-skills/
 # Pre-select agent AND custom output (output wins for install destination)
 skillkit download --agent roo --output ./override/
 ```
+
+## Registry Upstreams
+
+The registry can periodically pull skills from multiple upstreams. All clients use the same registry URL and existing skill endpoints. Configure a stable, unique upstream `id` to namespace its skills.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SKILLREG_UPSTREAMS_CONFIG` | unset | Path to the upstream YAML configuration. An unset value disables synchronization. |
+| `SKILLREG_UPSTREAM_SYNC_INTERVAL_SECONDS` | `3600` | Seconds between pulls. `0` enables manual synchronization only. |
+| `SKILLREG_UPSTREAM_TIMEOUT_MS` | `30000` | Timeout for an upstream sync run in milliseconds. |
+
+Example `upstreams.yaml`:
+
+```yaml
+upstreams:
+  - id: company-1
+    type: github
+    repo: example-org/skills
+    ref: main
+    path: skills
+    # Any environment variable name works here (not tied to GITHUB_TOKEN):
+    tokenEnv: MY_GITHUB_TOKEN
+  - id: company-2
+    type: npm
+    registry: https://registry.npmjs.org
+    packages: ["@example-org/my-skill"]
+    # Alternatively put the token directly in this file (use token or tokenEnv, not both):
+    token: npm_example_token
+```
+
+- The `id` matches `^[a-z0-9][a-z0-9-]{0,62}$`, is unique, and cannot be `local`. Keep the same id for the same source across configuration changes.
+- `tokenEnv` names any environment variable that holds the upstream token; it is optional for public sources. Export that variable before starting the registry.
+- `token` is an optional inline alternative to `tokenEnv`. Specify either one, not both. Prefer `tokenEnv`; if the YAML file contains a token, restrict its permissions and keep it out of version control.
+- The GitHub adapter scans directories containing `SKILL.md` under `path` on `ref` (defaults: repository root and `main`). It uses the version in `SKILL.md` when present. Set `apiBaseUrl` and `webBaseUrl` for GitHub Enterprise.
+- The npm adapter imports all published versions of the configured packages. Each archive must have a root `SKILL.md` after removing npm's `package/` prefix. npm package metadata supplies missing fields and its version takes precedence. The adapter verifies the npm integrity digest.
+- Registry metadata is optional in external skills. The open Agent Skills format only requires `name` and `description`; adapters fill the rest: `version` becomes `unknown` when missing, `license` becomes `UNKNOWN`, `author` falls back to the repository owner (GitHub) or package author/scope (npm), `homepage` defaults to the upstream link, and `tags` default to `[]`. Explicit values in `SKILL.md` are preserved. npm versions always take precedence over `SKILL.md`.
+- The archive must contain `SKILL.md` with valid `name` and `description`. Downloads and repacked skills are capped at 10 MB. A GitHub repository snapshot exceeding that limit fails the pull.
+
+With a non-zero interval the registry pulls once at startup and then periodically; with `0` only manual pulls run. `POST /upstreams/company-1/sync` requests an immediate pull. `GET /upstreams` reports the last run and errors. Both use the registry Bearer token. Cache contents are persisted even when the upstream is unavailable or a version is removed there. Cached versions are immutable. Deleting a cached version permits the next pull to restore it if it is still available in the upstream.
+
+For Helm, enable `upstreams.enabled`, put the same array under `upstreams.config`, set `upstreams.intervalSeconds` and `upstreams.timeoutMs` as needed, and reference a Kubernetes Secret through `upstreams.existingSecret`. Run one registry replica per persistent storage volume with synchronization enabled to avoid duplicate sync scheduling.
+
+```bash
+skillkit list company-1:
+skillkit download company-1:example-org/my-skill@1.0.0
+```
+
+For agents that place all skill directories directly under one base directory, same-named skills occupy the same install path. Use `--output` to install them into different bases. Namespaced Hermes paths include the requested namespace. On Windows, `:` in a Hermes namespace is not a valid directory name, so use a non-namespaced agent or a different install layout.

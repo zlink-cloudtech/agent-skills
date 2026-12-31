@@ -87,7 +87,7 @@ Deploy the registry server:
 
 ```bash
 docker run -p 3000:3000 \
-  -e REGISTRY_TOKEN=<your-token> \
+  -e SKILLREG_TOKEN=<your-token> \
   -v skills-data:/data/skills \
   ghcr.io/zlink-cloudtech/skills-registry:latest
 ```
@@ -165,10 +165,10 @@ REST API server for storing and serving skills (deployed by administrators).
 **Environment Configuration:**
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `REGISTRY_TOKEN` | Enable publishing | Required |
-| `REGISTRY_PUBLIC_READ` | Allow public read | `true` |
-| `STORAGE_DIR` | Skill storage path | `./storage/skills` |
-| `PORT` | Server port | `3000` |
+| `SKILLREG_TOKEN` | Enable publishing | Required |
+| `SKILLREG_PUBLIC_READ` | Allow public read | `true` |
+| `SKILLREG_STORAGE_DIR` | Skill storage path | `./storage/skills` |
+| `SKILLREG_PORT` | Server port | `3000` |
 
 ### Integration Tests
 

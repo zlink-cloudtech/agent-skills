@@ -150,7 +150,7 @@ For self-hosted registry deployments:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `REGISTRY_TOKEN` | — | Auth token for uploads (required) |
-| `REGISTRY_PUBLIC_READ` | `true` | `false` = auth required for all endpoints |
-| `STORAGE_DIR` | `./storage/skills` | Skill storage directory |
-| `PORT` | `3000` | HTTP listen port |
+| `SKILLREG_TOKEN` | — | Auth token for uploads (required) |
+| `SKILLREG_PUBLIC_READ` | `true` | `false` = auth required for all endpoints |
+| `SKILLREG_STORAGE_DIR` | `./storage/skills` | Skill storage directory |
+| `SKILLREG_PORT` | `3000` | HTTP listen port |

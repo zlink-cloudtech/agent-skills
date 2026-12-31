@@ -92,8 +92,8 @@ describe("skillkit download", () => {
     await storage.saveSkill({ ...rawManifest, version: "2.0.0" }, tarball);
     await fs.promises.unlink(tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "test-token";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "test-token";
@@ -568,8 +568,8 @@ describe("skillkit download (interactive mode — US1)", () => {
     }
     await fs.promises.unlink(tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "test-token";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "test-token";
@@ -639,7 +639,7 @@ describe("skillkit download (interactive mode — US1)", () => {
     // Start a separate server with empty storage
     const emptyStorageDir = path.join(getPath(), "empty-storage");
     await fs.promises.mkdir(emptyStorageDir, { recursive: true });
-    process.env.STORAGE_DIR = emptyStorageDir;
+    process.env.SKILLREG_STORAGE_DIR = emptyStorageDir;
     const emptyServer = await startMockServer();
     process.env.SKILLKIT_REGISTRY = emptyServer.baseUrl;
 
@@ -856,8 +856,8 @@ describe("skillkit download (interactive mode — US2)", () => {
     );
     await fs.promises.unlink(tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "test-token";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "test-token";
@@ -1047,8 +1047,8 @@ describe("skillkit download (interactive mode — US3)", () => {
     );
     await fs.promises.unlink(tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "test-token";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "test-token";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "test-token";

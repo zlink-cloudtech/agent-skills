@@ -9,8 +9,7 @@ import { requireAuth } from "../middleware/auth.js";
 import type { StorageService } from "../services/storage.js";
 import type { SkillManifest } from "../types/skill.js";
 import { readSkillManifest } from "../lib/skill-frontmatter.js";
-
-const NAME_REGEX = /^[a-z0-9_-]+$/;
+import { validateManifest } from "../lib/skill-validation.js";
 
 function getQualifiedSkillRef(manifest: SkillManifest): {
   namespace: string;
@@ -78,26 +77,10 @@ export function createSkillsRouter(storage: StorageService, upload: multer.Multe
         return;
       }
 
-      // Validate required fields
-      const REQUIRED_FIELDS = [
-        "name",
-        "version",
-        "description",
-        "author",
-        "tags",
-        "license",
-        "homepage",
-      ] as const;
-      for (const field of REQUIRED_FIELDS) {
-        if (manifest[field] == null) {
-          res.status(400).json({ error: `SKILL.md is missing required field: ${field}` });
-          return;
-        }
-      }
-
-      // Validate name format
-      if (!NAME_REGEX.test(manifest.name)) {
-        res.status(400).json({ error: "SKILL.md name must match ^[a-z0-9_-]+$" });
+      // Validate required fields, name and namespace (shared with upstream imports)
+      const invalid = validateManifest(manifest);
+      if (invalid) {
+        res.status(400).json({ error: invalid });
         return;
       }
 
@@ -110,7 +93,15 @@ export function createSkillsRouter(storage: StorageService, upload: multer.Multe
       }
 
       // Save the skill
-      await storage.saveSkill(manifest, tarballPath);
+      try {
+        await storage.saveSkill(manifest, tarballPath);
+      } catch (err) {
+        if (await storage.exists(namespace, name, manifest.version)) {
+          res.status(409).json({ error: "Version already exists" });
+          return;
+        }
+        throw err;
+      }
 
       // Retrieve stored manifest for sha256
       const stored = await storage.getVersion(namespace, name, manifest.version);

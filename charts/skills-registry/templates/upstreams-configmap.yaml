@@ -1,0 +1,13 @@
+{{- if .Values.upstreams.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skills-registry.fullname" . }}-upstreams
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "skills-registry.labels" . | nindent 4 }}
+data:
+  upstreams.yaml: |
+    upstreams:
+      {{- toYaml .Values.upstreams.config | nindent 6 }}
+{{- end }}

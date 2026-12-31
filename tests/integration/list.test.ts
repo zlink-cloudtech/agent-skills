@@ -38,8 +38,8 @@ describe("skillkit list", () => {
     );
     // Note: tarball is in OS tmpdir — no explicit cleanup needed; useTempDir handles storageDir
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "***";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "***";
@@ -117,8 +117,8 @@ describe("skillkit list — local skill support (T010)", () => {
     const rawManifest: SkillManifest = await readSkillManifest(MOCK_SKILL_DIR);
     await storage.saveSkill({ ...rawManifest, version: "1.0.0" }, tarball);
 
-    process.env.STORAGE_DIR = storageDir;
-    process.env.REGISTRY_TOKEN = "***";
+    process.env.SKILLREG_STORAGE_DIR = storageDir;
+    process.env.SKILLREG_TOKEN = "***";
     server = await startMockServer();
     process.env.SKILLKIT_REGISTRY = server.baseUrl;
     process.env.SKILLKIT_TOKEN = "***";

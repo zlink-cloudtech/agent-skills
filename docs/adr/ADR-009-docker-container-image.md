@@ -12,7 +12,7 @@ The `@zlink-cloudtech/skills-registry` backend is a Node.js/Express HTTP server 
 
 - Includes all runtime dependencies without requiring Node.js or pnpm to be pre-installed on the host.
 - Isolates the server process from the host filesystem (except for an explicit skills storage volume).
-- Does not embed secrets (`REGISTRY_TOKEN`) into the image.
+- Does not embed secrets (`SKILLREG_TOKEN`) into the image.
 - Can be built from the pnpm monorepo without requiring a special publish step.
 
 ---
@@ -31,7 +31,7 @@ Provide a multi-stage `backend/Dockerfile` (build context: repo root) that produ
 **Key constraints applied in the image:**
 
 - `node:20-alpine` base keeps the image slim (~170 MB final).
-- `REGISTRY_TOKEN` has no default value — the container refuses to accept uploads until the operator supplies it at runtime via `-e REGISTRY_TOKEN=<value>` or a secrets manager.
+- `SKILLREG_TOKEN` has no default value — the container refuses to accept uploads until the operator supplies it at runtime via `-e SKILLREG_TOKEN=<value>` or a secrets manager.
 - Skill data is stored under `/data/skills` and declared as a `VOLUME`, so it survives container restarts when mounted as a named volume.
 - The server process runs as the built-in `node` user (UID 1000), not as root.
 - A `.dockerignore` at the repo root excludes `cli/`, `tests/`, `specs/`, `.env`, and `node_modules/` from the build context, keeping context transfer fast and preventing accidental secret leakage.
@@ -62,7 +62,7 @@ docker build \
 
 ```bash
 docker run -d \
-  -e REGISTRY_TOKEN=<your-secret-token> \
+  -e SKILLREG_TOKEN=<your-secret-token> \
   -p 3000:3000 \
   -v skills-data:/data/skills \
   --name skills-registry \
@@ -84,7 +84,7 @@ docker run -d \
 
 - **Positive**: Team members can build and run the registry with a single `docker build` + `docker run` command.
 - **Positive**: Image reproducibility is guaranteed — `pnpm install --frozen-lockfile` is enforced in both stages.
-- **Positive**: No secrets baked into the image; `REGISTRY_TOKEN` must be injected at runtime.
+- **Positive**: No secrets baked into the image; `SKILLREG_TOKEN` must be injected at runtime.
 - **Positive**: Non-root execution (`USER node`) reduces the blast radius of any vulnerability in the Express layer.
 - **Positive**: Layer caching means repeated builds after only source changes skip the dependency install step.
 - **Negative**: The build context is the monorepo root, so operators must run `docker build` from there (not from `backend/`). This is documented in the Quickstart and Configuration guides.

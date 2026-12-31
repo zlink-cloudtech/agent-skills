@@ -3,7 +3,7 @@ import path from "node:path";
 import { parseRef } from "../types/index.js";
 import { RegistryClient } from "./registry-client.js";
 import { resolveSkillsBase, type AgentName } from "./agent-paths.js";
-import { getInstalledVersion } from "./meta-store.js";
+import { readMeta } from "./meta-store.js";
 import { downloadExtractRecord } from "./installer.js";
 import type { CliConfig } from "../types/index.js";
 
@@ -47,8 +47,11 @@ export async function installSkill(
 
   // Skip if already installed at same version AND the directory exists (unless --force)
   if (!force) {
-    const installedVersion = await getInstalledVersion(skillsBase, skillRef.name);
-    if (installedVersion === resolvedVersion) {
+    const installed = (await readMeta(skillsBase)).skills[skillRef.name];
+    if (
+      installed?.version === resolvedVersion &&
+      installed.ref === `${skillRef.author}/${skillRef.name}`
+    ) {
       try {
         await fs.promises.access(installDir);
         return { version: resolvedVersion, alreadyInstalled: true };

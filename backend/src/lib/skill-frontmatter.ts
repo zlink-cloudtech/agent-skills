@@ -7,6 +7,14 @@ const NAME_REGEX = /^[a-z0-9_-]+$/;
 const ORGANIZATION_REGEX = /^[a-z0-9_-]+$/;
 const SEMVER_LOOSE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
+/** Version recorded for skills whose upstream format does not declare one. */
+export const UNKNOWN_VERSION = "unknown";
+
+/** Stored version: semver, or "unknown" for upstream skills without one. */
+export function isValidStoredVersion(version: unknown): version is string {
+  return typeof version === "string" && (version === UNKNOWN_VERSION || SEMVER_LOOSE.test(version));
+}
+
 /** Fields that must remain at the top level of the frontmatter. */
 const TOP_LEVEL_ONLY_FIELDS = ["name", "description", "license"] as const;
 
@@ -22,10 +30,6 @@ const METADATA_FIELDS = [
 ] as const;
 
 type Frontmatter = Record<string, unknown>;
-
-function isValidSemver(version: string): boolean {
-  return SEMVER_LOOSE.test(version);
-}
 
 /** Homepage must be an absolute http(s) URL. */
 function isValidHomepage(value: string): boolean {
@@ -116,7 +120,15 @@ export function detectLegacyFrontmatter(frontmatter: Frontmatter): boolean {
  * Read and parse the SKILL.md frontmatter from a directory.
  * Returns a SkillManifest object.
  */
-export async function readSkillManifest(dir: string): Promise<SkillManifest> {
+export interface ManifestMergeOptions {
+  defaults?: Partial<SkillManifest>;
+  overrides?: Partial<SkillManifest>;
+}
+
+export async function readSkillManifest(
+  dir: string,
+  merge: ManifestMergeOptions = {},
+): Promise<SkillManifest> {
   const skillMdPath = path.join(dir, "SKILL.md");
   let content: string;
   try {
@@ -138,18 +150,23 @@ export async function readSkillManifest(dir: string): Promise<SkillManifest> {
     }
   }
 
+  // Merge explicitly before validation: adapters may fill missing required fields or
+  // choose authoritative values (e.g. npm's version).
+  const resolved = (field: keyof SkillManifest, value: unknown): unknown =>
+    merge.overrides?.[field] ?? value ?? merge.defaults?.[field];
+
   // Required fields that stay at the top level
-  const name = frontmatter.name;
-  const description = frontmatter.description;
-  const license = frontmatter.license;
+  const name = resolved("name", frontmatter.name);
+  const description = resolved("description", frontmatter.description);
+  const license = resolved("license", frontmatter.license);
 
   // Fields stored under `metadata` (with legacy top-level fallback)
-  const organization = pick(frontmatter, metadata, "organization");
-  const version = pick(frontmatter, metadata, "version");
-  const author = pick(frontmatter, metadata, "author");
-  const homepage = pick(frontmatter, metadata, "homepage");
-  const files = pick(frontmatter, metadata, "files");
-  const draft = pick(frontmatter, metadata, "draft");
+  const organization = resolved("organization", pick(frontmatter, metadata, "organization"));
+  const version = resolved("version", pick(frontmatter, metadata, "version"));
+  const author = resolved("author", pick(frontmatter, metadata, "author"));
+  const homepage = resolved("homepage", pick(frontmatter, metadata, "homepage"));
+  const files = resolved("files", pick(frontmatter, metadata, "files"));
+  const draft = resolved("draft", pick(frontmatter, metadata, "draft"));
 
   // tags: metadata.tags, then legacy top-level tags, then metadata.hermes.tags
   let tags: unknown = pick(frontmatter, metadata, "tags");
@@ -158,21 +175,15 @@ export async function readSkillManifest(dir: string): Promise<SkillManifest> {
     tags = hermes.tags;
   }
 
-  const required: Array<{ field: keyof SkillManifest; label: string }> = [
-    { field: "name", label: "name" },
-    { field: "version", label: "version" },
-    { field: "description", label: "description" },
-    { field: "author", label: "author" },
-    { field: "license", label: "license" },
-  ];
+  tags = resolved("tags", tags);
 
-  for (const { field, label } of required) {
-    const value = frontmatter[field] ?? metadata[field];
+  const required = { name, version, description, author, license };
+  for (const [field, value] of Object.entries(required)) {
     const isMissingDescription = field === "description" && typeof value !== "string";
     const isMissingRequiredText =
       field !== "description" && (typeof value !== "string" || value.trim() === "");
     if (isMissingDescription || isMissingRequiredText) {
-      throw new Error(`SKILL.md frontmatter is missing required field: ${label}`);
+      throw new Error(`SKILL.md frontmatter is missing required field: ${field}`);
     }
   }
 
@@ -212,7 +223,7 @@ export async function readSkillManifest(dir: string): Promise<SkillManifest> {
     throw new Error("SKILL.md draft must be a boolean");
   }
 
-  if (typeof version !== "string" || !isValidSemver(version)) {
+  if (!isValidStoredVersion(version)) {
     throw new Error(`SKILL.md version "${String(version)}" is not valid semver`);
   }
 

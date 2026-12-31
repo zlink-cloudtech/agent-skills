@@ -14,7 +14,7 @@
 
 {{- /* Derive the token retrieval command. */}}
 {{- $secretName := ternary .Values.auth.existingSecret (printf "%s-auth" (include "skills-registry.fullname" .)) (ne .Values.auth.existingSecret "") -}}
-{{- $secretKey  := .Values.auth.existingSecretKey | default "REGISTRY_TOKEN" -}}
+{{- $secretKey  := .Values.auth.existingSecretKey | default "SKILLREG_TOKEN" -}}
 
 1. Get the registry URL:
 
@@ -52,8 +52,8 @@
 {{- end }}
 
   # Retrieve your token from the Kubernetes Secret, then configure skillkit:
-  export REGISTRY_TOKEN=$(kubectl get secret --namespace {{ .Release.Namespace }} {{ $secretName }} -o jsonpath="{.data.{{ $secretKey }}}" | base64 -d)
-  skillkit config set-token $REGISTRY_TOKEN
+  export SKILLREG_TOKEN=$(kubectl get secret --namespace {{ .Release.Namespace }} {{ $secretName }} -o jsonpath="{.data.{{ $secretKey }}}" | base64 -d)
+  skillkit config set-token $SKILLREG_TOKEN
 
 3. Verify the registry is running:
 {{ if $registryUrl }}

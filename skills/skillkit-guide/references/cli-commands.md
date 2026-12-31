@@ -495,3 +495,13 @@ skillkit config set-update-protocol my-custom-protocol
 ```
 
 See the `zlink-cloudtech/skillkit-update-protocol-guide` skill for how to build custom protocol plugins.
+
+## Upstream skill references
+
+Registry skills from configured upstreams use `<upstreamId>:<namespace>/<name>[@version]`. Use this reference in the existing `download`, `show`, `add` and `sync` workflows. For example:
+
+```bash
+skillkit download company-1:example-org/my-skill@1.0.0
+skillkit show company-1:example-org/my-skill
+skillkit list company-1:
+```

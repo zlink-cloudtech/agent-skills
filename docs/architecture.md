@@ -163,7 +163,7 @@ CLI_CONFIG  (singleton per user, ~/.skillkitrc.json)
 | Storage backend | Local filesystem | Eliminates database dependency; paths directly inspectable; `StorageService` abstracts the boundary for future migration |
 | Integrity checking | Server-side SHA256 at upload time | Authoritative hash stored once; clients verify after download without needing to agree on canonical serialisation |
 | "Latest" version | Highest semver (descending `semver.sort`) | Upload order is unreliable; semver provides a deterministic total ordering |
-| Authentication | Single `REGISTRY_TOKEN` Bearer | Sufficient for single-team registry; minimal operational overhead |
+| Authentication | Single `SKILLREG_TOKEN` Bearer | Sufficient for single-team registry; minimal operational overhead |
 | Type sharing | CLI `type`-only imports from `backend/src/types/` | Zero runtime coupling; erased at compile time; keeps types DRY in the monorepo |
 | Batch install config | `.skillkit.yaml` (YAML) | Human-readable, supports inline comments, maps directly to CLI download options |
 | File upload | multer with `limits.fileSize: 10 MB` | 10 MB limit enforced before any file write; rejects oversized uploads as `413` |
@@ -175,8 +175,8 @@ Full rationale for each decision: see [docs/adr/](./adr/).
 
 ## Security Model
 
-- `POST /skills` requires `Authorization: Bearer <REGISTRY_TOKEN>` — always enforced.
-- `GET` endpoints are public by default (`REGISTRY_PUBLIC_READ=true`). Set `REGISTRY_PUBLIC_READ=false` to require auth on all endpoints.
+- `POST /skills` requires `Authorization: Bearer <SKILLREG_TOKEN>` — always enforced.
+- `GET` endpoints are public by default (`SKILLREG_PUBLIC_READ=true`). Set `SKILLREG_PUBLIC_READ=false` to require auth on all endpoints.
 - Token comparison uses `crypto.timingSafeEqual` to prevent timing-side-channel attacks.
 - `~/.skillkitrc.json` is written at mode `0o600` to protect stored credentials.
 - Environment variables always override config file values — `SKILLKIT_TOKEN`, `SKILLKIT_REGISTRY`.
@@ -188,3 +188,24 @@ Full rationale for each decision: see [docs/adr/](./adr/).
 **Rule**: `cli/` has no runtime imports from `backend/`. The CLI communicates with the registry exclusively via HTTP. `SkillManifest`, `SkillVersion`, and `SkillSummary` types are imported as `type`-only (erased at compile time), with `backend/` declared as a `devDependency` of `cli/`.
 
 This boundary ensures the CLI and registry can be deployed, versioned, and published independently.
+
+## Upstream Synchronization
+
+The downstream API continues to expose the same skill summaries, version metadata and tarball download endpoints. The upstream sync service is the sole consumer of the adapter protocol.
+
+```mermaid
+flowchart LR
+  GH[GitHub repositories] --> GA[GitHub adapter]
+  NR[npm registries] --> NA[npm adapter]
+  GA --> S[Upstream sync service]
+  NA --> S
+  S --> V[Manifest validation and packaging]
+  V --> FS[(Filesystem cache)]
+  P[Local uploads] --> FS
+  FS --> API[Registry REST API]
+  API --> CLI[skillkit]
+```
+
+Adapters register a factory by type and implement `listSkills(ctx)` and `fetchVersion(ctx, skill, version)`. The latter returns a skill directory and optional manifest defaults and overrides. The sync service validates the manifest, produces a standard skill tarball and records its SHA-256 digest and upstream source. It assigns the qualified namespace using the configured id.
+
+Direct publications use `<storageDir>/<namespace>/<name>/<version>`. Upstream packages use `<storageDir>/.upstreams/<id>/<namespace>/<name>/<version>`. All versions are served by `StorageService` through the existing REST paths. Caches are isolated by id and retain working packages during an upstream outage.

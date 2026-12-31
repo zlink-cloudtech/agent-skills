@@ -12,7 +12,7 @@ The registry needs to protect write operations (`POST /skills`) from unauthorize
 
 ## Decision
 
-A single `REGISTRY_TOKEN` environment variable authenticates all write (and optionally read) requests. The token is validated server-side via `crypto.timingSafeEqual` to prevent timing side-channel attacks. There is no per-user, per-skill, or role-based scoping.
+A single `SKILLREG_TOKEN` environment variable authenticates all write (and optionally read) requests. The token is validated server-side via `crypto.timingSafeEqual` to prevent timing side-channel attacks. There is no per-user, per-skill, or role-based scoping.
 
 On the CLI side, the token is:
 1. Read from `SKILLKIT_TOKEN` environment variable (highest priority), or

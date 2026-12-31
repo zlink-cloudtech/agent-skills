@@ -6,14 +6,30 @@ import { loadConfig } from "./config.js";
 import { StorageService } from "./services/storage.js";
 import { createSkillsRouter } from "./routes/skills.js";
 import { createSkillDetailRouter } from "./routes/skill-detail.js";
+import { createUpstreamsRouter } from "./routes/upstreams.js";
+import { loadUpstreams } from "./upstreams/config.js";
+import { UpstreamSyncService } from "./services/upstream-sync.js";
 
 /**
  * Assembles the Express application: middleware, routes.
  * Kept separate from index.ts so it can be imported in tests without binding a port.
  */
 export function createApp(): import("express").Application {
+  return createRegistry().app;
+}
+
+export function createRegistry(): {
+  app: import("express").Application;
+  upstreamSync: UpstreamSyncService;
+} {
   const config = loadConfig();
   const storage = new StorageService(config.storageDir);
+  const upstreamSync = new UpstreamSyncService(
+    storage,
+    loadUpstreams(config.upstreamsConfig),
+    config.upstreamSyncIntervalMs,
+    config.upstreamTimeoutMs,
+  );
   const upload = multer({
     dest: os.tmpdir(),
     limits: { fileSize: 10 * 1024 * 1024 },
@@ -24,6 +40,7 @@ export function createApp(): import("express").Application {
 
   app.use("/skills", createSkillsRouter(storage, upload));
   app.use("/skills", createSkillDetailRouter(storage));
+  app.use("/upstreams", createUpstreamsRouter(upstreamSync));
 
   // Multer file-size error → 413
   const multerErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
@@ -42,5 +59,5 @@ export function createApp(): import("express").Application {
   app.use(multerErrorHandler);
   app.use(globalErrorHandler);
 
-  return app;
+  return { app, upstreamSync };
 }

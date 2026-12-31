@@ -182,8 +182,9 @@ locally installed skills carry `source: "local"` and `localPath`.
 
 - Routes: `backend/src/routes/` (full reference in `docs/api-reference.md`).
 - `POST /skills` and `DELETE /skills/:author/:name/:version` always need
-  `Authorization: Bearer <REGISTRY_TOKEN>`. `GET` routes are public unless `REGISTRY_PUBLIC_READ=false`.
-- Storage: `<STORAGE_DIR>/<namespace>/<name>/<version>/{SKILL.md,skill.tgz}`.
+  `Authorization: Bearer <SKILLREG_TOKEN>`. `GET` routes are public unless `SKILLREG_PUBLIC_READ=false`.
+- Storage: `<SKILLREG_STORAGE_DIR>/<namespace>/<name>/<version>/{SKILL.md,skill.tgz}`. Upstream cache: `<SKILLREG_STORAGE_DIR>/.upstreams/<id>/<namespace>/<name>/<version>/`, addressed as `<id>:<namespace>/<name>`.
+- Optional read-only upstreams are configured through `SKILLREG_UPSTREAMS_CONFIG`; adapter protocol and registration live in `backend/src/upstreams/`, and synchronization in `backend/src/services/upstream-sync.ts`.
 
 ## Where to Find Details
 
